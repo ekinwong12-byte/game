@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Synthesizes the game's original lo-fi background loop and the coin chime.
+
+Everything is generated from scratch (no samples), so the audio is free to use
+with the game. Requires numpy; ffmpeg converts the WAVs to Ogg Vorbis.
+
+    python3 tools/make_music.py   # writes audio/chill_bistro.ogg and audio/coin.ogg
+"""
+import os
+import subprocess
+import wave
+
+import numpy as np
+
+SR = 44100
+BPM = 76.0
+BEAT = 60.0 / BPM
+BAR = 4 * BEAT
+SWING = 0.58  # off-beat eighth notes land at 58% of the beat
+rng = np.random.default_rng(7)
+
+
+def midi_hz(n):
+    return 440.0 * 2 ** ((n - 69) / 12.0)
+
+
+def swung(beat_pos):
+    whole = np.floor(beat_pos)
+    frac = beat_pos - whole
+    return whole + (SWING if abs(frac - 0.5) < 1e-6 else frac)
+
+
+# ---------------------------------------------------------------- harmony
+# Two 8-bar sections (A: ii-V-I-vi twice, B: IV-iii-ii-V turnaround), played twice.
+A = [("Dm9", 38, [53, 57, 60, 64]), ("G13", 43, [53, 59, 64, 69]),
+     ("Cmaj9", 36, [52, 55, 59, 62]), ("Am9", 45, [55, 60, 64, 71])]
+B = [("Fmaj9", 41, [57, 60, 64, 67]), ("Em7", 40, [55, 59, 62, 64]),
+     ("Dm9", 38, [53, 57, 60, 64]), ("G7sus", 43, [53, 57, 60, 65])]
+PROG = (A + A + B + A) * 2  # 32 bars
+N_BARS = len(PROG)
+LENGTH = N_BARS * BAR
+N = int(LENGTH * SR)
+TAIL = int(3.0 * SR)  # rendered past the end, then wrapped to the start for a seamless loop
+
+L = np.zeros(N + TAIL)
+R = np.zeros(N + TAIL)
+
+
+def add(sig, t0, pan=0.0, gain=1.0):
+    i0 = int(round(t0 * SR))
+    if i0 >= N + TAIL:
+        return
+    sig = sig[: N + TAIL - i0] * gain
+    L[i0:i0 + len(sig)] += sig * np.sqrt(0.5 * (1 - pan))
+    R[i0:i0 + len(sig)] += sig * np.sqrt(0.5 * (1 + pan))
+
+
+def env(n, attack=0.008, decay=1.0):
+    t = np.arange(n) / SR
+    a = np.clip(t / attack, 0, 1)
+    return a * np.exp(-t * decay)
+
+
+def rhodes(note, dur, vel=1.0):
+    f = midi_hz(note)
+    n = int((dur + 1.2) * SR)
+    t = np.arange(n) / SR
+    tone = (np.sin(2 * np.pi * f * t)
+            + 0.25 * np.sin(2 * np.pi * 2 * f * t) * np.exp(-t * 3.0)
+            + 0.06 * np.sin(2 * np.pi * 7.02 * f * t) * np.exp(-t * 9.0))  # bark of the tine
+    tone *= 1 + 0.12 * np.sin(2 * np.pi * 4.2 * t)  # gentle tremolo
+    e = env(n, 0.006, 0.9)
+    release = np.clip((dur + 1.2 - t) / 1.2, 0, 1)
+    return tone * e * release * vel
+
+
+def bell(note, vel=1.0):
+    f = midi_hz(note)
+    n = int(2.2 * SR)
+    t = np.arange(n) / SR
+    tone = (np.sin(2 * np.pi * f * t)
+            + 0.35 * np.sin(2 * np.pi * 2.0 * f * t) * np.exp(-t * 4)
+            + 0.12 * np.sin(2 * np.pi * 3.01 * f * t) * np.exp(-t * 7))
+    return tone * env(n, 0.004, 2.6) * vel
+
+
+def bass(note, dur, vel=1.0):
+    f = midi_hz(note)
+    n = int((dur + 0.15) * SR)
+    t = np.arange(n) / SR
+    tone = np.sin(2 * np.pi * f * t) + 0.18 * np.sin(2 * np.pi * 2 * f * t)
+    rel = np.clip((dur + 0.15 - t) / 0.15, 0, 1)
+    return np.tanh(1.4 * tone) * env(n, 0.012, 0.6) * rel * vel
+
+
+def kick(vel=1.0):
+    n = int(0.45 * SR)
+    t = np.arange(n) / SR
+    freq = 45 + 75 * np.exp(-t * 30)
+    phase = 2 * np.pi * np.cumsum(freq) / SR
+    return np.sin(phase) * np.exp(-t * 9) * vel
+
+
+def lowpass(x, cutoff):
+    spec = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), 1 / SR)
+    spec *= 1 / np.sqrt(1 + (freqs / cutoff) ** 4)
+    return np.fft.irfft(spec, len(x))
+
+
+def highpass(x, cutoff):
+    spec = np.fft.rfft(x)
+    freqs = np.fft.rfftfreq(len(x), 1 / SR)
+    spec *= 1 / np.sqrt(1 + (cutoff / np.maximum(freqs, 1e-3)) ** 4)
+    return np.fft.irfft(spec, len(x))
+
+
+def snare(vel=1.0):
+    n = int(0.35 * SR)
+    t = np.arange(n) / SR
+    noise = lowpass(rng.standard_normal(n), 3500) * np.exp(-t * 16)
+    body = np.sin(2 * np.pi * 185 * t) * np.exp(-t * 25)
+    return (0.7 * noise + 0.5 * body) * vel
+
+
+def hat(vel=1.0, length=0.06):
+    n = int(length * SR)
+    t = np.arange(n) / SR
+    return highpass(rng.standard_normal(n), 7000) * np.exp(-t * 60) * vel
+
+
+# ------------------------------------------------------------------ score
+# pentatonic melody: a seeded random walk shaped into 2-bar call-and-response phrases
+SCALE = [67, 69, 72, 74, 76, 79, 81]
+RHYTHMS = [[0, 1.5, 2.5], [0.5, 1, 2], [0, 0.5, 1.5, 3], [1, 2.5], [0, 2, 2.5, 3.5]]
+idx = 3
+
+for bar, (_, root, voicing) in enumerate(PROG):
+    t_bar = bar * BAR
+    # chords: soft strum on beat 1, lighter stab on the swung "and" of 3
+    for k, note in enumerate(voicing):
+        add(rhodes(note, BEAT * 2.4, 0.16 + 0.02 * k), t_bar + k * 0.018, pan=-0.25 + 0.17 * k)
+        add(rhodes(note + (12 if k == 3 else 0), BEAT * 1.1, 0.07), t_bar + swung(2.5) * BEAT + k * 0.012,
+            pan=0.25 - 0.17 * k)
+    # bass: root on 1, fifth/octave pickup
+    add(bass(root, BEAT * 1.7, 0.42), t_bar)
+    add(bass(root + (7 if bar % 2 == 0 else 12), BEAT * 0.8, 0.3), t_bar + swung(2.5) * BEAT)
+    add(bass(root, BEAT * 0.6, 0.26), t_bar + 3.5 * BEAT)
+    # drums (drop the kick on the last bar of each 8 for a little breath)
+    fill = bar % 8 == 7
+    if not fill:
+        add(kick(0.55), t_bar)
+        add(kick(0.42), t_bar + swung(2.5) * BEAT)
+    add(snare(0.24), t_bar + BEAT, pan=0.05)
+    add(snare(0.26 if not fill else 0.18), t_bar + 3 * BEAT, pan=0.05)
+    for e8 in range(8):
+        pos = swung(e8 * 0.5)
+        add(hat(0.06 if e8 % 2 == 0 else 0.035), t_bar + pos * BEAT, pan=0.35)
+    # melody: phrases on even bars, answers on odd bars, rest on every 4th bar
+    if bar % 4 != 3 and bar >= 2:
+        rhythm = RHYTHMS[rng.integers(len(RHYTHMS))]
+        for pos in rhythm:
+            idx = int(np.clip(idx + rng.choice([-2, -1, -1, 0, 1, 1, 2]), 0, len(SCALE) - 1))
+            add(bell(SCALE[idx], 0.13), t_bar + swung(pos) * BEAT, pan=0.15)
+
+# vinyl: soft hiss and sparse crackle
+hiss = lowpass(rng.standard_normal(N + TAIL), 5000) * 0.004
+clicks = np.zeros(N + TAIL)
+pos = rng.integers(0, N + TAIL, size=int(LENGTH * 6))
+clicks[pos] = rng.uniform(-0.25, 0.25, size=len(pos))
+crackle = highpass(clicks, 2000) * 0.35
+L += hiss + crackle
+R += np.roll(hiss, 997) + crackle
+
+# wrap the tail onto the start so the loop is seamless
+for ch in (L, R):
+    ch[:TAIL] += ch[N:N + TAIL]
+L, R = L[:N], R[:N]
+
+# master: warm low-pass, gentle saturation, normalise
+mix = np.stack([lowpass(L, 7500), lowpass(R, 7500)])
+mix = np.tanh(mix * 1.6) / 1.6
+mix *= 0.8 / np.max(np.abs(mix))
+
+
+def write_ogg(stereo, name):
+    os.makedirs("audio", exist_ok=True)
+    wav = f"audio/{name}.wav"
+    pcm = (np.clip(stereo, -1, 1).T * 32767).astype(np.int16)
+    with wave.open(wav, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes(pcm.tobytes())
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", wav, "-c:a", "libvorbis", "-q:a", "5",
+                    f"audio/{name}.ogg"], check=True)
+    os.remove(wav)
+
+
+write_ogg(mix, "chill_bistro")
+
+# coin chime: two quick bell notes
+coin = np.zeros(int(0.9 * SR))
+for i, n in enumerate([84, 91]):
+    b = bell(n, 0.5)[: len(coin) - int(i * 0.07 * SR)]
+    coin[int(i * 0.07 * SR):int(i * 0.07 * SR) + len(b)] += b
+coin *= 0.7 / np.max(np.abs(coin))
+write_ogg(np.stack([coin, coin]), "coin")
+print(f"music loop: {LENGTH:.1f}s, {N_BARS} bars at {BPM:.0f} BPM")

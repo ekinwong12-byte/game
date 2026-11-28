@@ -61,6 +61,9 @@ var info_label: Label
 var stars: Control
 var toast: Label
 var shop_buttons := {}
+var music: AudioStreamPlayer
+var coin_sfx: AudioStreamPlayer
+var music_button: Button
 
 
 func _ready() -> void:
@@ -78,6 +81,7 @@ func _ready() -> void:
 	hire_chef()
 	hire_waiter()
 	_build_hud()
+	_build_audio()
 	_refresh_hud()
 	show_toast("Day 1 - Bistro is open!")
 
@@ -465,6 +469,8 @@ func customer_paid(c: Customer) -> void:
 	rating = clampf(lerpf(rating, review, 0.12), 1.0, 5.0)
 	popup_text(c.global_position + Vector3(0, 2.4, 0), "+$%d" % total, Color("ffd34d"))
 	_bounce_money()
+	coin_sfx.pitch_scale = randf_range(0.95, 1.08)
+	coin_sfx.play()
 
 
 func customer_angry(c: Customer) -> void:
@@ -707,6 +713,46 @@ func show_toast(text: String) -> void:
 	tw.tween_property(toast, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(2.2)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.5)
+
+
+# ================================================================= audio
+func _build_audio() -> void:
+	# Original lo-fi loop synthesized by tools/make_music.py
+	var track: AudioStreamOggVorbis = load("res://audio/chill_bistro.ogg")
+	track.loop = true
+	music = AudioStreamPlayer.new()
+	music.stream = track
+	music.volume_db = -9.0
+	add_child(music)
+	music.play()
+	coin_sfx = AudioStreamPlayer.new()
+	coin_sfx.stream = load("res://audio/coin.ogg")
+	coin_sfx.volume_db = -14.0
+	add_child(coin_sfx)
+
+	music_button = Button.new()
+	music_button.text = "Music: On"
+	music_button.focus_mode = Control.FOCUS_NONE
+	music_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	music_button.offset_left = -130
+	music_button.offset_right = -16
+	music_button.offset_top = 16
+	music_button.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.88), 12, Color("e0a84a")))
+	music_button.add_theme_stylebox_override("hover", _style(Color("4d3626"), 12, Color("e0a84a")))
+	music_button.add_theme_stylebox_override("pressed", _style(Color("2a1d15"), 12, Color("e0a84a")))
+	music_button.add_theme_color_override("font_color", Color("ffd34d"))
+	music_button.pressed.connect(_toggle_music)
+	hud.add_child(music_button)
+
+
+func _toggle_music() -> void:
+	music.stream_paused = not music.stream_paused
+	music_button.text = "Music: Off" if music.stream_paused else "Music: On"
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
+		_toggle_music()
 
 
 func _bounce_money() -> void:

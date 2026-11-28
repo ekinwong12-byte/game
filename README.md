@@ -22,6 +22,8 @@ to grow the restaurant.
 - The **star rating** goes up when guests are served quickly and down when they
   leave angry. A higher rating brings more guests.
 - **Click a dirty plate** to clear the table yourself when the waiters are busy.
+- A chill lo-fi soundtrack plays in the background. Press **M** or use the
+  **Music** button in the top-right corner to turn it on or off.
 - Each day lasts two minutes, from 09:00 to 21:00.
 
 ## Running
@@ -46,8 +48,12 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/actor.gd`: shared character base for model setup, path walking, animation and carrying
 - `scripts/customer.gd`: guest behaviour and patience
 - `scripts/staff.gd`: chef and waiter behaviour
+- `tools/make_music.py`: synthesizes the soundtrack and coin chime (`python3 tools/make_music.py`, needs numpy and ffmpeg)
 
 ## Credits
+
+The music (`audio/chill_bistro.ogg`) and the coin sound are original and were
+synthesized from scratch by `tools/make_music.py`, so they're free to use with the game.
 
 The 3D art comes from the Godot Asset Library and is CC0, made by
 [Kay Lousberg](https://www.kaylousberg.com):
