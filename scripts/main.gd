@@ -1,53 +1,56 @@
 extends Node3D
-## Bistro Tycoon: builds the restaurant, runs the economy and the HUD.
+## Bistro Tycoon: builds the restaurant, runs the economy, days, saving and the HUD.
 ## Art: KayKit Restaurant Bits + KayKit Character Pack: Adventurers (CC0, Kay Lousberg),
-## installed from the Godot Asset Library.
+## installed from the Godot Asset Library. Audio is synthesized by tools/make_audio.py.
 
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 const CH := "res://addons/kaykit_character_pack_adventures/Characters/gltf/"
+const SAVE_PATH := "user://bistro_save.json"
 
 # ------------------------------------------------------------------ layout
 const TABLE_SLOTS := [Vector3(0, 0, 0), Vector3(-7, 0, 0), Vector3(7, 0, 0),
-		Vector3(0, 0, 8), Vector3(-7, 0, 8), Vector3(7, 0, 8)]
+		Vector3(0, 0, 7), Vector3(-7, 0, 7), Vector3(7, 0, 7)]
+const SEAT_DIRS := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
 const STOVE_SLOTS := [-2.0, 2.0, -6.0, 6.0]
 const STOVE_Z := -8.7
 const PASS_Z := -4.5
 const PASS_SLOTS := [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
-const AISLES := [-2.2, 4.0]
+const AISLES := [-2.8, 3.6, 9.7]
 const LANES := [-10.6, -3.5, 3.5, 10.6]
 const ENTRY := Vector3(10.6, 0, 4)
 const DOOR_OUT := Vector3(13.6, 0, 4)
-const SPAWN := Vector3(22, 0, 4)
-const WAITER_HOMES := [Vector3(-1.2, 0, -2.6), Vector3(1.2, 0, -2.6), Vector3(-5.5, 0, -2.6), Vector3(5.5, 0, -2.6)]
-const CUSTOMER_MODELS := ["Knight", "Mage", "Rogue", "Rogue_Hooded", "Barbarian"]
+const SPAWN := Vector3(23, 0, 4)
+const WAITER_HOMES := [Vector3(-1.2, 0, -2.9), Vector3(1.2, 0, -2.9), Vector3(-5.5, 0, -2.9), Vector3(5.5, 0, -2.9)]
+const MAX_QUEUE := 3
 
 const DISHES := {
-	"burger": {"name": "Burger", "model": "food_burger", "price": 10, "cook": 4.0, "unlock": 0},
-	"stew": {"name": "Hearty Stew", "model": "food_stew", "price": 16, "cook": 5.5, "unlock": 150},
-	"dinner": {"name": "Steak Dinner", "model": "food_dinner", "price": 28, "cook": 7.0, "unlock": 400},
+	"burger": {"name": "Burger", "model": "food_burger", "price": 12, "cook": 4.0, "unlock": 0},
+	"stew": {"name": "Hearty Stew", "model": "food_stew", "price": 18, "cook": 5.5, "unlock": 150},
+	"dinner": {"name": "Steak Dinner", "model": "food_dinner", "price": 30, "cook": 7.0, "unlock": 400},
 }
 const DAY_LENGTH := 120.0
+const VIP_MULT := 2.2
 
 # ------------------------------------------------------------------- state
-var money := 60
+var money := 120
 var rating := 3.5
 var day := 1
 var day_clock := 0.0
-var day_earnings := 0
-var served := 0
+var served_total := 0
 var unlocked: Array[String] = ["burger"]
 var cook_level := 0
 var marketing_level := 0
 var decor_level := 0
-var seats: Array = []
 var table_count := 0
+var today := {}
+var tables: Array = []
 var chefs: Array = []
 var waiters: Array = []
 var customers: Array = []
 var orders: Array = []
 var pass_items: Array = []
 var pass_used := [false, false, false, false, false, false]
-var queue: Array = []
+var queue: Array = []        # parties waiting at the door
 var spawn_timer := 2.0
 var demo := false
 var _auto_timer := 3.0
@@ -60,30 +63,42 @@ var money_label: Label
 var info_label: Label
 var stars: Control
 var toast: Label
+var summary: PanelContainer
 var shop_buttons := {}
 var music: AudioStreamPlayer
-var coin_sfx: AudioStreamPlayer
 var music_button: Button
+var sizzle: AudioStreamPlayer
+var _sfx := {}
 
 
 func _ready() -> void:
 	randomize()
-	demo = "--demo" in OS.get_cmdline_user_args()
-	if demo:
-		money = 180
-		spawn_timer = 0.5
-		Engine.time_scale = 1.5
+	var args := OS.get_cmdline_user_args()
+	demo = "--demo" in args
+	_reset_today()
 	_build_environment()
 	_build_room()
 	_build_kitchen()
-	add_table()
-	add_table()
-	hire_chef()
-	hire_waiter()
+	var loaded := false
+	if not demo and not "--new" in args:
+		loaded = _load_game()
+	if not loaded:
+		add_table()
+		add_table()
+		hire_chef()
+		hire_waiter()
+	if demo:
+		money = 220
+		spawn_timer = 0.5
+		Engine.time_scale = 1.5
 	_build_hud()
 	_build_audio()
 	_refresh_hud()
-	show_toast("Day 1 - Bistro is open!")
+	show_toast("Welcome back! Day %d" % day if loaded else "Day 1 - Bistro is open!")
+
+
+func _reset_today() -> void:
+	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
 
 
 # ============================================================ asset helpers
@@ -95,6 +110,10 @@ func _scene(path: String) -> PackedScene:
 	if not _scenes.has(path):
 		_scenes[path] = load(path)
 	return _scenes[path]
+
+
+func character_scene(base: String) -> PackedScene:
+	return _scene(CH + base + ".glb")
 
 
 func make_model(model_name: String) -> Node3D:
@@ -129,7 +148,6 @@ func _build_environment() -> void:
 	env.ambient_light_color = Color("fff1dc")
 	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.tonemap_exposure = 1.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -145,8 +163,8 @@ func _build_environment() -> void:
 	camera = Camera3D.new()
 	camera.fov = 34.0
 	add_child(camera)
-	camera.position = Vector3(4, 25, 24)
-	camera.look_at(Vector3(0.6, 0, 1.2))
+	camera.position = Vector3(4, 26, 25)
+	camera.look_at(Vector3(0.6, 0, 1.6))
 
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -160,50 +178,54 @@ func _build_environment() -> void:
 
 	var walk_path := MeshInstance3D.new()
 	var wp := BoxMesh.new()
-	wp.size = Vector3(12, 0.08, 3.2)
+	wp.size = Vector3(14, 0.08, 3.4)
 	walk_path.mesh = wp
 	var wm := StandardMaterial3D.new()
 	wm.albedo_color = Color("d9cdb4")
 	walk_path.material_override = wm
-	walk_path.position = Vector3(18, -0.01, 4)
+	walk_path.position = Vector3(19, -0.01, 4)
 	add_child(walk_path)
 
 
 func _build_room() -> void:
-	# floor: 4x4 tiles (their top surface is at y=0.5)
-	for x in range(-10, 11, 4):
-		for z in range(-8, 9, 4):
-			place("floor_kitchen", Vector3(x, -0.5, z))
-	# back wall
+	# kitchen: small checker tiles (their top surface is at y=0.5)
+	for x in range(-11, 12, 2):
+		for z in [-9, -7, -5]:
+			place("floor_kitchen_small", Vector3(x, -0.5, z))
+	# dining room: wooden planks
+	var wood := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(24, 0.5, 14)
+	wood.mesh = box
+	var wmat := ShaderMaterial.new()
+	wmat.shader = load("res://shaders/wood_floor.gdshader")
+	wood.material_override = wmat
+	wood.position = Vector3(0, -0.25, 3)
+	add_child(wood)
+	# walls
 	for x in range(-10, 11, 4):
 		place("wall", Vector3(x, 0, -10))
-	# side walls
 	for z in range(-8, 9, 4):
-		var left := "wall_window_open" if z in [0, 8] else "wall"
-		place(left, Vector3(-12, 0, z), PI / 2)
+		place("wall_window_open" if z in [0, 8] else "wall", Vector3(-12, 0, z), PI / 2)
 		var right := "wall"
 		if z == 4:
 			right = "wall_doorway"
-		elif z in [-4, 0, 8]:
-			right = "wall_window_open" if z != -4 else "wall"
+		elif z in [0, 8]:
+			right = "wall_window_open"
 		place(right, Vector3(12, 0, z), -PI / 2)
-	# front is left open so the camera can see inside
-	# corner pillars
 	for p in [Vector3(-12, 0, -10), Vector3(12, 0, -10)]:
 		place("pillar_B", p, 0, 0.9)
 
 
 func _build_kitchen() -> void:
-	# serving pass (tables in the middle, counters on the sides)
 	for x in [-3, -1, 1, 3]:
 		place("kitchentable_A", Vector3(x, 0, PASS_Z))
 	for x in [-11, -9, -7, -5, 5, 7, 9, 11]:
 		place("kitchencounter_straight_A", Vector3(x, 0, PASS_Z), PI)
-	place("jar_A_large", Vector3(-9, 1.0, PASS_Z), 0, 1.0)
-	place("jar_B_medium", Vector3(-8.4, 1.0, PASS_Z + 0.3), 0, 1.0)
-	place("papertowel", Vector3(8.6, 1.0, PASS_Z), 0, 1.0)
-	place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2), 0, 1.0)
-	# back-of-house decoration
+	place("jar_A_large", Vector3(-9, 1.0, PASS_Z))
+	place("jar_B_medium", Vector3(-8.4, 1.0, PASS_Z + 0.3))
+	place("papertowel", Vector3(8.6, 1.0, PASS_Z))
+	place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
 	place("fridge_A_decorated", Vector3(-10.3, 0, -9.0))
 	place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
 	place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
@@ -217,22 +239,18 @@ func add_table() -> bool:
 		return false
 	var c: Vector3 = TABLE_SLOTS[table_count]
 	table_count += 1
-	place("table_round_A", c)
-	var aisle_side := -1.0 if c.z < 2.0 else -1.0
-	for side in [-1.0, 1.0]:
-		var chair_pos := c + Vector3(side * 1.75, 0, 0)
-		place("chair_A", chair_pos, side * -PI / 2 + 0.0)
-		seats.append({
-			"pos": chair_pos + Vector3(side * 0.05, 0, 0),
-			"facing": atan2(-side, 0.0),
-			"food_pos": c + Vector3(side * 0.75, 1.0, 0),
-			"stand_waiter": c + Vector3(side * 1.75, 0, aisle_side * 1.35),
-			"stand_customer": c + Vector3(side * 1.75, 0, 0),
-			"customer": null,
-			"dirty": null,
-			"claimed": false,
-		})
-	_pop_in(get_child(get_child_count() - 3))
+	var t := {"center": c, "seats": [], "party": null, "dirty": [], "claimed": false}
+	_pop_in(place("table_round_A", c))
+	for d in SEAT_DIRS:
+		var pos: Vector3 = c + d * 1.75
+		var facing := atan2(-d.x, -d.z)
+		_pop_in(place("chair_A", pos, facing))
+		var aisle := _aisle_for(pos)
+		var stand := Vector3(pos.x + (0.9 if d.x == 0.0 else 0.0), 0, pos.z + signf(aisle - pos.z) * 1.0)
+		t.seats.append({"pos": pos, "facing": facing, "food_pos": c + d * 0.78 + Vector3(0, 1.0, 0),
+			"stand_waiter": stand, "table": t})
+	t.clean_stand = t.seats[0].stand_waiter
+	tables.append(t)
 	return true
 
 
@@ -244,7 +262,8 @@ func hire_chef() -> bool:
 	var chef := Staff.new()
 	add_child(chef)
 	chef.stove_x = x
-	chef.begin(self, _scene(CH + "Barbarian.glb"), "chef", Vector3(x, 0, STOVE_Z + 1.55))
+	chef.begin(self, "chef", Vector3(x, 0, STOVE_Z + 1.55))
+	chef.steam = _make_steam(Vector3(x - 0.45, 1.35, STOVE_Z + 0.25))
 	chefs.append(chef)
 	return true
 
@@ -254,9 +273,47 @@ func hire_waiter() -> bool:
 		return false
 	var w := Staff.new()
 	add_child(w)
-	w.begin(self, _scene(CH + "Rogue.glb"), "waiter", WAITER_HOMES[waiters.size()])
+	w.begin(self, "waiter", WAITER_HOMES[waiters.size()])
 	waiters.append(w)
 	return true
+
+
+func _make_steam(pos: Vector3) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.amount = 24
+	p.lifetime = 2.2
+	p.emitting = false
+	p.direction = Vector3.UP
+	p.spread = 12.0
+	p.gravity = Vector3(0.15, 0.35, 0)
+	p.initial_velocity_min = 0.8
+	p.initial_velocity_max = 1.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.25
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.0
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.4))
+	curve.add_point(Vector2(1, 1.6))
+	p.scale_amount_curve = curve
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1, 1, 1, 0.75))
+	ramp.set_color(1, Color(1, 1, 1, 0.0))
+	p.color_ramp = ramp
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.3
+	mesh.height = 0.6
+	mesh.radial_segments = 8
+	mesh.rings = 4
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	mesh.material = mat
+	p.mesh = mesh
+	add_child(p)
+	p.position = pos
+	return p
 
 
 func _pop_in(n: Node3D) -> void:
@@ -274,7 +331,7 @@ func _aisle_for(p: Vector3) -> float:
 	return best
 
 
-## Manhattan-style path that keeps to aisles and lanes so nobody walks through tables.
+## Manhattan-style path along aisles and lanes so nobody walks through tables.
 func route(from: Vector3, to: Vector3) -> Array:
 	var a1 := _aisle_for(from)
 	var a2 := _aisle_for(to)
@@ -292,8 +349,8 @@ func route(from: Vector3, to: Vector3) -> Array:
 	return pts
 
 
-func queue_point(i: int) -> Vector3:
-	return DOOR_OUT + Vector3(1.4 * (i + 1), 0, 0.6 if i % 2 == 0 else -0.6)
+func _queue_spot(party_i: int, member_i: int) -> Vector3:
+	return DOOR_OUT + Vector3(1.4 + party_i * 3.2 + (member_i % 2) * 1.1, 0, -0.55 + (member_i / 2) * 1.1)
 
 
 # =============================================================== gameplay
@@ -301,101 +358,182 @@ func _process(delta: float) -> void:
 	day_clock += delta
 	if day_clock >= DAY_LENGTH:
 		day_clock = 0.0
-		show_toast("Day %d complete!  Earned $%d" % [day, day_earnings])
-		day += 1
-		day_earnings = 0
+		_end_day()
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
 		spawn_timer = _spawn_interval()
-		if customers.size() < seats.size() + 4:
-			_spawn_customer()
+		if _parties_present() < tables.size() + MAX_QUEUE:
+			_spawn_party()
 	if demo:
 		_autopilot(delta)
+	var cooking := chefs.any(func(c): return c.is_cooking())
+	sizzle.volume_db = move_toward(sizzle.volume_db, -17.0 if cooking else -60.0, delta * 60.0)
 	_refresh_hud()
 	overlay.queue_redraw()
 
 
+func _parties_present() -> int:
+	var seen := {}
+	for c in customers:
+		if is_instance_valid(c) and c.state != "leave":
+			seen[c.party] = true
+	return seen.size()
+
+
 func _spawn_interval() -> float:
-	var base := lerpf(13.0, 4.0, (rating - 1.0) / 4.0) * pow(0.82, marketing_level)
+	var base := lerpf(17.0, 6.5, (rating - 1.0) / 4.0) * pow(0.82, marketing_level)
 	base *= 6.0 / (4.0 + table_count)
 	return base * randf_range(0.7, 1.3)
 
 
-func _spawn_customer() -> void:
-	var c := Customer.new()
-	add_child(c)
-	c.position = SPAWN + Vector3(0, 0, randf_range(-0.6, 0.6))
-	c.begin(self, _scene(CH + CUSTOMER_MODELS.pick_random() + ".glb"))
-	customers.append(c)
+func _spawn_party() -> void:
+	var r := randf()
+	var n := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.9 else 4))
+	var p := Party.new()
+	p.vip = n <= 2 and randf() < 0.1 and day + served_total > 3
+	for i in n:
+		var c := Customer.new()
+		add_child(c)
+		c.position = SPAWN + Vector3(1.2 * i, 0, randf_range(-0.6, 0.6))
+		c.begin(self, p, i, Outfits.customer_look(p.vip))
+		p.members.append(c)
+		customers.append(c)
 
 
-func customer_at_door(c: Customer) -> void:
-	var s := _free_seat()
-	if not s.is_empty() and queue.is_empty():
-		s.customer = c
-		c.go_to_seat(s)
-	elif queue.size() < 5:
-		queue.append(c)
-		c.join_queue(queue.size() - 1)
+func _free_table() -> Dictionary:
+	var free := tables.filter(func(t): return t.party == null and t.dirty.is_empty())
+	return {} if free.is_empty() else free.pick_random()
+
+
+func party_at_door(p: Party) -> void:
+	if p.state != "arriving":
+		return
+	sfx("bell")
+	var t := _free_table()
+	if not t.is_empty() and queue.is_empty():
+		_seat_party(p, t)
+	elif queue.size() < MAX_QUEUE:
+		queue.append(p)
+		p.state = "queue"
+		_reflow_queue()
 	else:
-		c.storm_out()
+		popup_text(p.leader().global_position + Vector3(0, 2.4, 0), "Too busy!", Color("ffb3a8"), 0.7)
+		p.state = "leaving"
+		today.lost += p.size()
+		for m in p.members:
+			m.leave(false)
 
 
-func _free_seat() -> Dictionary:
-	var free := seats.filter(func(s): return s.customer == null and s.dirty == null)
-	if free.is_empty():
-		return {}
-	return free.pick_random()
+func _seat_party(p: Party, t: Dictionary) -> void:
+	p.state = "seated"
+	p.table = t
+	t.party = p
+	for i in p.members.size():
+		p.members[i].go_to_seat(t.seats[i])
 
 
 func _seat_queue() -> void:
 	while not queue.is_empty():
-		var s := _free_seat()
-		if s.is_empty():
+		var t := _free_table()
+		if t.is_empty():
 			return
-		var c: Customer = queue.pop_front()
-		s.customer = c
-		c.go_to_seat(s)
+		_seat_party(queue.pop_front(), t)
 		_reflow_queue()
 
 
 func _reflow_queue() -> void:
-	for i in queue.size():
-		queue[i].join_queue(i)
+	for pi in queue.size():
+		var p: Party = queue[pi]
+		for mi in p.members.size():
+			p.members[mi].join_queue(_queue_spot(pi, mi))
 
 
-func leave_queue(c: Customer) -> void:
-	queue.erase(c)
+func party_storm_out(p: Party) -> void:
+	if p.state == "leaving":
+		return
+	var where := p.leader().global_position
+	var never_seated := p.table.is_empty()
+	queue.erase(p)
 	_reflow_queue()
+	var ate := []
+	for m in p.members:
+		if m.state == "done":
+			ate.append(m)
+	_vacate(p, ate)
+	p.state = "leaving"
+	for m in p.members:
+		m.leave(true)
+	today.lost += p.size()
+	var hit := 0.05 * p.size() * (2.0 if p.vip else 1.0) * (0.5 if never_seated else 1.0)
+	rating = clampf(lerpf(rating, 1.0, minf(hit, 0.22)), 1.0, 5.0)
+	popup_text(where + Vector3(0, 2.4, 0), "Too slow!", Color("ff5a4f"))
+	sfx("angry")
 
 
-func free_seat(s: Dictionary) -> void:
-	s.customer = null
+func member_finished(c: Customer) -> void:
+	var p := c.party
+	if p.state != "seated" or not p.all_done():
+		return
+	var total := 0
+	var tips := 0
+	for m in p.members:
+		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0))
+		var tip := int(round(price * (0.9 if p.vip else 0.6) * m.patience))
+		total += price + tip
+		tips += tip
+		var review: float = 3.0 + 2.0 * m.patience
+		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
+	money += total
+	today.revenue += total - tips
+	today.tips += tips
+	today.served += p.size()
+	if p.vip:
+		today.vips += 1
+	served_total += p.size()
+	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total,
+		Color("ffd34d"), 1.2 if p.vip else 1.0)
+	_bounce_money()
+	sfx("coin")
+	_vacate(p, p.members)
+	p.state = "leaving"
+	for m in p.members:
+		m.leave(false)
+
+
+## Free the party's table, leaving dirty plates where guests ate.
+func _vacate(p: Party, ate: Array) -> void:
+	if p.table.is_empty():
+		return
+	var t: Dictionary = p.table
+	for m in ate:
+		var plate := make_model("plate_dirty")
+		add_child(plate)
+		plate.global_position = m.seat.food_pos
+		plate.scale = Vector3.ONE * 0.85
+		t.dirty.append(plate)
+	t.party = null
+	t.claimed = false
+	p.table = {}
 	_seat_queue()
 
 
-func leave_dirty_plate(s: Dictionary) -> void:
-	var p := make_model("plate_dirty")
-	add_child(p)
-	p.global_position = s.food_pos
-	p.scale = Vector3.ONE * 0.85
-	s.dirty = p
-	s.claimed = false
+func customer_gone(c: Customer) -> void:
+	customers.erase(c)
 
 
-func claim_dirty_seat() -> Dictionary:
-	for s in seats:
-		if s.dirty != null and not s.claimed:
-			s.claimed = true
-			return s
+func claim_dirty_table() -> Dictionary:
+	for t in tables:
+		if not t.dirty.is_empty() and not t.claimed and t.party == null:
+			t.claimed = true
+			return t
 	return {}
 
 
-func clean_seat(s: Dictionary) -> void:
-	if s.dirty:
-		s.dirty.queue_free()
-	s.dirty = null
-	s.claimed = false
+func clean_table(t: Dictionary) -> void:
+	for d in t.dirty:
+		d.queue_free()
+	t.dirty.clear()
+	t.claimed = false
 	_seat_queue()
 
 
@@ -438,8 +576,7 @@ func claim_pass_item() -> Dictionary:
 		if it.claimed:
 			continue
 		if not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
-			# guest left: bin the plate
-			it.node.queue_free()
+			it.node.queue_free()  # guest left: bin the plate
 			pass_used[it.slot] = false
 			pass_items.erase(it)
 			return {}
@@ -458,24 +595,139 @@ func patience_mult() -> float:
 	return pow(0.85, decor_level)
 
 
-func customer_paid(c: Customer) -> void:
-	var price: int = DISHES[c.dish].price
-	var tip := int(round(price * 0.6 * c.patience))
-	var total := price + tip
-	money += total
-	day_earnings += total
-	served += 1
-	var review := 3.0 + 2.0 * c.patience
-	rating = clampf(lerpf(rating, review, 0.12), 1.0, 5.0)
-	popup_text(c.global_position + Vector3(0, 2.4, 0), "+$%d" % total, Color("ffd34d"))
-	_bounce_money()
-	coin_sfx.pitch_scale = randf_range(0.95, 1.08)
-	coin_sfx.play()
+# ============================================================ day & costs
+func rent() -> int:
+	return 30 + 12 * table_count
 
 
-func customer_angry(c: Customer) -> void:
-	rating = clampf(lerpf(rating, 1.0, 0.12), 1.0, 5.0)
-	popup_text(c.global_position + Vector3(0, 2.4, 0), "Too slow!", Color("ff5a4f"))
+func wages() -> int:
+	return 20 * chefs.size() + 15 * waiters.size()
+
+
+func _end_day() -> void:
+	var costs := rent() + wages()
+	money -= costs
+	var net: int = today.revenue + today.tips - costs
+	sfx("register")
+	_show_summary(costs, net)
+	day += 1
+	_save_game()
+
+
+func _show_summary(costs: int, net: int) -> void:
+	get_tree().paused = true
+	for c in summary.get_children():
+		summary.remove_child(c)
+		c.free()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	summary.add_child(vb)
+	var title := _label("Day %d complete" % day, 30, Color("ffd34d"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 40)
+	grid.add_theme_constant_override("v_separation", 4)
+	vb.add_child(grid)
+	var rows := [
+		["Guests served", str(today.served)],
+		["Guests lost", str(today.lost)],
+		["VIP parties", str(today.vips)],
+		["Food sales", "$%d" % today.revenue],
+		["Tips", "$%d" % today.tips],
+		["Rent", "-$%d" % rent()],
+		["Staff wages", "-$%d" % wages()],
+		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]],
+	]
+	for r in rows:
+		grid.add_child(_label(r[0], 18, Color("f3e6d3")))
+		var v := _label(r[1], 18, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		grid.add_child(v)
+	var net_l := _label("Profit today:  %s$%d" % ["-" if net < 0 else "+", absi(net)], 24,
+		Color("7be07f") if net >= 0 else Color("ff6a5a"))
+	net_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(net_l)
+	if money < 0:
+		var warn := _label("You're in debt! Upgrades are locked until you earn it back.", 15, Color("ff9a8a"))
+		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vb.add_child(warn)
+	var btn := _button("Open for Day %d" % (day + 1), Vector2(260, 48))
+	btn.pressed.connect(_close_summary)
+	var center := CenterContainer.new()
+	center.add_child(btn)
+	vb.add_child(center)
+	summary.visible = true
+	summary.reset_size()
+	summary.offset_left = -summary.size.x * 0.5
+	summary.offset_right = summary.size.x * 0.5
+	summary.offset_top = -summary.size.y * 0.5
+	summary.offset_bottom = summary.size.y * 0.5
+	if demo:
+		get_tree().create_timer(3.5, true).timeout.connect(_close_summary)
+
+
+func _close_summary() -> void:
+	if not summary.visible:
+		return
+	summary.visible = false
+	get_tree().paused = false
+	_reset_today()
+	show_toast("Day %d - Bistro is open!" % day)
+
+
+# =========================================================== save & load
+func _save_game() -> void:
+	if demo:
+		return
+	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
+		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
+		"decor_level": decor_level, "tables": table_count, "chefs": chefs.size(), "waiters": waiters.size()}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data, "  "))
+
+
+func _load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	money = int(data.get("money", money))
+	rating = float(data.get("rating", rating))
+	day = int(data.get("day", 1))
+	served_total = int(data.get("served_total", 0))
+	unlocked.clear()
+	for d in data.get("unlocked", ["burger"]):
+		if DISHES.has(d):
+			unlocked.append(d)
+	cook_level = int(data.get("cook_level", 0))
+	marketing_level = int(data.get("marketing_level", 0))
+	for i in int(data.get("decor_level", 0)):
+		decor_level += 1
+		_place_decor(decor_level)
+	for i in clampi(int(data.get("tables", 2)), 1, TABLE_SLOTS.size()):
+		add_table()
+	for i in clampi(int(data.get("chefs", 1)), 1, STOVE_SLOTS.size()):
+		hire_chef()
+	for i in clampi(int(data.get("waiters", 1)), 1, WAITER_HOMES.size()):
+		hire_waiter()
+	today.rating_start = rating
+	return true
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_save_game()
+
+
+func _new_game() -> void:
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 # ================================================================== shop
@@ -493,12 +745,12 @@ func _shop_defs() -> Array:
 		menu_desc = "$%d per plate" % DISHES[next_dish].price
 		menu_cost = DISHES[next_dish].unlock
 	return [
-		{"id": "table", "title": "New Table", "desc": "+2 seats",
-			"cost": int(50 * pow(1.7, table_count - 2)), "max": table_count >= TABLE_SLOTS.size()},
-		{"id": "chef", "title": "Hire Chef", "desc": "+1 stove & cook",
-			"cost": int(110 * pow(1.9, chefs.size() - 1)), "max": chefs.size() >= STOVE_SLOTS.size()},
-		{"id": "waiter", "title": "Hire Waiter", "desc": "faster service",
-			"cost": int(90 * pow(1.9, waiters.size() - 1)), "max": waiters.size() >= WAITER_HOMES.size()},
+		{"id": "table", "title": "New Table", "desc": "+4 seats, +$12 rent",
+			"cost": int(70 * pow(1.6, table_count - 2)), "max": table_count >= TABLE_SLOTS.size()},
+		{"id": "chef", "title": "Hire Chef", "desc": "+1 stove, $20/day",
+			"cost": int(110 * pow(1.8, chefs.size() - 1)), "max": chefs.size() >= STOVE_SLOTS.size()},
+		{"id": "waiter", "title": "Hire Waiter", "desc": "faster, $15/day",
+			"cost": int(90 * pow(1.8, waiters.size() - 1)), "max": waiters.size() >= WAITER_HOMES.size()},
 		{"id": "cook", "title": "Better Stoves", "desc": "cook 20% faster",
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
 		{"id": "menu", "title": menu_title, "desc": menu_desc, "cost": menu_cost, "max": next_dish == "", "dish": next_dish},
@@ -520,22 +772,28 @@ func buy(id: String) -> void:
 			"table":
 				add_table()
 				_seat_queue()
-			"chef": hire_chef()
-			"waiter": hire_waiter()
-			"cook": cook_level += 1
-			"menu": unlocked.append(d.dish)
+			"chef":
+				hire_chef()
+			"waiter":
+				hire_waiter()
+			"cook":
+				cook_level += 1
+			"menu":
+				unlocked.append(d.dish)
 			"decor":
 				decor_level += 1
 				_place_decor(decor_level)
-			"ads": marketing_level += 1
+			"ads":
+				marketing_level += 1
 		show_toast("Bought: " + d.title)
+		sfx("coin")
 		_refresh_hud()
 		return
 
 
 func _place_decor(level: int) -> void:
-	var spots := [[Vector3(-10.6, 0, 2.0), "crate_onions"], [Vector3(-10.6, 0, 6.2), "table_round_A_small_decorated"],
-		[Vector3(3.5, 0, 9.0), "jar_D_large"], [Vector3(-3.5, 0, 9.0), "jar_C_small"]]
+	var spots := [[Vector3(-10.6, 0, 3.6), "crate_onions"], [Vector3(-10.4, 0, 9.0), "table_round_A_small_decorated"],
+		[Vector3(3.5, 0, 9.3), "jar_D_large"], [Vector3(-3.5, 0, 9.3), "jar_C_small"]]
 	var s: Array = spots[(level - 1) % spots.size()]
 	if has_model(s[1]):
 		_pop_in(place(s[1], s[0], 0.0, 0.8))
@@ -547,10 +805,10 @@ func _autopilot(delta: float) -> void:
 	if _auto_timer > 0.0:
 		return
 	_auto_timer = 2.5
-	var order := ["table", "waiter", "chef", "menu", "table", "cook", "ads", "table", "chef", "decor", "menu", "table", "waiter"]
-	for id in order:
+	var plan := ["table", "chef", "waiter", "menu", "table", "cook", "chef", "ads", "table", "decor", "menu", "waiter", "table"]
+	for id in plan:
 		for d in _shop_defs():
-			if d.id == id and not d.max and money >= d.cost:
+			if d.id == id and not d.max and money >= d.cost + rent() + wages():
 				buy(id)
 				return
 
@@ -570,8 +828,33 @@ func _style(bg: Color, radius := 12, border := Color(0, 0, 0, 0)) -> StyleBoxFla
 	return sb
 
 
+func _label(text: String, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+func _button(text: String, min_size := Vector2.ZERO) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = min_size
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_stylebox_override("normal", _style(Color("3b2a1f"), 12, Color("8a6338")))
+	b.add_theme_stylebox_override("hover", _style(Color("4d3626"), 12, Color("e0a84a")))
+	b.add_theme_stylebox_override("pressed", _style(Color("2a1d15"), 12, Color("e0a84a")))
+	b.add_theme_stylebox_override("disabled", _style(Color(0.17, 0.14, 0.12, 0.85), 12, Color(0.35, 0.3, 0.25)))
+	b.add_theme_color_override("font_color", Color("fff3df"))
+	b.add_theme_color_override("font_hover_color", Color("ffffff"))
+	b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.5))
+	b.pressed.connect(sfx.bind("click"))
+	return b
+
+
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 
 	overlay = Control.new()
@@ -587,23 +870,15 @@ func _build_hud() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
 	top.add_child(vb)
-	var title := Label.new()
-	title.text = "BISTRO TYCOON"
-	title.add_theme_font_size_override("font_size", 15)
-	title.add_theme_color_override("font_color", Color("e0a84a"))
-	vb.add_child(title)
-	money_label = Label.new()
-	money_label.add_theme_font_size_override("font_size", 34)
-	money_label.add_theme_color_override("font_color", Color("ffd34d"))
+	vb.add_child(_label("BISTRO TYCOON", 15, Color("e0a84a")))
+	money_label = _label("", 34, Color("ffd34d"))
 	money_label.pivot_offset = Vector2(0, 20)
 	vb.add_child(money_label)
 	stars = Control.new()
 	stars.custom_minimum_size = Vector2(170, 26)
 	stars.draw.connect(_draw_stars)
 	vb.add_child(stars)
-	info_label = Label.new()
-	info_label.add_theme_font_size_override("font_size", 15)
-	info_label.add_theme_color_override("font_color", Color("f3e6d3"))
+	info_label = _label("", 15, Color("f3e6d3"))
 	vb.add_child(info_label)
 
 	var bar := HBoxContainer.new()
@@ -613,46 +888,65 @@ func _build_hud() -> void:
 	bar.add_theme_constant_override("separation", 8)
 	hud.add_child(bar)
 	for d in _shop_defs():
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(158, 70)
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_stylebox_override("normal", _style(Color("3b2a1f"), 12, Color("8a6338")))
-		b.add_theme_stylebox_override("hover", _style(Color("4d3626"), 12, Color("e0a84a")))
-		b.add_theme_stylebox_override("pressed", _style(Color("2a1d15"), 12, Color("e0a84a")))
-		b.add_theme_stylebox_override("disabled", _style(Color(0.17, 0.14, 0.12, 0.85), 12, Color(0.35, 0.3, 0.25)))
-		b.add_theme_color_override("font_color", Color("fff3df"))
-		b.add_theme_color_override("font_hover_color", Color("ffffff"))
-		b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.5))
+		var b := _button("", Vector2(158, 70))
 		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(buy.bind(d.id))
 		bar.add_child(b)
 		shop_buttons[d.id] = b
+	_refresh_hud()
 	bar.reset_size()
 	bar.offset_left = -bar.size.x * 0.5
 	bar.offset_right = bar.size.x * 0.5
 	bar.offset_top = -bar.size.y - 14
 	bar.offset_bottom = -14
 
-	toast = Label.new()
+	var corner := HBoxContainer.new()
+	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.offset_top = 16
+	corner.offset_right = -16
+	corner.add_theme_constant_override("separation", 8)
+	hud.add_child(corner)
+	music_button = _button("Music: On")
+	music_button.pressed.connect(_toggle_music)
+	corner.add_child(music_button)
+	var new_btn := _button("New Game")
+	var confirm := ConfirmationDialog.new()
+	confirm.title = "New game"
+	confirm.dialog_text = "Start a new restaurant?\nYour saved progress will be erased."
+	confirm.ok_button_text = "Start over"
+	confirm.confirmed.connect(_new_game)
+	hud.add_child(confirm)
+	new_btn.pressed.connect(confirm.popup_centered)
+	corner.add_child(new_btn)
+
+	toast = _label("", 22, Color("fff3df"))
 	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.offset_top = 22
-	toast.add_theme_font_size_override("font_size", 22)
-	toast.add_theme_color_override("font_color", Color("fff3df"))
 	toast.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.85), 18, Color("e0a84a")))
 	toast.modulate.a = 0.0
 	hud.add_child(toast)
+
+	summary = PanelContainer.new()
+	summary.set_anchors_preset(Control.PRESET_CENTER)
+	var sb := _style(Color(0.12, 0.08, 0.06, 0.96), 18, Color("e0a84a"))
+	sb.set_content_margin_all(26)
+	summary.add_theme_stylebox_override("panel", sb)
+	summary.visible = false
+	hud.add_child(summary)
 
 
 func _refresh_hud() -> void:
 	if money_label == null:
 		return
-	money_label.text = "$ %d" % money
+	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
+	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
 	var hour := 9 + int(day_clock / DAY_LENGTH * 12.0)
 	var minute := int(fmod(day_clock / DAY_LENGTH * 12.0, 1.0) * 60.0) / 15 * 15
-	info_label.text = "Day %d   %02d:%02d   Served %d\nTables %d   Chefs %d   Waiters %d" % [
-		day, hour, minute, served, table_count, chefs.size(), waiters.size()]
+	info_label.text = "Day %d   %02d:%02d\nServed %d   Lost %d   Today +$%d\nRent & wages at close: $%d" % [
+		day, hour, minute, today.served, today.lost, today.revenue + today.tips, rent() + wages()]
 	stars.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
@@ -681,20 +975,25 @@ func _draw_stars() -> void:
 func _draw_overlay() -> void:
 	var font := ThemeDB.fallback_font
 	for c in customers:
-		if not is_instance_valid(c):
+		if not is_instance_valid(c) or c.state == "leave":
 			continue
+		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
+		if c.party.vip and c.state != "enter":
+			var tag := Rect2(head.x - 17, head.y - 34, 34, 16)
+			overlay.draw_rect(tag, Color("d9b44a"))
+			overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), "VIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
 		if c.state in ["queue", "waiting_food"]:
-			var p := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
 			var w := 46.0
-			var r := Rect2(p.x - w / 2, p.y, w, 7)
+			var r := Rect2(head.x - w / 2, head.y, w, 7)
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
 			var col := Color("5ad16a").lerp(Color("ff5a4f"), 1.0 - c.patience)
 			overlay.draw_rect(Rect2(r.position, Vector2(w * clampf(c.patience, 0, 1), 7)), col)
-			if c.state == "queue":
-				overlay.draw_string(font, p + Vector2(-w / 2, -6), "waiting", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	for p in queue:
+		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
+		overlay.draw_string(font, lp + Vector2(-23, 22), "waiting", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	for ch in chefs:
 		if ch.state == "cooking":
-			var p := camera.unproject_position(Vector3(ch.stove_x, 2.3, STOVE_Z))
+			var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
 			var w := 56.0
 			var r := Rect2(p.x - w / 2, p.y, w, 8)
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
@@ -713,46 +1012,6 @@ func show_toast(text: String) -> void:
 	tw.tween_property(toast, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(2.2)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.5)
-
-
-# ================================================================= audio
-func _build_audio() -> void:
-	# Original lo-fi loop synthesized by tools/make_music.py
-	var track: AudioStreamOggVorbis = load("res://audio/chill_bistro.ogg")
-	track.loop = true
-	music = AudioStreamPlayer.new()
-	music.stream = track
-	music.volume_db = -9.0
-	add_child(music)
-	music.play()
-	coin_sfx = AudioStreamPlayer.new()
-	coin_sfx.stream = load("res://audio/coin.ogg")
-	coin_sfx.volume_db = -14.0
-	add_child(coin_sfx)
-
-	music_button = Button.new()
-	music_button.text = "Music: On"
-	music_button.focus_mode = Control.FOCUS_NONE
-	music_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	music_button.offset_left = -130
-	music_button.offset_right = -16
-	music_button.offset_top = 16
-	music_button.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.88), 12, Color("e0a84a")))
-	music_button.add_theme_stylebox_override("hover", _style(Color("4d3626"), 12, Color("e0a84a")))
-	music_button.add_theme_stylebox_override("pressed", _style(Color("2a1d15"), 12, Color("e0a84a")))
-	music_button.add_theme_color_override("font_color", Color("ffd34d"))
-	music_button.pressed.connect(_toggle_music)
-	hud.add_child(music_button)
-
-
-func _toggle_music() -> void:
-	music.stream_paused = not music.stream_paused
-	music_button.text = "Music: Off" if music.stream_paused else "Music: On"
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
-		_toggle_music()
 
 
 func _bounce_money() -> void:
@@ -779,13 +1038,62 @@ func popup_text(pos: Vector3, text: String, color: Color, size_mult := 1.0) -> v
 	tw.chain().tween_callback(l.queue_free)
 
 
+# ================================================================= audio
+func _build_audio() -> void:
+	# Original lo-fi loop and sound effects synthesized by tools/make_audio.py
+	var track: AudioStreamOggVorbis = load("res://audio/chill_bistro.ogg")
+	track.loop = true
+	music = AudioStreamPlayer.new()
+	music.stream = track
+	music.volume_db = -9.0
+	music.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(music)
+	music.play()
+	var loop: AudioStreamOggVorbis = load("res://audio/sizzle.ogg")
+	loop.loop = true
+	sizzle = AudioStreamPlayer.new()
+	sizzle.stream = loop
+	sizzle.volume_db = -60.0
+	add_child(sizzle)
+	sizzle.play()
+	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0}
+	for n in levels:
+		var p := AudioStreamPlayer.new()
+		p.stream = load("res://audio/%s.ogg" % n)
+		p.volume_db = levels[n]
+		p.max_polyphony = 4
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_sfx[n] = p
+
+
+func sfx(sound: String) -> void:
+	if not _sfx.has(sound):
+		return
+	var p: AudioStreamPlayer = _sfx[sound]
+	p.pitch_scale = randf_range(0.95, 1.06)
+	p.play()
+
+
+func _toggle_music() -> void:
+	music.stream_paused = not music.stream_paused
+	music_button.text = "Music: Off" if music.stream_paused else "Music: On"
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
+		_toggle_music()
+
+
 # ================================================================= input
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		# click a dirty table to bus it yourself
-		for s in seats:
-			if s.dirty != null and not s.claimed:
-				if camera.unproject_position(s.food_pos).distance_to(event.position) < 40.0:
-					popup_text(s.food_pos + Vector3(0, 0.5, 0), "Clean!", Color("9be7ff"), 0.7)
-					clean_seat(s)
-					return
+		# click a table with dirty plates to bus it yourself
+		for t in tables:
+			if t.dirty.is_empty() or t.claimed:
+				continue
+			if camera.unproject_position(t.center + Vector3(0, 1, 0)).distance_to(event.position) < 60.0:
+				popup_text(t.center + Vector3(0, 1.5, 0), "Clean!", Color("9be7ff"), 0.7)
+				sfx("plate")
+				clean_table(t)
+				return

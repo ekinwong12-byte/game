@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Synthesizes the game's original lo-fi background loop and the coin chime.
+"""Synthesizes all of the game's audio: the lo-fi background loop and the sound effects.
 
 Everything is generated from scratch (no samples), so the audio is free to use
 with the game. Requires numpy; ffmpeg converts the WAVs to Ogg Vorbis.
 
-    python3 tools/make_music.py   # writes audio/chill_bistro.ogg and audio/coin.ogg
+    python3 tools/make_audio.py   # writes audio/*.ogg
 """
 import os
 import subprocess
@@ -206,4 +206,63 @@ for i, n in enumerate([84, 91]):
     coin[int(i * 0.07 * SR):int(i * 0.07 * SR) + len(b)] += b
 coin *= 0.7 / np.max(np.abs(coin))
 write_ogg(np.stack([coin, coin]), "coin")
-print(f"music loop: {LENGTH:.1f}s, {N_BARS} bars at {BPM:.0f} BPM")
+
+
+# ------------------------------------------------------------ sound effects
+def mono(sig, name, peak=0.7):
+    sig = sig / max(1e-9, np.max(np.abs(sig))) * peak
+    write_ogg(np.stack([sig, sig]), name)
+
+
+def tone(freq, length, decay, harmonics=((1, 1.0),)):
+    t = np.arange(int(length * SR)) / SR
+    out = sum(a * np.sin(2 * np.pi * freq * h * t) for h, a in harmonics)
+    return out * env(len(t), 0.002, decay)
+
+
+# soft UI click: short filtered tick + tiny pitched blip
+n = int(0.06 * SR)
+click = highpass(rng.standard_normal(n), 1500) * np.exp(-np.arange(n) / SR * 120) * 0.4
+click += tone(1400, 0.06, 70)
+mono(click, "click", 0.5)
+
+# door bell: two bright bell strikes (ding-dong)
+bell_fx = np.zeros(int(1.6 * SR))
+for i, f in enumerate([1318.5, 1046.5]):
+    b = tone(f, 1.2, 3.2, ((1, 1.0), (2.76, 0.35), (5.4, 0.12)))
+    o = int(i * 0.28 * SR)
+    bell_fx[o:o + len(b)] += b
+mono(bell_fx, "bell", 0.6)
+
+# plate clink: inharmonic ceramic partials
+plate_fx = tone(2100, 0.5, 14, ((1, 1.0), (1.73, 0.6), (2.41, 0.4), (3.9, 0.2)))
+plate_fx += highpass(rng.standard_normal(len(plate_fx)), 4000) * np.exp(-np.arange(len(plate_fx)) / SR * 80) * 0.3
+mono(plate_fx, "plate", 0.5)
+
+# angry grumble: falling, slightly buzzy "hmph"
+t = np.arange(int(0.55 * SR)) / SR
+f = 220 * np.exp(-t * 1.6)
+ph = 2 * np.pi * np.cumsum(f) / SR
+angry = (np.sin(ph) + 0.4 * np.sin(2 * ph) + 0.2 * np.sign(np.sin(ph))) * env(len(t), 0.02, 5)
+mono(lowpass(angry, 1800), "angry", 0.6)
+
+# cash register for closing time: bell + drawer rattle
+reg = np.zeros(int(1.3 * SR))
+b = tone(2637, 1.1, 4.5, ((1, 1.0), (2.0, 0.3), (3.0, 0.15)))
+reg[int(0.12 * SR):int(0.12 * SR) + len(b)] += b
+rattle_n = int(0.22 * SR)
+rattle = highpass(rng.standard_normal(rattle_n), 900) * np.exp(-np.arange(rattle_n) / SR * 18) * 0.5
+reg[:rattle_n] += rattle
+mono(reg, "register", 0.6)
+
+# kitchen sizzle: seamless 4 s loop of crackly filtered noise
+n = 4 * SR
+base = highpass(lowpass(rng.standard_normal(n), 9000), 2500) * 0.25
+pops = np.zeros(n)
+idx_p = rng.integers(0, n, size=900)
+pops[idx_p] = rng.uniform(-1, 1, size=len(idx_p))
+pops = highpass(pops, 3000)  # FFT filtering is circular, so the loop stays seamless
+wobble = 1 + 0.25 * np.sin(2 * np.pi * 0.5 * np.arange(n) / SR)
+mono((base + pops * 0.6) * wobble, "sizzle", 0.5)
+
+print(f"music loop: {LENGTH:.1f}s, {N_BARS} bars at {BPM:.0f} BPM; sound effects written")
