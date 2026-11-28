@@ -36,6 +36,53 @@ hat, face accessory and the prop in their hand.
 `animate_character()`) but builds rigged characters, so `animate_character()` drives
 their skeletal walk and idle cycles every frame.
 
+## Controls
+
+| Input | Action |
+| --- | --- |
+| Space / 1 / 2 / 3 | pause, or play at 1x, 2x or 3x speed (also the buttons in the top-right corner) |
+| Mouse wheel | zoom |
+| Right-drag, middle-drag, or WASD / arrow keys | pan the camera |
+| R | reset the camera |
+| Left-click a character | show their card (name, stats, staff level, Train button) |
+| Left-click a table with dirty plates | clear it yourself |
+| M | music on or off |
+| Esc | close panels |
+
+**Settings** has music and effects volume, fullscreen, a button to replay the tutorial
+hints, and New Game.
+
+## Progression
+
+- **Staff levels:** chefs gain experience for every dish and servers for every
+  delivery or table they clear. Each level (up to 5) makes chefs cook 8% faster and
+  servers walk 6% faster. Click a staff member to **Train** them for cash.
+- **Guestbook:** every catalog guest and VIP you serve is recorded. Every 10 new guests
+  pays $100, completing all 52 guests pays $1,000, and all 24 VIPs pays $1,500.
+  Characters you haven't met yet show up more often. The book also tracks every chef
+  and server you've ever hired.
+- **Branches (prestige):** once you own all 6 tables and reach day 4, you can open a new
+  branch. You start small again, but earn **stars** (1 per $3,000 earned in the branch,
+  at least 1). Each star permanently adds +10% to prices, makes guests more patient and
+  adds $100 to your starting cash. Stars, Guestbook, goals and the staff collection carry over.
+- **Debt:** ending a day below $0 starts a warning. **Three days in a row** and the bank
+  closes the bistro, and you start over (keeping stars, Guestbook and goals).
+
+## Random events (from day 2)
+
+- **Food critic:** serve them quickly for a rave review (+$150 and rating); if they
+  walk out, your rating takes a big hit.
+- **Health inspection:** 30 seconds' warning, then every dirty table costs a fine.
+  A spotless restaurant earns $120.
+- **Celebrity visit:** a celebrity VIP arrives and fans flock in for a minute.
+- **Power cut:** the stoves stop for 15 seconds.
+- **Tour bus:** three parties of four arrive at once.
+
+## Menu
+
+Burger ($12), Garden Mash ($10, quick to cook), Hearty Stew ($18), Veggie Burger ($16),
+Steak Dinner ($30) and Glazed Ham ($38). Each one is unlocked in the shop.
+
 ## Decor Shop
 
 Open **Decor Shop** in the bottom bar to buy decorations. Each one appears in the
@@ -107,6 +154,16 @@ godot --path . -- --new   # start fresh without loading the save
 godot --path . -- --demo  # demo mode: buys upgrades by itself, runs at 1.5x, never saves
 ```
 
+### Exporting
+
+`export_presets.cfg` contains **Web** (single-threaded, so it runs on any static host
+such as itch.io) and **Windows Desktop** presets. With Godot 4.7.2 export templates installed:
+
+```sh
+godot --headless --export-release "Web" export/web/index.html
+godot --headless --export-release "Windows Desktop" export/windows/BistroTycoon.exe
+```
+
 To record a preview video (for example on a headless machine with Xvfb):
 
 ```sh
@@ -127,6 +184,9 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/goals.gd`: the goal ladder
 - `shaders/outfit.gdshader`: recolors KayKit clothing while keeping skin, eyes and shading
 - `shaders/wood_floor.gdshader`: procedural wooden planks for the dining room
+- `scripts/ui_panels.gd`: title screen, speed controls, settings, character cards, Guestbook, Branches and tutorial hints
+- `scripts/events.gd`: the random daily events
+- `scripts/camera_rig.gd`: camera zoom and pan
 - `tools/make_audio.py`: synthesizes the music and all sound effects (`python3 tools/make_audio.py`, needs numpy and ffmpeg)
 
 ## Credits

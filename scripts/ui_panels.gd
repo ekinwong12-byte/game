@@ -1,0 +1,569 @@
+class_name UIPanels
+extends Node
+## Extra HUD panels: title screen, speed controls, settings, character cards,
+## the Guestbook, Branches (prestige) and the day-1 tutorial hints.
+
+const SETTINGS_PATH := "user://settings.cfg"
+const SPEEDS := [0.0, 1.0, 2.0, 3.0]
+const HINTS := [
+	{"when": "start", "text": "Welcome! Guests come in through the door on the right. Your chef cooks and your server brings the food."},
+	{"when": "first_pay", "text": "Every guest pays and tips. Faster service means bigger tips and a better star rating."},
+	{"when": "queue", "text": "A queue is forming outside! Buy a New Table from the bar below to seat more guests."},
+	{"when": "decor_money", "text": "Open the Decor Shop: decorations add ambience, so guests wait longer, tip more and visit more often."},
+	{"when": "controls", "text": "Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!"},
+	{"when": "evening", "text": "At 21:00 you pay rent and wages, then see the day's results. The game autosaves all the time."},
+]
+
+var game
+var settings := ConfigFile.new()
+var speed_index := 1
+var speed_buttons: Array = []
+var paused_label: Label
+var title_layer: CanvasLayer
+var settings_panel: PanelContainer
+var music_slider: HSlider
+var sfx_slider: HSlider
+var fullscreen_box: CheckBox
+var card: PanelContainer
+var card_target: Node3D
+var card_title: Label
+var card_body: Label
+var card_train: Button
+var book: PanelContainer
+var book_tab := "customers"
+var book_grid: GridContainer
+var book_count: Label
+var book_tabs := {}
+var branch_panel: PanelContainer
+var branch_body: Label
+var branch_button: Button
+var hint_box: PanelContainer
+var hint_label: Label
+var hints_done := 0
+var _hint_shown := false
+var _hint_timer := 0.0
+var _game_time := 0.0
+
+
+func setup(g) -> void:
+	game = g
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	settings.load(SETTINGS_PATH)
+	hints_done = int(settings.get_value("tutorial", "hints_done", 0))
+	_build_speed_bar()
+	_build_settings()
+	_build_card()
+	_build_book()
+	_build_branch()
+	_build_hints()
+	_apply_audio_settings()
+
+
+# ================================================================ speed
+func _build_speed_bar() -> void:
+	var row: HBoxContainer = game.corner_row
+	var i := 0
+	for label in ["II", "1x", "2x", "3x"]:
+		var b: Button = game._button(label, Vector2(42, 0))
+		b.pressed.connect(set_speed.bind(i))
+		row.add_child(b)
+		row.move_child(b, i)
+		speed_buttons.append(b)
+		i += 1
+	paused_label = game._label("PAUSED", 34, Color("fff3df"))
+	paused_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	paused_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	paused_label.offset_top = 80
+	paused_label.add_theme_constant_override("outline_size", 10)
+	paused_label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
+	paused_label.visible = false
+	game.hud.add_child(paused_label)
+	set_speed(1)
+
+
+func set_speed(i: int) -> void:
+	speed_index = i
+	var base: float = 1.5 if game.demo else 1.0
+	Engine.time_scale = SPEEDS[i] * base
+	for k in speed_buttons.size():
+		var b: Button = speed_buttons[k]
+		b.add_theme_color_override("font_color", Color("ffd34d") if k == i else Color("fff3df"))
+	if paused_label:
+		paused_label.visible = i == 0
+		paused_label.reset_size()
+		paused_label.offset_left = -paused_label.size.x * 0.5
+		paused_label.offset_right = paused_label.size.x * 0.5
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not (event is InputEventKey and event.pressed and not event.echo) or title_layer:
+		return
+	match event.keycode:
+		KEY_SPACE:
+			set_speed(1 if speed_index == 0 else 0)
+		KEY_1:
+			set_speed(1)
+		KEY_2:
+			set_speed(2)
+		KEY_3:
+			set_speed(3)
+		KEY_ESCAPE:
+			_close_all()
+
+
+func _close_all() -> void:
+	settings_panel.visible = false
+	book.visible = false
+	branch_panel.visible = false
+	close_card()
+	if game.decor_panel.visible:
+		game._toggle_decor_panel()
+
+
+# ================================================================ title
+func show_title(has_save: bool) -> void:
+	title_layer = CanvasLayer.new()
+	title_layer.layer = 10
+	title_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	game.add_child(title_layer)
+	Engine.time_scale = 0.0
+	var dim := ColorRect.new()
+	dim.color = Color(0.08, 0.05, 0.04, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	title_layer.add_child(center)
+	var panel := PanelContainer.new()
+	var sb: StyleBoxFlat = game._style(Color(0.12, 0.08, 0.06, 0.95), 22, Color("e0a84a"))
+	sb.set_content_margin_all(36)
+	panel.add_theme_stylebox_override("panel", sb)
+	center.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 14)
+	panel.add_child(vb)
+	var title: Label = game._label("BISTRO TYCOON", 52, Color("ffd34d"))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(title)
+	var sub: Label = game._label("Cook, serve and decorate your way to five stars", 18, Color("f3e6d3"))
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(sub)
+	vb.add_child(HSeparator.new())
+	if has_save:
+		var cont: Button = game._button("Continue   (Branch %d, Day %d, %s)" % [game.branch, game.day, game.clock_text()], Vector2(380, 54))
+		cont.add_theme_font_size_override("font_size", 20)
+		cont.pressed.connect(_start_game)
+		vb.add_child(cont)
+	var new_b: Button = game._button("New Game", Vector2(380, 54))
+	new_b.add_theme_font_size_override("font_size", 20)
+	if has_save:
+		var confirm := ConfirmationDialog.new()
+		confirm.dialog_text = "Start a brand-new restaurant?\nYour saved progress, Guestbook and stars will be erased."
+		confirm.ok_button_text = "Start over"
+		confirm.confirmed.connect(game._new_game)
+		title_layer.add_child(confirm)
+		new_b.pressed.connect(confirm.popup_centered)
+	else:
+		new_b.pressed.connect(_start_game)
+	vb.add_child(new_b)
+	if not OS.has_feature("web"):
+		var quit: Button = game._button("Quit", Vector2(380, 46))
+		quit.pressed.connect(func():
+			game._save_game()
+			game.get_tree().quit())
+		vb.add_child(quit)
+	var tip: Label = game._label("Art: KayKit by Kay Lousberg (CC0)   Music: original", 12, Color(0.85, 0.8, 0.72, 0.7))
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(tip)
+
+
+func _start_game() -> void:
+	if title_layer:
+		title_layer.queue_free()
+		title_layer = null
+	set_speed(1)
+	game.sfx("click")
+
+
+# ============================================================= settings
+func _build_settings() -> void:
+	settings_panel = _panel("SETTINGS")
+	var vb: VBoxContainer = settings_panel.get_child(0)
+	music_slider = _slider(vb, "Music volume", float(settings.get_value("audio", "music", 0.8)))
+	sfx_slider = _slider(vb, "Effects volume", float(settings.get_value("audio", "sfx", 0.9)))
+	music_slider.value_changed.connect(_on_volume_changed)
+	sfx_slider.value_changed.connect(_on_volume_changed)
+	fullscreen_box = CheckBox.new()
+	fullscreen_box.text = "Fullscreen"
+	fullscreen_box.add_theme_color_override("font_color", Color("f3e6d3"))
+	fullscreen_box.button_pressed = bool(settings.get_value("video", "fullscreen", false))
+	fullscreen_box.toggled.connect(func(on):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+		_save_settings())
+	if fullscreen_box.button_pressed and not game.demo:
+		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	vb.add_child(fullscreen_box)
+	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, M music, R reset camera, Esc close panels", 13, Color(0.9, 0.85, 0.78))
+	vb.add_child(keys)
+	var replay: Button = game._button("Replay tutorial hints")
+	replay.pressed.connect(func():
+		hints_done = 0
+		_save_settings()
+		game.show_toast("Tutorial hints will show again"))
+	vb.add_child(replay)
+	var new_b: Button = game._button("New Game (erase everything)")
+	var confirm := ConfirmationDialog.new()
+	confirm.dialog_text = "Start a brand-new restaurant?\nYour saved progress, Guestbook and stars will be erased."
+	confirm.ok_button_text = "Start over"
+	confirm.confirmed.connect(game._new_game)
+	game.hud.add_child(confirm)
+	new_b.pressed.connect(confirm.popup_centered)
+	vb.add_child(new_b)
+
+
+func toggle_settings() -> void:
+	var show := not settings_panel.visible
+	_close_all()
+	settings_panel.visible = show
+	_center(settings_panel)
+
+
+func _on_volume_changed(_v: float) -> void:
+	_apply_audio_settings()
+	_save_settings()
+
+
+func _slider(parent: Container, text: String, value: float) -> HSlider:
+	var row := HBoxContainer.new()
+	var l: Label = game._label(text, 16, Color("f3e6d3"))
+	l.custom_minimum_size = Vector2(150, 0)
+	row.add_child(l)
+	var s := HSlider.new()
+	s.min_value = 0.0
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value = value
+	s.custom_minimum_size = Vector2(220, 24)
+	row.add_child(s)
+	parent.add_child(row)
+	return s
+
+
+func _apply_audio_settings() -> void:
+	for bus in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus) == -1:
+			AudioServer.add_bus()
+			var idx := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(idx, bus)
+			AudioServer.set_bus_send(idx, "Master")
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(music_slider.value, 0.0001)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(sfx_slider.value, 0.0001)))
+
+
+func _save_settings() -> void:
+	settings.set_value("audio", "music", music_slider.value)
+	settings.set_value("audio", "sfx", sfx_slider.value)
+	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
+	settings.set_value("tutorial", "hints_done", hints_done)
+	if not game.demo:
+		settings.save(SETTINGS_PATH)
+
+
+# ======================================================= character card
+func _build_card() -> void:
+	card = PanelContainer.new()
+	var sb: StyleBoxFlat = game._style(Color(0.13, 0.09, 0.07, 0.94), 14, Color("e0a84a"))
+	sb.set_content_margin_all(14)
+	card.add_theme_stylebox_override("panel", sb)
+	card.position = Vector2(16, 250)
+	card.custom_minimum_size = Vector2(280, 0)
+	card.visible = false
+	game.hud.add_child(card)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	card.add_child(vb)
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	card_title = game._label("", 20, Color("ffd34d"))
+	card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card_title.autowrap_mode = TextServer.AUTOWRAP_WORD
+	head.add_child(card_title)
+	var x: Button = game._button("x")
+	x.pressed.connect(close_card)
+	head.add_child(x)
+	card_body = game._label("", 14, Color("f3e6d3"))
+	vb.add_child(card_body)
+	card_train = game._button("", Vector2(0, 40))
+	card_train.pressed.connect(func():
+		if is_instance_valid(card_target):
+			game.train_staff(card_target))
+	vb.add_child(card_train)
+
+
+func open_card(who: Node3D) -> void:
+	card_target = who
+	card.visible = true
+	update_card()
+	game.sfx("click")
+
+
+func close_card() -> void:
+	card.visible = false
+	card_target = null
+
+
+func update_card() -> void:
+	if not card.visible:
+		return
+	if not is_instance_valid(card_target) or (card_target is Customer and card_target.state == "leave"):
+		close_card()
+		return
+	var a: Actor = card_target
+	var d: Dictionary = a.data
+	var st: Dictionary = a.stats
+	card_title.text = d.get("name", "Guest")
+	var lines: Array = []
+	if a is Staff:
+		var s: Staff = a
+		lines.append("%s  -  Level %d%s" % [s.role_title(), s.level, "  (max)" if s.level >= Staff.MAX_LEVEL else ""])
+		if s.level < Staff.MAX_LEVEL:
+			lines.append("XP %d  (%d to next level)" % [s.xp, s.xp_to_next()])
+		if s.role == "chef":
+			lines.append("Cooks %d%% faster from experience" % int(round((1.0 - s.cook_mult()) * 100)))
+		else:
+			lines.append("Walks %d%% faster from experience" % int(round(6 * (s.level - 1))))
+		lines.append("Speed x%.2f" % float(st.walk_speed_mult))
+		var cost: int = game.train_cost(s)
+		card_train.visible = true
+		card_train.text = "Train to level %d   ($%d)" % [s.level + 1, cost] if s.level < Staff.MAX_LEVEL else "Fully trained"
+		card_train.disabled = s.level >= Staff.MAX_LEVEL or game.money < cost
+	else:
+		var c: Customer = a
+		card_train.visible = false
+		lines.append(("VIP  -  " if c.party.vip else "Guest  -  ") + String(d.get("subcategory", "")).capitalize())
+		lines.append("Party of %d" % c.party.size())
+		var doing := {"enter": "Arriving", "queue": "Waiting for a table", "to_seat": "Heading to a table",
+			"ordering": "Reading the menu", "waiting_food": "Waiting for %s" % (game.DISHES[c.dish].name if c.dish != "" else "food"),
+			"eating": "Enjoying %s" % (game.DISHES[c.dish].name if c.dish != "" else "the meal"), "done": "Finishing up"}
+		lines.append(doing.get(c.state, ""))
+		if c.state in ["queue", "waiting_food"]:
+			lines.append("Patience %d%%" % int(clampf(c.patience, 0, 1) * 100))
+		lines.append("Tips x%.1f   Patience x%.2f   Speed x%.2f" % [float(st.tip_multiplier), float(st.patience_mult), float(st.walk_speed_mult)])
+		lines.append("In your Guestbook" if game.guestbook.has(d.get("id", "")) else "New face: not in your Guestbook yet!")
+	card_body.text = "\n".join(lines)
+
+
+# ============================================================ guestbook
+func _build_book() -> void:
+	book = _panel("GUESTBOOK")
+	var vb: VBoxContainer = book.get_child(0)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	vb.add_child(tabs)
+	for t in [["customers", "Guests"], ["vips", "VIPs"], ["chefs", "Chefs hired"], ["waitstaff", "Servers hired"]]:
+		var b: Button = game._button(t[1])
+		b.pressed.connect(func():
+			book_tab = t[0]
+			refresh_book())
+		tabs.add_child(b)
+		book_tabs[t[0]] = b
+	book_count = game._label("", 15, Color("f3e6d3"))
+	vb.add_child(book_count)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(760, 330)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	book_grid = GridContainer.new()
+	book_grid.columns = 4
+	book_grid.add_theme_constant_override("h_separation", 6)
+	book_grid.add_theme_constant_override("v_separation", 6)
+	scroll.add_child(book_grid)
+
+
+func toggle_book() -> void:
+	var show := not book.visible
+	_close_all()
+	book.visible = show
+	if show:
+		refresh_book()
+	_center(book)
+
+
+func refresh_book() -> void:
+	for c in book_grid.get_children():
+		book_grid.remove_child(c)
+		c.free()
+	for k in book_tabs:
+		book_tabs[k].add_theme_color_override("font_color", Color("ffd34d") if k == book_tab else Color("fff3df"))
+	var list: Array = game.factory.entries(book_tab)
+	var known: Dictionary = game.guestbook if book_tab in ["customers", "vips"] else game.staff_hired
+	var found := 0
+	for e in list:
+		var seen: bool = known.has(e.id)
+		if seen:
+			found += 1
+		var cell := PanelContainer.new()
+		cell.custom_minimum_size = Vector2(182, 46)
+		var col := Color(e.palette.get("top", "#888888")) if seen else Color(0.25, 0.22, 0.2)
+		cell.add_theme_stylebox_override("panel", game._style(Color(0.2, 0.15, 0.12, 0.9) if seen else Color(0.14, 0.11, 0.09, 0.9), 8,
+			col.lightened(0.1)))
+		var row := HBoxContainer.new()
+		cell.add_child(row)
+		var swatch := ColorRect.new()
+		swatch.color = col
+		swatch.custom_minimum_size = Vector2(14, 14)
+		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(swatch)
+		var name_l: Label = game._label(e.name if seen else "? ? ?", 13, Color("fff3df") if seen else Color(0.55, 0.5, 0.45))
+		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		name_l.custom_minimum_size = Vector2(150, 0)
+		row.add_child(name_l)
+		book_grid.add_child(cell)
+	var reward := ""
+	if book_tab == "customers":
+		reward = "   Complete it for a $1,000 reward."
+	elif book_tab == "vips":
+		reward = "   Complete it for a $1,500 reward."
+	else:
+		reward = "   Open new branches to hire more of them."
+	book_count.text = "%d of %d discovered.%s  Every 10 new guests also pays $100." % [found, list.size(), reward] if book_tab in ["customers", "vips"] \
+		else "%d of %d hired.%s" % [found, list.size(), reward]
+
+
+# ============================================================= branches
+func _build_branch() -> void:
+	branch_panel = _panel("BRANCHES")
+	var vb: VBoxContainer = branch_panel.get_child(0)
+	branch_body = game._label("", 16, Color("f3e6d3"))
+	branch_body.custom_minimum_size = Vector2(560, 0)
+	branch_body.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(branch_body)
+	branch_button = game._button("", Vector2(0, 52))
+	branch_button.add_theme_font_size_override("font_size", 18)
+	var confirm := ConfirmationDialog.new()
+	confirm.dialog_text = "Sell this bistro and open a new branch?\nYou start small again, but keep your stars, Guestbook and goals."
+	confirm.ok_button_text = "Open new branch"
+	confirm.confirmed.connect(game.open_new_branch)
+	game.hud.add_child(confirm)
+	branch_button.pressed.connect(confirm.popup_centered)
+	vb.add_child(branch_button)
+
+
+func toggle_branch() -> void:
+	var show := not branch_panel.visible
+	_close_all()
+	branch_panel.visible = show
+	refresh_branch()
+	_center(branch_panel)
+
+
+func refresh_branch() -> void:
+	if not branch_panel.visible:
+		return
+	var earn: int = game.stars_for_branch()
+	var ready: bool = game.can_open_branch()
+	branch_body.text = ("You run branch #%d and hold %d star%s.\n\nEach star permanently gives +10%% prices, more patient guests and +$100 starting cash in every future branch.\n\n"
+		+ "To open a new branch: own all 6 tables and reach day 4 in this branch.\nThis branch has earned $%d so far, which is worth %d star%s.\n\n"
+		+ "You keep your stars, Guestbook, goals and hired-staff collection. Money, tables, staff, menu, upgrades and decorations start over.") % [
+		game.branch, game.prestige_stars, "" if game.prestige_stars == 1 else "s", game.branch_earned, earn, "" if earn == 1 else "s"]
+	branch_button.text = ("Open branch #%d   (+%d star%s)" % [game.branch + 1, earn, "" if earn == 1 else "s"]) if ready \
+		else "Not ready yet (%d/6 tables, day %d/4)" % [game.table_count, game.day]
+	branch_button.disabled = not ready
+
+
+# ================================================================ hints
+func _build_hints() -> void:
+	hint_box = PanelContainer.new()
+	hint_box.add_theme_stylebox_override("panel", game._style(Color(0.16, 0.24, 0.2, 0.94), 14, Color("7be07f")))
+	hint_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	hint_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hint_box.offset_left = 16
+	hint_box.offset_bottom = -104
+	hint_box.custom_minimum_size = Vector2(380, 0)
+	hint_box.visible = false
+	game.hud.add_child(hint_box)
+	var vb := VBoxContainer.new()
+	hint_box.add_child(vb)
+	vb.add_child(game._label("TIP", 13, Color("7be07f")))
+	hint_label = game._label("", 15, Color("f3fff0"))
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hint_label.custom_minimum_size = Vector2(360, 0)
+	vb.add_child(hint_label)
+	var ok: Button = game._button("Got it")
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_dismiss_hint)
+	vb.add_child(ok)
+
+
+func _hint_ready(when: String) -> bool:
+	match when:
+		"start": return true
+		"first_pay": return game.served_total > 0
+		"queue": return not game.queue.is_empty()
+		"decor_money": return game.money >= 80 and game.decor_owned.is_empty()
+		"controls": return _game_time > 70.0
+		"evening": return game.day_clock > game.DAY_LENGTH * 0.75
+	return false
+
+
+func _dismiss_hint() -> void:
+	hint_box.visible = false
+	_hint_shown = false
+	hints_done += 1
+	_save_settings()
+
+
+func _process(delta: float) -> void:
+	if title_layer or game.demo:
+		return
+	_game_time += delta * Engine.time_scale
+	update_card()
+	refresh_branch()
+	if hints_done >= HINTS.size():
+		return
+	if _hint_shown:
+		_hint_timer -= delta
+		if _hint_timer <= 0.0:
+			_dismiss_hint()
+		return
+	if _hint_ready(HINTS[hints_done].when):
+		hint_label.text = HINTS[hints_done].text
+		hint_box.visible = true
+		hint_box.reset_size()
+		hint_box.offset_top = -104 - hint_box.size.y
+		hint_box.offset_bottom = -104
+		_hint_shown = true
+		_hint_timer = 18.0
+
+
+# =============================================================== helpers
+func _panel(title_text: String) -> PanelContainer:
+	var p := PanelContainer.new()
+	var sb: StyleBoxFlat = game._style(Color(0.12, 0.08, 0.06, 0.96), 18, Color("e0a84a"))
+	sb.set_content_margin_all(18)
+	p.add_theme_stylebox_override("panel", sb)
+	p.set_anchors_preset(Control.PRESET_CENTER)
+	p.visible = false
+	game.hud.add_child(p)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	p.add_child(vb)
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var t: Label = game._label(title_text, 24, Color("ffd34d"))
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(t)
+	var close: Button = game._button("Close")
+	close.pressed.connect(func(): p.visible = false)
+	head.add_child(close)
+	return p
+
+
+func _center(p: Control) -> void:
+	if not p.visible:
+		return
+	p.reset_size()
+	p.offset_left = -p.size.x * 0.5
+	p.offset_right = p.size.x * 0.5
+	p.offset_top = -p.size.y * 0.5 - 30
+	p.offset_bottom = p.size.y * 0.5 - 30

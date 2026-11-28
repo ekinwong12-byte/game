@@ -15,6 +15,11 @@ var cook_total := 1.0
 var cook_left := 0.0
 var _pan: Node3D
 var _timer := 0.0
+var xp := 0
+var level := 1
+
+const LEVEL_XP := [0, 10, 25, 50, 100]   # total XP needed for levels 1-5
+const MAX_LEVEL := 5
 
 
 func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
@@ -23,6 +28,7 @@ func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
 	home = home_pos
 	base_speed = 4.2 if role == "waiter" else 3.6
 	setup_character(entry)
+	_apply_level()
 	position = home
 	arrived.connect(_on_arrived)
 	rotation.y = PI if role == "chef" else 0.0
@@ -49,7 +55,7 @@ func _chef_tick(delta: float) -> void:
 				return
 			order = o
 			state = "cooking"
-			cook_total = game.cook_time(o.dish)
+			cook_total = game.cook_time(o.dish) * cook_mult()
 			cook_left = cook_total
 			rotation.y = PI
 			set_pose("Interact")
@@ -59,6 +65,12 @@ func _chef_tick(delta: float) -> void:
 			if steam:
 				steam.emitting = true
 		"cooking":
+			if game.power_out:
+				if steam:
+					steam.emitting = false
+				return
+			if steam and not steam.emitting and cook_left > 0.0:
+				steam.emitting = true
 			cook_left -= delta
 			if cook_left > 0.0:
 				return
@@ -84,6 +96,7 @@ func _on_arrived() -> void:
 			"to_pass":
 				game.put_on_pass(drop(), order)
 				order = {}
+				add_xp(1)
 				state = "returning"
 				walk([home])
 			"returning":
@@ -106,6 +119,7 @@ func _on_arrived() -> void:
 			if is_instance_valid(c) and c.state == "waiting_food":
 				face_toward(c.global_position)
 				c.serve(plate)
+				add_xp(1)
 			else:
 				plate.queue_free()
 			task = {}
@@ -126,6 +140,7 @@ func _waiter_tick(delta: float) -> void:
 		_timer -= delta
 		if _timer <= 0.0:
 			game.clean_table(task.table)
+			add_xp(1)
 			task = {}
 			_go_home()
 		return
@@ -142,6 +157,44 @@ func _waiter_tick(delta: float) -> void:
 		task = {"table": t}
 		state = "to_clean"
 		walk(game.route(position, t.clean_stand))
+
+
+# ---------------------------------------------------------- levels
+func role_title() -> String:
+	return "Chef" if role == "chef" else "Server"
+
+
+func cook_mult() -> float:
+	return 1.0 - 0.08 * (level - 1)
+
+
+func xp_to_next() -> int:
+	return LEVEL_XP[level] - xp if level < MAX_LEVEL else 0
+
+
+func add_xp(amount: int) -> void:
+	xp += amount
+	var leveled := false
+	while level < MAX_LEVEL and xp >= LEVEL_XP[level]:
+		level += 1
+		leveled = true
+	if leveled:
+		_apply_level()
+		react("levelup")
+		game.staff_leveled(self)
+
+
+func set_progress(saved_xp: int) -> void:
+	xp = saved_xp
+	while level < MAX_LEVEL and xp >= LEVEL_XP[level]:
+		level += 1
+	_apply_level()
+
+
+## Waiters walk faster with each level; chefs cook faster (see cook_mult).
+func _apply_level() -> void:
+	var lvl_speed := 1.0 + (0.06 * (level - 1) if role == "waiter" else 0.0)
+	speed = base_speed * float(stats.walk_speed_mult) * lvl_speed
 
 
 func _go_home() -> void:

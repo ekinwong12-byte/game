@@ -25,12 +25,17 @@ const MAX_QUEUE := 3
 
 const DISHES := {
 	"burger": {"name": "Burger", "model": "food_burger", "price": 12, "cook": 4.0, "unlock": 0},
+	"mash": {"name": "Garden Mash", "model": "food_ingredient_potato_mashed", "price": 10, "cook": 2.8, "unlock": 90},
 	"stew": {"name": "Hearty Stew", "model": "food_stew", "price": 18, "cook": 5.5, "unlock": 150},
+	"veggie": {"name": "Veggie Burger", "model": "food_vegetableburger", "price": 16, "cook": 4.5, "unlock": 260},
 	"dinner": {"name": "Steak Dinner", "model": "food_dinner", "price": 30, "cook": 7.0, "unlock": 400},
+	"ham": {"name": "Glazed Ham", "model": "food_ingredient_ham_cooked", "price": 38, "cook": 8.5, "unlock": 700},
 }
 const DAY_LENGTH := 300.0  # five real minutes from 09:00 to 21:00
 const AUTOSAVE_EVERY := 10.0
 const VIP_MULT := 2.2
+const TRAIN_COST := [0, 100, 200, 350, 550]   # cost to train from level N to N+1
+const BANKRUPT_DAYS := 3
 
 # ------------------------------------------------------------------- state
 var money := 120
@@ -72,8 +77,21 @@ var factory: BistroCharacterFactory
 var _auto_timer := 3.0
 var _autosave_timer := AUTOSAVE_EVERY
 var _scenes := {}
+# progression that survives opening a new branch
+var prestige_stars := 0
+var branch := 1
+var branch_earned := 0
+var guestbook := {}          # catalog ids of guests served at least once
+var staff_hired := {}        # catalog ids of staff ever hired
+var debt_days := 0
+# events
+var event_spawn_mult := 1.0
+var power_out := false
+var events: EventDirector
+var ui: UIPanels
+var corner_row: HBoxContainer
 
-var camera: Camera3D
+var camera: CameraRig
 var hud: CanvasLayer
 var overlay: Control
 var money_label: Label
@@ -111,9 +129,32 @@ func _ready() -> void:
 		spawn_timer = 0.5
 		Engine.time_scale = 1.5
 	_build_hud()
+	ui = UIPanels.new()
+	add_child(ui)
+	ui.setup(self)
 	_build_audio()
+	events = EventDirector.new()
+	events.game = self
+	add_child(events)
 	_refresh_hud()
-	show_toast(("Welcome back! Day %d, %s" % [day, clock_text()]) if loaded else "Day 1 - Bistro is open!")
+	var skip_title: bool = demo or "--new" in args or Engine.has_meta("skip_title")
+	if Engine.has_meta("skip_title"):
+		Engine.remove_meta("skip_title")
+	if not skip_title:
+		ui.show_title(loaded)
+	if Engine.has_meta("branch_toast"):
+		show_toast(Engine.get_meta("branch_toast"))
+		Engine.remove_meta("branch_toast")
+	else:
+		show_toast(("Welcome back! Day %d, %s" % [day, clock_text()]) if loaded else "Day 1 - Bistro is open!")
+
+
+func demo_title_hold() -> bool:
+	return ui != null and ui.title_layer != null
+
+
+func all_actors() -> Array:
+	return customers + chefs + waiters
 
 
 func _reset_today() -> void:
@@ -180,11 +221,8 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 70.0
 	add_child(sun)
 
-	camera = Camera3D.new()
-	camera.fov = 34.0
+	camera = CameraRig.new()
 	add_child(camera)
-	camera.position = Vector3(4, 26, 25)
-	camera.look_at(Vector3(0.6, 0, 1.6))
 
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -296,6 +334,7 @@ func hire_chef(model_id := "") -> bool:
 	chef.begin(self, "chef", Vector3(x, 0, STOVE_Z + 1.55), entry)
 	chef.steam = _make_steam(Vector3(x - 0.45, 1.35, STOVE_Z + 0.25))
 	chefs.append(chef)
+	staff_hired[entry.get("id", "")] = true
 	return true
 
 
@@ -308,6 +347,7 @@ func hire_waiter(model_id := "") -> bool:
 	var w := Staff.new()
 	add_child(w)
 	w.begin(self, "waiter", WAITER_HOMES[waiters.size()], entry)
+	staff_hired[entry.get("id", "")] = true
 	waiters.append(w)
 	return true
 
@@ -430,17 +470,24 @@ func _spawn_interval() -> float:
 		base *= 0.87
 	if is_rush():
 		base *= 0.7
+	base *= event_spawn_mult
 	return base * randf_range(0.7, 1.3)
 
 
 func _spawn_party() -> void:
 	var r := randf()
 	var n := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.9 else 4))
+	spawn_party(n, n <= 2 and randf() < 0.12 and day + served_total > 3)
+
+
+## Spawns a party of n guests. `forced` can supply specific catalog entries (used by events).
+func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 	var p := Party.new()
-	p.vip = n <= 2 and randf() < 0.12 and day + served_total > 3
+	p.vip = vip
 	var used: Array = []
 	for i in n:
-		var entry := factory.pick_entry("vips" if p.vip else "customers", true, used)
+		var entry: Dictionary = forced[i] if i < forced.size() else \
+			factory.pick_entry("vips" if p.vip else "customers", true, used, guestbook)
 		used.append(entry.get("id", ""))
 		var c := Customer.new()
 		add_child(c)
@@ -448,6 +495,7 @@ func _spawn_party() -> void:
 		c.begin(self, p, i, entry)
 		p.members.append(c)
 		customers.append(c)
+	return p
 
 
 func _free_table() -> Dictionary:
@@ -520,6 +568,9 @@ func party_storm_out(p: Party) -> void:
 	rating = clampf(lerpf(rating, 1.0, minf(hit, 0.22)), 1.0, 5.0)
 	popup_text(where + Vector3(0, 2.4, 0), "Too slow!", Color("ff5a4f"))
 	sfx("angry")
+	if p.tag == "critic":
+		rating = clampf(rating - 0.4, 1.0, 5.0)
+		event_banner("The critic walked out. A scathing review hurts your rating!")
 
 
 func member_finished(c: Customer) -> void:
@@ -530,14 +581,29 @@ func member_finished(c: Customer) -> void:
 	var tips := 0
 	for m in p.members:
 		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0)
-			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
+			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0) * (1.0 + 0.1 * prestige_stars))
 		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * (1.0 + 0.03 * ambience())))
 		total += price + tip
 		tips += tip
 		var review: float = 3.0 + 2.0 * m.patience
 		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
 	money += total
+	branch_earned += total
 	today.revenue += total - tips
+	_record_guests(p)
+	var avg := 0.0
+	for m in p.members:
+		avg += m.patience / p.size()
+	if avg > 0.75:
+		p.leader().react("star")
+	if p.tag == "critic":
+		if avg > 0.5:
+			money += 150
+			rating = clampf(rating + 0.3, 1.0, 5.0)
+			event_banner("Rave review from the critic! +$150 and a rating boost")
+		else:
+			rating = clampf(rating - 0.2, 1.0, 5.0)
+			event_banner("The critic found it a bit slow. Mixed review.")
 	today.tips += tips
 	today.served += p.size()
 	if p.vip:
@@ -658,7 +724,7 @@ func ambience() -> int:
 
 ## How fast patience drains (lower is better): ambience calms guests down.
 func patience_mult() -> float:
-	return 1.0 / (1.0 + 0.05 * ambience())
+	return 1.0 / ((1.0 + 0.05 * ambience()) * (1.0 + 0.04 * prestige_stars))
 
 
 func queue_mult() -> float:
@@ -714,6 +780,9 @@ func goal_progress(kind: String) -> float:
 		"dishes": return unlocked.size()
 		"chefs": return chefs.size()
 		"rating": return snappedf(rating, 0.01)
+		"staff_level": return (chefs + waiters).map(func(x): return x.level).max() if not (chefs + waiters).is_empty() else 0
+		"guestbook": return guestbook.size()
+		"branch": return branch
 	return 0.0
 
 
@@ -745,6 +814,10 @@ func _end_day() -> void:
 	money -= costs
 	var net: int = today.revenue + today.tips - costs
 	sfx("register")
+	debt_days = debt_days + 1 if money < 0 else 0
+	if debt_days >= BANKRUPT_DAYS and not demo:
+		_show_bankrupt()
+		return
 	_show_summary(costs, net)
 	day += 1
 	_reset_today()  # the summary has already been built from today's numbers
@@ -787,7 +860,8 @@ func _show_summary(costs: int, net: int) -> void:
 	net_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(net_l)
 	if money < 0:
-		var warn := _label("You're in debt! Upgrades are locked until you earn it back.", 15, Color("ff9a8a"))
+		var warn := _label("You're in debt (day %d of %d)! Get back above $0, or the bank closes your bistro." % [debt_days, BANKRUPT_DAYS],
+			15, Color("ff9a8a"))
 		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(warn)
 	var btn := _button("Open for Day %d" % (day + 1), Vector2(260, 48))
@@ -805,6 +879,33 @@ func _show_summary(costs: int, net: int) -> void:
 		get_tree().create_timer(3.5, true).timeout.connect(_close_summary)
 
 
+func _show_bankrupt() -> void:
+	get_tree().paused = true
+	for c in summary.get_children():
+		summary.remove_child(c)
+		c.free()
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	summary.add_child(vb)
+	var t := _label("BANKRUPT", 36, Color("ff6a5a"))
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(t)
+	var body := _label("Three days in debt: the bank has closed this bistro.\nYou keep your stars, Guestbook and goals.", 17, Color("f3e6d3"))
+	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(body)
+	var btn := _button("Start a new bistro", Vector2(280, 50))
+	btn.pressed.connect(func(): _restart_branch(0, "A fresh start! Keep an eye on rent and wages."))
+	var center := CenterContainer.new()
+	center.add_child(btn)
+	vb.add_child(center)
+	summary.visible = true
+	summary.reset_size()
+	summary.offset_left = -summary.size.x * 0.5
+	summary.offset_right = summary.size.x * 0.5
+	summary.offset_top = -summary.size.y * 0.5
+	summary.offset_bottom = summary.size.y * 0.5
+
+
 func _close_summary() -> void:
 	if not summary.visible:
 		return
@@ -820,8 +921,9 @@ func _save_game() -> void:
 	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
 		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
 		"decor": decor_owned, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
-		"tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters),
-		"day_clock": day_clock, "today": today}
+		"tables": table_count, "chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters),
+		"day_clock": day_clock, "today": today, "debt_days": debt_days}
+	data.merge(_persistent_data())
 	# write to a temp file first so a crash mid-write can't corrupt the save
 	var tmp := SAVE_PATH + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
@@ -857,8 +959,10 @@ func _load_game() -> bool:
 		# saves from before the Decor Shop stored a "Cozy Decor" level: grant that many items
 		for i in mini(int(data.get("decor_level", 0)), Decor.ITEMS.size()):
 			decor_owned.append(Decor.ITEMS[i].id)
-	goal_index = int(data.get("goal_index", 0))
-	vips_total = int(data.get("vips_total", 0))
+	_load_persistent(data)
+	debt_days = int(data.get("debt_days", 0))
+	if data.get("fresh_branch", false):
+		return false  # a new branch: keep the progression above, build a fresh restaurant
 	for i in clampi(int(data.get("tables", 2)), 1, TABLE_SLOTS.size()):
 		add_table()
 	_load_staff(data.get("chefs", 1), hire_chef, STOVE_SLOTS.size())
@@ -880,12 +984,41 @@ func _load_game() -> bool:
 	return true
 
 
-## Staff are saved as catalog ids (older saves stored only a count).
+func _staff_saves(list: Array) -> Array:
+	return list.map(func(s): return {"id": s.data.get("id", ""), "xp": s.xp})
+
+
+## Staff are saved as {id, xp} (older saves stored plain ids or only a count).
 func _load_staff(saved, hire: Callable, limit: int) -> void:
-	var ids: Array = saved if saved is Array else []
-	var count: int = ids.size() if saved is Array else int(saved)
+	var items: Array = saved if saved is Array else []
+	var count: int = items.size() if saved is Array else int(saved)
+	var list: Array = chefs if hire == hire_chef else waiters
 	for i in clampi(count, 1, limit):
-		hire.call(ids[i] if i < ids.size() else "")
+		var it = items[i] if i < items.size() else ""
+		var id: String = it.get("id", "") if it is Dictionary else str(it)
+		hire.call(id)
+		if it is Dictionary:
+			list.back().set_progress(int(it.get("xp", 0)))
+
+
+## Progression kept across branches and bankruptcies.
+func _persistent_data() -> Dictionary:
+	return {"goal_index": goal_index, "vips_total": vips_total, "prestige_stars": prestige_stars, "branch": branch,
+		"branch_earned": branch_earned, "guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(),
+		"served_total": served_total}
+
+
+func _load_persistent(data: Dictionary) -> void:
+	goal_index = int(data.get("goal_index", 0))
+	vips_total = int(data.get("vips_total", 0))
+	prestige_stars = int(data.get("prestige_stars", 0))
+	branch = int(data.get("branch", 1))
+	branch_earned = int(data.get("branch_earned", 0))
+	served_total = int(data.get("served_total", served_total))
+	for id in data.get("guestbook", []):
+		guestbook[id] = true
+	for id in data.get("staff_hired", []):
+		staff_hired[id] = true
 
 
 func _notification(what: int) -> void:
@@ -897,8 +1030,85 @@ func _notification(what: int) -> void:
 func _new_game() -> void:
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	Engine.set_meta("skip_title", true)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
+
+
+# ============================================================== branches
+func can_open_branch() -> bool:
+	return table_count >= TABLE_SLOTS.size() and day >= 4
+
+
+func stars_for_branch() -> int:
+	return maxi(1, int(branch_earned / 3000))
+
+
+func open_new_branch() -> void:
+	if not can_open_branch():
+		return
+	var earned := stars_for_branch()
+	_restart_branch(earned, "Branch #%d is open! You now hold %d stars." % [branch + 1, prestige_stars + earned])
+
+
+## Saves only the lasting progression (plus starting cash) and reloads into a fresh restaurant.
+func _restart_branch(new_stars: int, message: String) -> void:
+	prestige_stars += new_stars
+	branch += 1
+	branch_earned = 0
+	var data := _persistent_data()
+	data.merge({"fresh_branch": true, "money": 120 + 100 * prestige_stars, "rating": 3.5, "day": 1})
+	if not demo:
+		var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify(data, "  "))
+			f.close()
+	Engine.set_meta("skip_title", true)
+	Engine.set_meta("branch_toast", message)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# ======================================================== guestbook & staff
+func _record_guests(p: Party) -> void:
+	var fresh: Array = []
+	for m in p.members:
+		var id: String = m.data.get("id", "")
+		if id != "" and not guestbook.has(id):
+			guestbook[id] = true
+			fresh.append(m.display_name())
+	if fresh.is_empty():
+		return
+	var bonus := 0
+	var before: int = guestbook.size() - fresh.size()
+	if int(guestbook.size() / 10) > int(before / 10):
+		bonus += 100
+	for cat in [["customers", 1000], ["vips", 1500]]:
+		var all_found := factory.entries(cat[0]).all(func(e): return guestbook.has(e.id))
+		var had_all := factory.entries(cat[0]).all(func(e): return guestbook.has(e.id) and not e.name in fresh)
+		if all_found and not had_all:
+			bonus += cat[1]
+			event_banner("Guestbook page complete: every %s! +$%d" % ["guest" if cat[0] == "customers" else "VIP", cat[1]])
+	money += bonus
+	show_toast("New in your Guestbook: %s%s" % [", ".join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
+
+
+func train_cost(s: Staff) -> int:
+	return TRAIN_COST[mini(s.level, TRAIN_COST.size() - 1)]
+
+
+func train_staff(s: Staff) -> void:
+	if s.level >= Staff.MAX_LEVEL or money < train_cost(s):
+		return
+	money -= train_cost(s)
+	s.add_xp(Staff.LEVEL_XP[s.level] - s.xp)
+	sfx("coin")
+
+
+func staff_leveled(s: Staff) -> void:
+	show_toast("%s reached level %d!" % [s.display_name(), s.level])
+	sfx("register")
+	_save_game()
 
 
 # ================================================================== shop
@@ -1098,15 +1308,11 @@ func _build_hud() -> void:
 	music_button = _button("Music: On")
 	music_button.pressed.connect(_toggle_music)
 	corner.add_child(music_button)
-	var new_btn := _button("New Game")
-	var confirm := ConfirmationDialog.new()
-	confirm.title = "New game"
-	confirm.dialog_text = "Start a new restaurant?\nYour saved progress will be erased."
-	confirm.ok_button_text = "Start over"
-	confirm.confirmed.connect(_new_game)
-	hud.add_child(confirm)
-	new_btn.pressed.connect(confirm.popup_centered)
-	corner.add_child(new_btn)
+	corner_row = corner
+	for b in [["Guestbook", func(): ui.toggle_book()], ["Branches", func(): ui.toggle_branch()], ["Settings", func(): ui.toggle_settings()]]:
+		var btn := _button(b[0])
+		btn.pressed.connect(b[1])
+		corner.add_child(btn)
 
 	_build_goal_widget()
 	_build_decor_panel()
@@ -1243,8 +1449,10 @@ func _refresh_hud() -> void:
 	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
 	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
 	var rush := rush_name()
+	var summary_open := summary != null and summary.visible
+	var shown_day := day - 1 if summary_open else day
 	info_label.text = "Day %d   %s%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
-		day, clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "", today.served, today.lost,
+		shown_day, "21:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "", today.served, today.lost,
 		today.revenue + today.tips, DISHES[special_dish].name, ambience(), rent() + wages()]
 	if goal_title:
 		_refresh_goal_widget()
@@ -1285,7 +1493,7 @@ func _draw_overlay() -> void:
 		if not is_instance_valid(c) or c.state == "leave":
 			continue
 		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
-		if c.party.vip and c.state != "enter":
+		if c.party.vip and c.index == 0 and c.state != "enter":
 			var label: String = "VIP  " + c.display_name()
 			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
 			var tag := Rect2(head.x - tw / 2, head.y - 34, tw, 16)
@@ -1310,17 +1518,28 @@ func _draw_overlay() -> void:
 			overlay.draw_string(font, p + Vector2(-w / 2, -6), DISHES[ch.order.dish].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
-func show_toast(text: String) -> void:
+var _toast_tween: Tween
+
+
+func show_toast(text: String, hold := 2.2) -> void:
 	if toast == null:
 		return
 	toast.text = "  " + text + "  "
 	toast.reset_size()
 	toast.offset_left = -toast.size.x * 0.5
 	toast.offset_right = toast.size.x * 0.5
+	if _toast_tween:
+		_toast_tween.kill()
 	var tw := create_tween()
+	_toast_tween = tw
 	tw.tween_property(toast, "modulate:a", 1.0, 0.25)
-	tw.tween_interval(2.2)
+	tw.tween_interval(hold)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.5)
+
+
+func event_banner(text: String) -> void:
+	show_toast(text, 4.0)
+	sfx("bell")
 
 
 func _bounce_money() -> void:
@@ -1356,6 +1575,7 @@ func _build_audio() -> void:
 	music.stream = track
 	music.volume_db = -9.0
 	music.process_mode = Node.PROCESS_MODE_ALWAYS
+	music.bus = "Music"
 	add_child(music)
 	music.play()
 	var loop: AudioStreamOggVorbis = load("res://audio/sizzle.ogg")
@@ -1363,6 +1583,7 @@ func _build_audio() -> void:
 	sizzle = AudioStreamPlayer.new()
 	sizzle.stream = loop
 	sizzle.volume_db = -60.0
+	sizzle.bus = "SFX"
 	add_child(sizzle)
 	sizzle.play()
 	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0}
@@ -1372,6 +1593,7 @@ func _build_audio() -> void:
 		p.volume_db = levels[n]
 		p.max_polyphony = 4
 		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		p.bus = "SFX"
 		add_child(p)
 		_sfx[n] = p
 
@@ -1397,6 +1619,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 # ================================================================= input
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		# click a character to see their card
+		var best: Node3D = null
+		var best_d := 42.0
+		for a in all_actors():
+			if not is_instance_valid(a) or (a is Customer and a.state == "leave"):
+				continue
+			for h in [1.0, 1.7]:
+				var d := camera.unproject_position(a.global_position + Vector3(0, h, 0)).distance_to(event.position)
+				if d < best_d:
+					best_d = d
+					best = a
+		if best:
+			ui.open_card(best)
+			return
 		# click a table with dirty plates to bus it yourself
 		for t in tables:
 			if t.dirty.is_empty() or t.claimed:

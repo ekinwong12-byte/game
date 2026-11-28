@@ -118,6 +118,8 @@ func serve(food: Node3D) -> void:
 	state = "eating"
 	_timer = randf_range(4.5, 6.5)
 	game.sfx("plate")
+	if patience > 0.7:
+		react("heart")
 
 
 func _finish_meal() -> void:
@@ -138,6 +140,7 @@ func leave(angry: bool) -> void:
 	state = "leave"
 	if angry:
 		speed = 3.3 * float(stats.walk_speed_mult)
+		react("storm")
 	if position.x < 11.0:  # inside the restaurant: walk out along the aisles
 		walk(game.route(position, game.ENTRY) + [game.DOOR_OUT, game.SPAWN])
 	else:

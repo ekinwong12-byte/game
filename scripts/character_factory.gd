@@ -59,7 +59,7 @@ static func stats_of(entry: Dictionary) -> Dictionary:
 
 
 ## Picks a catalog entry, weighted by gameplay_stats.spawn_weight. `exclude` skips ids already in use.
-func pick_entry(category: String, weighted := true, exclude: Array = []) -> Dictionary:
+func pick_entry(category: String, weighted := true, exclude: Array = [], discovered: Dictionary = {}) -> Dictionary:
 	var pool: Array = _by_category.get(category, []).filter(func(e): return not e["id"] in exclude)
 	if pool.is_empty():
 		pool = _by_category.get(category, [])
@@ -67,13 +67,15 @@ func pick_entry(category: String, weighted := true, exclude: Array = []) -> Dict
 		return {}
 	if not weighted:
 		return pool.pick_random()
+	# characters you haven't met yet show up a bit more often (Guestbook)
+	var weight := func(item): return float(stats_of(item).spawn_weight) * (0.6 if discovered.has(item["id"]) else 1.0)
 	var total := 0.0
 	for item in pool:
-		total += float(stats_of(item).spawn_weight)
+		total += weight.call(item)
 	var roll := randf() * total
 	var acc := 0.0
 	for item in pool:
-		acc += float(stats_of(item).spawn_weight)
+		acc += weight.call(item)
 		if roll <= acc:
 			return item
 	return pool.back()

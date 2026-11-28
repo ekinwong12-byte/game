@@ -5,6 +5,7 @@ extends RefCounted
 var members: Array = []
 var table: Dictionary = {}
 var vip := false
+var tag := ""             # "critic" for the food critic event
 var state := "arriving"   # arriving, queue, seated, leaving
 var paid := 0
 

@@ -8,6 +8,7 @@ extends Node3D
 signal arrived
 
 const CARRY_OFFSET := Vector3(0, 1.35, 0.55)
+const PERSONAL_SPACE := 0.8
 
 var game  # main.gd
 var data: Dictionary = {}      # catalog entry (id, name, palette, gameplay_stats, ...)
@@ -80,9 +81,67 @@ func tick_move(delta: float) -> void:
 			if path.is_empty():
 				arrived.emit()
 		else:
-			position += to / dist * step
+			var dir := to / dist
+			position += dir * step
+			if dist > 0.6:
+				position += _sidestep(dir) * delta
 	if pose == "":
 		BistroCharacterFactory.animate_character(model, _anim_time, is_walking())
+
+
+## Steer sideways around anyone in our way so characters don't walk through each other.
+## Only the sideways part is applied, so nobody gets pushed backwards or stuck.
+func _sidestep(dir: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for other in game.all_actors():
+		if other == self or not is_instance_valid(other):
+			continue
+		var d: Vector3 = position - other.position
+		d.y = 0.0
+		var len := d.length()
+		if len < PERSONAL_SPACE and len > 0.001:
+			push += d / len * (PERSONAL_SPACE - len)
+		elif len <= 0.001:
+			push += Vector3(dir.z, 0, -dir.x) * 0.2
+	if push == Vector3.ZERO:
+		return push
+	var side := Vector3(-dir.z, 0, dir.x)
+	return side * side.dot(push) * 6.0
+
+
+## Pops a small icon above the head: heart, star, storm or levelup.
+func react(kind: String) -> void:
+	var icon := Node3D.new()
+	add_child(icon)
+	icon.position = Vector3(0, 2.3, 0)
+	match kind:
+		"heart":
+			var red := Color("ff4d6d")
+			icon.add_child(Outfits._part(Outfits._sphere(0.16), red, Vector3(-0.11, 0.08, 0)))
+			icon.add_child(Outfits._part(Outfits._sphere(0.16), red, Vector3(0.11, 0.08, 0)))
+			icon.add_child(Outfits._part(Outfits._box(0.26, 0.26, 0.2), red, Vector3(0, -0.06, 0), Vector3(0, 0, PI / 4)))
+		"star":
+			var gold := Color("ffd23f")
+			for i in 5:
+				icon.add_child(Outfits._part(Outfits._box(0.09, 0.38, 0.09), gold, Vector3.ZERO, Vector3(0, 0, i * TAU / 5.0)))
+			icon.add_child(Outfits._part(Outfits._sphere(0.12), gold, Vector3.ZERO))
+		"storm":
+			var grey := Color("6b7280")
+			for p in [Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, 0.1, 0)]:
+				icon.add_child(Outfits._part(Outfits._sphere(0.17), grey, p))
+			icon.add_child(Outfits._part(Outfits._box(0.07, 0.3, 0.07), Color("ffd23f"), Vector3(0.02, -0.25, 0), Vector3(0, 0, 0.4)))
+		"levelup":
+			var c := Color("7be07f")
+			icon.add_child(Outfits._part(Outfits._box(0.12, 0.3, 0.12), c, Vector3(0, -0.06, 0)))
+			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(-0.09, 0.12, 0), Vector3(0, 0, -PI / 4)))
+			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(0.09, 0.12, 0), Vector3(0, 0, PI / 4)))
+	icon.scale = Vector3.ONE * 0.1
+	var tw := create_tween()
+	tw.tween_property(icon, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(icon, "position:y", 2.9, 1.4)
+	tw.parallel().tween_property(icon, "rotation:y", TAU, 1.4)
+	tw.tween_property(icon, "scale", Vector3.ONE * 0.01, 0.2)
+	tw.tween_callback(icon.queue_free)
 
 
 func carry(item: Node3D) -> void:
