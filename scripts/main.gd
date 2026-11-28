@@ -1840,8 +1840,8 @@ func _load_game() -> bool:
 				_add_record(p.id, Vector3(float(p.x), 0, float(p.z)), int(p.get("rot", 0)), float(p.get("yaw", int(p.get("rot", 0)) * PI / 2.0)))
 	else:
 		_migrate_old_save(data)
-	_load_staff(data.get("chefs", 1), hire_chef, 4 + 2 * expansions.size())
-	_load_staff(data.get("waiters", 1), hire_waiter, 4 + 2 * expansions.size())
+	_load_staff(data.get("chefs", 1), hire_chef, 99)     # hire_chef stops when every stove is taken
+	_load_staff(data.get("waiters", 1), hire_waiter, 99) # hire_waiter stops when every server spot is taken
 	day_clock = clampf(float(data.get("day_clock", 0.0)), 0.0, DAY_LENGTH - 1.0)
 	_was_rush = is_rush()
 	_saved_weather = [str(data.get("weather", "")), str(data.get("tomorrow", ""))]
