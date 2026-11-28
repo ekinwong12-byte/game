@@ -1,0 +1,1158 @@
+{
+  "pack": "Bistro Tycoon - restaurant styles",
+  "version": "1.0",
+  "units": "metres",
+  "forward": "+Z",
+  "up": "+Y",
+  "origin": "bottom centre of the footprint, on the floor (y=0); wall items: back at z=0; ceiling items: top at y=4.0",
+  "kinds": {
+    "table": "guests eat at it",
+    "seat": "chair or cushion placed around tables",
+    "floor": "stands on the floor and blocks walking",
+    "rug": "flat, may go under tables",
+    "wall": "hangs on a side wall",
+    "ceiling": "hangs from the ceiling",
+    "food": "sits on a 0.5 m plate",
+    "texture": "seamless tile"
+  },
+  "items": [
+    {
+      "id": "japanese_low_table",
+      "file": "japanese/japanese_low_table.glb",
+      "style": "japanese",
+      "kind": "table",
+      "name": "Low Table",
+      "size_m": [
+        2.0,
+        1.3
+      ],
+      "height_m": 0.45,
+      "priority": 1,
+      "notes": "dark wood, top at 0.45 m"
+    },
+    {
+      "id": "japanese_floor_cushion",
+      "file": "japanese/japanese_floor_cushion.glb",
+      "style": "japanese",
+      "kind": "seat",
+      "name": "Floor Cushion (zabuton)",
+      "size_m": [
+        0.85,
+        0.85
+      ],
+      "height_m": 0.14,
+      "priority": 1,
+      "notes": "guests sit directly on it; 2 colours welcome"
+    },
+    {
+      "id": "oldstyle_banquet_table",
+      "file": "oldstyle/oldstyle_banquet_table.glb",
+      "style": "oldstyle",
+      "kind": "table",
+      "name": "Banquet Table",
+      "size_m": [
+        3.8,
+        1.6
+      ],
+      "height_m": 1.0,
+      "priority": 1,
+      "notes": "white tablecloth, top at 1.0 m, room for 6"
+    },
+    {
+      "id": "oldstyle_velvet_chair",
+      "file": "oldstyle/oldstyle_velvet_chair.glb",
+      "style": "oldstyle",
+      "kind": "seat",
+      "name": "Velvet High-back Chair",
+      "size_m": [
+        0.75,
+        0.75
+      ],
+      "height_m": 1.4,
+      "priority": 1,
+      "notes": "burgundy velvet, seat at 0.5 m"
+    },
+    {
+      "id": "italian_trattoria_table",
+      "file": "italian/italian_trattoria_table.glb",
+      "style": "italian",
+      "kind": "table",
+      "name": "Trattoria Table",
+      "size_m": [
+        2.0,
+        2.0
+      ],
+      "height_m": 1.0,
+      "priority": 1,
+      "notes": "red/white checkered tablecloth, top at 1.0 m"
+    },
+    {
+      "id": "italian_rustic_chair",
+      "file": "italian/italian_rustic_chair.glb",
+      "style": "italian",
+      "kind": "seat",
+      "name": "Rustic Wooden Chair",
+      "size_m": [
+        0.75,
+        0.75
+      ],
+      "height_m": 1.2,
+      "priority": 1,
+      "notes": "seat at 0.5 m"
+    },
+    {
+      "id": "french_cafe_table",
+      "file": "french/french_cafe_table.glb",
+      "style": "french",
+      "kind": "table",
+      "name": "Cafe Table",
+      "size_m": [
+        1.2,
+        1.2
+      ],
+      "height_m": 1.0,
+      "priority": 1,
+      "notes": "round marble top, black iron base, top at 1.0 m"
+    },
+    {
+      "id": "french_bistro_chair",
+      "file": "french/french_bistro_chair.glb",
+      "style": "french",
+      "kind": "seat",
+      "name": "Bentwood Bistro Chair",
+      "size_m": [
+        0.7,
+        0.7
+      ],
+      "height_m": 1.2,
+      "priority": 1,
+      "notes": "dark bentwood, seat at 0.5 m"
+    },
+    {
+      "id": "japanese_paper_lantern",
+      "file": "japanese/japanese_paper_lantern.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Paper Lantern (standing)",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.6,
+      "priority": 1,
+      "notes": "white paper with red bands; the game adds the glow"
+    },
+    {
+      "id": "japanese_bamboo",
+      "file": "japanese/japanese_bamboo.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Bamboo Grove (in a planter)",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 3.0,
+      "priority": 1
+    },
+    {
+      "id": "japanese_bonsai",
+      "file": "japanese/japanese_bonsai.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Bonsai on a Stand",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.4,
+      "priority": 1
+    },
+    {
+      "id": "japanese_shoji_screen",
+      "file": "japanese/japanese_shoji_screen.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Shoji Folding Screen",
+      "size_m": [
+        2.4,
+        0.5
+      ],
+      "height_m": 2.1,
+      "priority": 1,
+      "notes": "3 panels"
+    },
+    {
+      "id": "japanese_lucky_cat",
+      "file": "japanese/japanese_lucky_cat.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Lucky Cat (maneki-neko)",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.7,
+      "priority": 2,
+      "notes": "on a red base"
+    },
+    {
+      "id": "japanese_torii",
+      "file": "japanese/japanese_torii.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Mini Torii Gate",
+      "size_m": [
+        3.0,
+        0.8
+      ],
+      "height_m": 2.9,
+      "priority": 2
+    },
+    {
+      "id": "japanese_koi_pond",
+      "file": "japanese/japanese_koi_pond.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Koi Pond",
+      "size_m": [
+        3.0,
+        2.0
+      ],
+      "height_m": 0.4,
+      "priority": 2,
+      "notes": "water + 3 fish + stones"
+    },
+    {
+      "id": "japanese_stone_lantern",
+      "file": "japanese/japanese_stone_lantern.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Stone Lantern",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.5,
+      "priority": 3
+    },
+    {
+      "id": "japanese_sake_barrel",
+      "file": "japanese/japanese_sake_barrel.glb",
+      "style": "japanese",
+      "kind": "floor",
+      "name": "Sake Barrel",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "japanese_wall_scroll",
+      "file": "japanese/japanese_wall_scroll.glb",
+      "style": "japanese",
+      "kind": "wall",
+      "name": "Hanging Scroll",
+      "size_m": [
+        0.9,
+        0.2
+      ],
+      "height_m": 1.5,
+      "priority": 2,
+      "notes": "back at z=0, centre about 2.2 m up"
+    },
+    {
+      "id": "japanese_wall_fan",
+      "file": "japanese/japanese_wall_fan.glb",
+      "style": "japanese",
+      "kind": "wall",
+      "name": "Folding Fan",
+      "size_m": [
+        1.2,
+        0.1
+      ],
+      "height_m": 0.7,
+      "priority": 3
+    },
+    {
+      "id": "japanese_lantern_string",
+      "file": "japanese/japanese_lantern_string.glb",
+      "style": "japanese",
+      "kind": "ceiling",
+      "name": "String of Paper Lanterns",
+      "size_m": [
+        3.0,
+        1.0
+      ],
+      "height_m": 0.8,
+      "priority": 2,
+      "notes": "hangs from y=4.0"
+    },
+    {
+      "id": "japanese_noren",
+      "file": "japanese/japanese_noren.glb",
+      "style": "japanese",
+      "kind": "wall",
+      "name": "Noren Door Curtain",
+      "size_m": [
+        2.0,
+        0.1
+      ],
+      "height_m": 1.2,
+      "priority": 3,
+      "notes": "for the doorway"
+    },
+    {
+      "id": "oldstyle_grand_piano",
+      "file": "oldstyle/oldstyle_grand_piano.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Grand Piano",
+      "size_m": [
+        2.6,
+        2.2
+      ],
+      "height_m": 1.9,
+      "priority": 1,
+      "notes": "lid open"
+    },
+    {
+      "id": "oldstyle_grandfather_clock",
+      "file": "oldstyle/oldstyle_grandfather_clock.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Grandfather Clock",
+      "size_m": [
+        1.0,
+        0.8
+      ],
+      "height_m": 2.6,
+      "priority": 1
+    },
+    {
+      "id": "oldstyle_fern_pedestal",
+      "file": "oldstyle/oldstyle_fern_pedestal.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Fern on a Pedestal",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.7,
+      "priority": 1
+    },
+    {
+      "id": "oldstyle_globe",
+      "file": "oldstyle/oldstyle_globe.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Antique Globe",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.7,
+      "priority": 1
+    },
+    {
+      "id": "oldstyle_velvet_armchair",
+      "file": "oldstyle/oldstyle_velvet_armchair.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Velvet Armchair",
+      "size_m": [
+        1.6,
+        1.4
+      ],
+      "height_m": 1.4,
+      "priority": 2
+    },
+    {
+      "id": "oldstyle_bookshelf",
+      "file": "oldstyle/oldstyle_bookshelf.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Old Bookshelf",
+      "size_m": [
+        2.0,
+        0.6
+      ],
+      "height_m": 2.4,
+      "priority": 2
+    },
+    {
+      "id": "oldstyle_gramophone",
+      "file": "oldstyle/oldstyle_gramophone.glb",
+      "style": "oldstyle",
+      "kind": "floor",
+      "name": "Gramophone on a Table",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.6,
+      "priority": 3
+    },
+    {
+      "id": "oldstyle_fireplace",
+      "file": "oldstyle/oldstyle_fireplace.glb",
+      "style": "oldstyle",
+      "kind": "wall",
+      "name": "Fireplace",
+      "size_m": [
+        2.4,
+        1.0
+      ],
+      "height_m": 2.2,
+      "priority": 2,
+      "notes": "stands on the floor against a wall; the game adds the fire"
+    },
+    {
+      "id": "oldstyle_portrait",
+      "file": "oldstyle/oldstyle_portrait.glb",
+      "style": "oldstyle",
+      "kind": "wall",
+      "name": "Gilded Portrait",
+      "size_m": [
+        1.2,
+        0.2
+      ],
+      "height_m": 1.4,
+      "priority": 2
+    },
+    {
+      "id": "oldstyle_wall_sconce",
+      "file": "oldstyle/oldstyle_wall_sconce.glb",
+      "style": "oldstyle",
+      "kind": "wall",
+      "name": "Candle Wall Sconce",
+      "size_m": [
+        0.5,
+        0.3
+      ],
+      "height_m": 0.6,
+      "priority": 3
+    },
+    {
+      "id": "oldstyle_chandelier",
+      "file": "oldstyle/oldstyle_chandelier.glb",
+      "style": "oldstyle",
+      "kind": "ceiling",
+      "name": "Crystal Chandelier",
+      "size_m": [
+        2.0,
+        2.0
+      ],
+      "height_m": 1.2,
+      "priority": 2,
+      "notes": "hangs from y=4.0"
+    },
+    {
+      "id": "oldstyle_persian_rug",
+      "file": "oldstyle/oldstyle_persian_rug.glb",
+      "style": "oldstyle",
+      "kind": "rug",
+      "name": "Persian Rug",
+      "size_m": [
+        4.0,
+        3.0
+      ],
+      "height_m": 0.02,
+      "priority": 2,
+      "notes": "flat, goes under tables"
+    },
+    {
+      "id": "italian_pizza_oven",
+      "file": "italian/italian_pizza_oven.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Pizza Oven",
+      "size_m": [
+        2.4,
+        2.2
+      ],
+      "height_m": 2.4,
+      "priority": 1,
+      "notes": "brick dome; the game adds the fire glow"
+    },
+    {
+      "id": "italian_wine_barrel",
+      "file": "italian/italian_wine_barrel.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Wine Barrel",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 1
+    },
+    {
+      "id": "italian_wine_rack",
+      "file": "italian/italian_wine_rack.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Wine Rack",
+      "size_m": [
+        2.0,
+        0.6
+      ],
+      "height_m": 1.8,
+      "priority": 1
+    },
+    {
+      "id": "italian_olive_tree",
+      "file": "italian/italian_olive_tree.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Olive Tree in Terracotta Pot",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 2.5,
+      "priority": 1
+    },
+    {
+      "id": "italian_vine_arch",
+      "file": "italian/italian_vine_arch.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Grapevine Arch",
+      "size_m": [
+        3.0,
+        0.8
+      ],
+      "height_m": 2.9,
+      "priority": 2
+    },
+    {
+      "id": "italian_vespa",
+      "file": "italian/italian_vespa.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Vespa Scooter",
+      "size_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 1.4,
+      "priority": 2,
+      "notes": "pastel mint"
+    },
+    {
+      "id": "italian_fountain",
+      "file": "italian/italian_fountain.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Small Fountain",
+      "size_m": [
+        1.6,
+        1.6
+      ],
+      "height_m": 1.4,
+      "priority": 3
+    },
+    {
+      "id": "italian_pasta_shelf",
+      "file": "italian/italian_pasta_shelf.glb",
+      "style": "italian",
+      "kind": "floor",
+      "name": "Pasta & Ingredient Shelf",
+      "size_m": [
+        2.0,
+        0.6
+      ],
+      "height_m": 2.0,
+      "priority": 3
+    },
+    {
+      "id": "italian_plate_rack",
+      "file": "italian/italian_plate_rack.glb",
+      "style": "italian",
+      "kind": "wall",
+      "name": "Painted Plate Rack",
+      "size_m": [
+        2.0,
+        0.2
+      ],
+      "height_m": 1.0,
+      "priority": 2
+    },
+    {
+      "id": "italian_garlic_string",
+      "file": "italian/italian_garlic_string.glb",
+      "style": "italian",
+      "kind": "wall",
+      "name": "Garlic & Peppers String",
+      "size_m": [
+        0.6,
+        0.2
+      ],
+      "height_m": 1.2,
+      "priority": 3
+    },
+    {
+      "id": "italian_bottle_lamp",
+      "file": "italian/italian_bottle_lamp.glb",
+      "style": "italian",
+      "kind": "ceiling",
+      "name": "Wicker Bottle Lamp",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 3,
+      "notes": "hangs from y=4.0"
+    },
+    {
+      "id": "french_paris_lamp",
+      "file": "french/french_paris_lamp.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Paris Street Lamp",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 3.4,
+      "priority": 1,
+      "notes": "the game adds the light"
+    },
+    {
+      "id": "french_flower_cart",
+      "file": "french/french_flower_cart.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Flower Cart",
+      "size_m": [
+        2.4,
+        1.2
+      ],
+      "height_m": 2.2,
+      "priority": 1
+    },
+    {
+      "id": "french_eiffel_model",
+      "file": "french/french_eiffel_model.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Eiffel Tower Model",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 2.6,
+      "priority": 1
+    },
+    {
+      "id": "french_macaron_case",
+      "file": "french/french_macaron_case.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Macaron Display Case",
+      "size_m": [
+        1.6,
+        0.8
+      ],
+      "height_m": 1.5,
+      "priority": 1
+    },
+    {
+      "id": "french_easel_menu",
+      "file": "french/french_easel_menu.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Chalkboard Menu Easel",
+      "size_m": [
+        1.0,
+        0.6
+      ],
+      "height_m": 1.6,
+      "priority": 2
+    },
+    {
+      "id": "french_lavender_pot",
+      "file": "french/french_lavender_pot.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Lavender Pot",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.2,
+      "priority": 2
+    },
+    {
+      "id": "french_bicycle",
+      "file": "french/french_bicycle.glb",
+      "style": "french",
+      "kind": "floor",
+      "name": "Bicycle with Flower Basket",
+      "size_m": [
+        1.8,
+        0.6
+      ],
+      "height_m": 1.1,
+      "priority": 3
+    },
+    {
+      "id": "french_mirror",
+      "file": "french/french_mirror.glb",
+      "style": "french",
+      "kind": "wall",
+      "name": "Gilded Mirror",
+      "size_m": [
+        1.2,
+        0.2
+      ],
+      "height_m": 1.6,
+      "priority": 2
+    },
+    {
+      "id": "french_poster",
+      "file": "french/french_poster.glb",
+      "style": "french",
+      "kind": "wall",
+      "name": "Framed Paris Poster",
+      "size_m": [
+        0.9,
+        0.1
+      ],
+      "height_m": 1.2,
+      "priority": 3
+    },
+    {
+      "id": "french_glass_pendant",
+      "file": "french/french_glass_pendant.glb",
+      "style": "french",
+      "kind": "ceiling",
+      "name": "Glass Pendant Lamp",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 3,
+      "notes": "hangs from y=4.0"
+    },
+    {
+      "id": "french_striped_rug",
+      "file": "french/french_striped_rug.glb",
+      "style": "french",
+      "kind": "rug",
+      "name": "Striped Runner Rug",
+      "size_m": [
+        3.4,
+        1.2
+      ],
+      "height_m": 0.02,
+      "priority": 3
+    },
+    {
+      "id": "food_sushi",
+      "file": "food/food_sushi.glb",
+      "style": "japanese",
+      "kind": "food",
+      "name": "Sushi Platter",
+      "size_m": [
+        0.6,
+        0.4
+      ],
+      "height_m": 0.15,
+      "priority": 2,
+      "notes": "fits on a 0.5 m plate"
+    },
+    {
+      "id": "food_ramen",
+      "file": "food/food_ramen.glb",
+      "style": "japanese",
+      "kind": "food",
+      "name": "Ramen Bowl",
+      "size_m": [
+        0.6,
+        0.6
+      ],
+      "height_m": 0.35,
+      "priority": 2
+    },
+    {
+      "id": "food_pizza",
+      "file": "food/food_pizza.glb",
+      "style": "italian",
+      "kind": "food",
+      "name": "Margherita Pizza",
+      "size_m": [
+        0.8,
+        0.8
+      ],
+      "height_m": 0.1,
+      "priority": 2
+    },
+    {
+      "id": "food_pasta",
+      "file": "food/food_pasta.glb",
+      "style": "italian",
+      "kind": "food",
+      "name": "Pasta",
+      "size_m": [
+        0.5,
+        0.5
+      ],
+      "height_m": 0.25,
+      "priority": 2
+    },
+    {
+      "id": "food_croissant_coffee",
+      "file": "food/food_croissant_coffee.glb",
+      "style": "french",
+      "kind": "food",
+      "name": "Croissant & Coffee",
+      "size_m": [
+        0.6,
+        0.5
+      ],
+      "height_m": 0.2,
+      "priority": 2
+    },
+    {
+      "id": "food_crepes",
+      "file": "food/food_crepes.glb",
+      "style": "french",
+      "kind": "food",
+      "name": "Crepes",
+      "size_m": [
+        0.5,
+        0.4
+      ],
+      "height_m": 0.15,
+      "priority": 2
+    },
+    {
+      "id": "food_afternoon_tea",
+      "file": "food/food_afternoon_tea.glb",
+      "style": "oldstyle",
+      "kind": "food",
+      "name": "Afternoon Tea Stand",
+      "size_m": [
+        0.6,
+        0.6
+      ],
+      "height_m": 0.55,
+      "priority": 2,
+      "notes": "3 tiers of cakes"
+    },
+    {
+      "id": "shared_espresso_machine",
+      "file": "shared/shared_espresso_machine.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Espresso Machine",
+      "size_m": [
+        0.8,
+        0.6
+      ],
+      "height_m": 0.6,
+      "priority": 3,
+      "notes": "sits on a counter"
+    },
+    {
+      "id": "shared_dishwasher",
+      "file": "shared/shared_dishwasher.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Dishwasher",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "shared_prep_station",
+      "file": "shared/shared_prep_station.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Prep Station",
+      "size_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "shared_host_stand",
+      "file": "shared/shared_host_stand.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Host Stand (podium)",
+      "size_m": [
+        1.0,
+        0.8
+      ],
+      "height_m": 1.3,
+      "priority": 3
+    },
+    {
+      "id": "shared_bar_counter",
+      "file": "shared/shared_bar_counter.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Bar Counter (straight)",
+      "size_m": [
+        2.0,
+        1.0
+      ],
+      "height_m": 1.1,
+      "priority": 3,
+      "notes": "modular"
+    },
+    {
+      "id": "shared_bar_stool",
+      "file": "shared/shared_bar_stool.glb",
+      "style": "shared",
+      "kind": "seat",
+      "name": "Bar Stool",
+      "size_m": [
+        0.6,
+        0.6
+      ],
+      "height_m": 0.8,
+      "priority": 3
+    },
+    {
+      "id": "shared_jukebox",
+      "file": "shared/shared_jukebox.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Jukebox",
+      "size_m": [
+        1.0,
+        0.8
+      ],
+      "height_m": 1.8,
+      "priority": 3
+    },
+    {
+      "id": "shared_for_sale_sign",
+      "file": "shared/shared_for_sale_sign.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "For Sale Sign",
+      "size_m": [
+        1.2,
+        0.3
+      ],
+      "height_m": 1.6,
+      "priority": 3,
+      "notes": "on empty expansion plots"
+    },
+    {
+      "id": "shared_terrace_deck",
+      "file": "shared/shared_terrace_deck.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Terrace Deck Tile",
+      "size_m": [
+        2.0,
+        2.0
+      ],
+      "height_m": 0.1,
+      "priority": 3,
+      "notes": "tileable"
+    },
+    {
+      "id": "shared_terrace_fence",
+      "file": "shared/shared_terrace_fence.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Terrace Fence",
+      "size_m": [
+        2.0,
+        0.2
+      ],
+      "height_m": 1.0,
+      "priority": 3,
+      "notes": "modular"
+    },
+    {
+      "id": "shared_parasol_table",
+      "file": "shared/shared_parasol_table.glb",
+      "style": "shared",
+      "kind": "table",
+      "name": "Parasol Table Set",
+      "size_m": [
+        3.0,
+        3.0
+      ],
+      "height_m": 2.6,
+      "priority": 3,
+      "notes": "outdoor, 4 seats"
+    },
+    {
+      "id": "shared_patio_heater",
+      "file": "shared/shared_patio_heater.glb",
+      "style": "shared",
+      "kind": "floor",
+      "name": "Patio Heater",
+      "size_m": [
+        1.0,
+        1.0
+      ],
+      "height_m": 2.2,
+      "priority": 3
+    },
+    {
+      "id": "shared_awning_japanese",
+      "file": "shared/shared_awning_japanese.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Awning: Japanese",
+      "size_m": [
+        3.4,
+        1.6
+      ],
+      "height_m": 1.0,
+      "priority": 3,
+      "notes": "over the 2 m wide door"
+    },
+    {
+      "id": "shared_awning_oldstyle",
+      "file": "shared/shared_awning_oldstyle.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Awning: Old Style",
+      "size_m": [
+        3.4,
+        1.6
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "shared_awning_italian",
+      "file": "shared/shared_awning_italian.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Awning: Italian",
+      "size_m": [
+        3.4,
+        1.6
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "shared_awning_french",
+      "file": "shared/shared_awning_french.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Awning: French",
+      "size_m": [
+        3.4,
+        1.6
+      ],
+      "height_m": 1.0,
+      "priority": 3
+    },
+    {
+      "id": "shared_sign_pub",
+      "file": "shared/shared_sign_pub.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Hanging Wooden Sign",
+      "size_m": [
+        1.4,
+        0.2
+      ],
+      "height_m": 1.2,
+      "priority": 3,
+      "notes": "the game prints the restaurant name on it"
+    },
+    {
+      "id": "shared_sign_neon",
+      "file": "shared/shared_sign_neon.glb",
+      "style": "shared",
+      "kind": "wall",
+      "name": "Neon Sign Board",
+      "size_m": [
+        2.0,
+        0.2
+      ],
+      "height_m": 0.8,
+      "priority": 3
+    },
+    {
+      "id": "tex_wall_japanese",
+      "file": "textures/tex_wall_japanese.png",
+      "style": "japanese",
+      "kind": "texture",
+      "name": "Shoji paper panels with a wooden grid",
+      "priority": 3
+    },
+    {
+      "id": "tex_wall_oldstyle",
+      "file": "textures/tex_wall_oldstyle.png",
+      "style": "oldstyle",
+      "kind": "texture",
+      "name": "Damask wallpaper (upper) + wooden wainscot (lower)",
+      "priority": 3
+    },
+    {
+      "id": "tex_wall_italian",
+      "file": "textures/tex_wall_italian.png",
+      "style": "italian",
+      "kind": "texture",
+      "name": "Rustic brick or warm plaster",
+      "priority": 3
+    },
+    {
+      "id": "tex_wall_french",
+      "file": "textures/tex_wall_french.png",
+      "style": "french",
+      "kind": "texture",
+      "name": "Pastel panels with gold molding",
+      "priority": 3
+    },
+    {
+      "id": "tex_floor_japanese",
+      "file": "textures/tex_floor_japanese.png",
+      "style": "japanese",
+      "kind": "texture",
+      "name": "Tatami mats",
+      "priority": 3
+    },
+    {
+      "id": "tex_floor_oldstyle",
+      "file": "textures/tex_floor_oldstyle.png",
+      "style": "oldstyle",
+      "kind": "texture",
+      "name": "Herringbone parquet",
+      "priority": 3
+    },
+    {
+      "id": "tex_floor_italian",
+      "file": "textures/tex_floor_italian.png",
+      "style": "italian",
+      "kind": "texture",
+      "name": "Terracotta tiles",
+      "priority": 3
+    },
+    {
+      "id": "tex_floor_french",
+      "file": "textures/tex_floor_french.png",
+      "style": "french",
+      "kind": "texture",
+      "name": "Black & white marble checker",
+      "priority": 3
+    }
+  ]
+}

@@ -21,6 +21,8 @@ var _trees: Array = []                       # {"foliage": [...], "branches": [.
 var _cars: Array = []                        # {"node", "lane", "speed"}
 var _season_props := {"Spring": [], "Summer": [], "Autumn": [], "Winter": []}
 var _flowers: Array = []
+var _sale_signs: Array = []
+const PLOTS := {"west_wing": -16.0, "grand_hall": -24.0, "terrace": -33.0}
 
 
 func build(g) -> void:
@@ -128,7 +130,7 @@ func _buildings() -> void:
 		_city(row[i], Vector3(-42 + i * 12.0, 0, 28.5), PI, S * 1.1)
 	# neighbours on each side and behind
 	_city("building_C", Vector3(36, 0, -1), -PI / 2, S * 1.15)
-	_city("building_E", Vector3(-36, 0, 0), PI / 2, S * 1.15)
+	_city("building_E", Vector3(-48, 0, 0), PI / 2, S * 1.15)
 	_city("building_G", Vector3(2, 0, -24), 0.0, S * 1.2)
 	_city("building_B", Vector3(-18, 0, -24), 0.0, S * 1.1)
 	_city("building_H", Vector3(22, 0, -24), 0.0, S * 1.1)
@@ -298,7 +300,31 @@ func set_season(season: String) -> void:
 		for n in _season_props[s]:
 			shown[n] = shown.get(n, false) or s == season
 	for n in shown:
-		n.visible = shown[n]
+		n.visible = shown[n] and not n.has_meta("cleared")
+
+
+## Clears garden props off the land the restaurant has grown onto, and puts For Sale
+## signs on the plots that can still be bought.
+func set_plots(min_x: float, owned: Array) -> void:
+	var west: float = -38.6 if "terrace" in owned else min_x - 0.6
+	for n in get_children():
+		if not n is Node3D or n in _sale_signs:
+			continue
+		var p: Vector3 = n.position
+		var inside := p.x > west - 1.2 and p.x < 12.5 and p.z > -11.0 and p.z < 10.6
+		if inside:
+			n.set_meta("cleared", true)
+			n.visible = false
+	for sgn in _sale_signs:
+		sgn.queue_free()
+	_sale_signs.clear()
+	for id in PLOTS:
+		if id in owned:
+			continue
+		var sgn := Art.model("shared_for_sale_sign")
+		add_child(sgn)
+		sgn.position = Vector3(PLOTS[id], 0, 9.6)
+		_sale_signs.append(sgn)
 
 
 func _process(delta: float) -> void:

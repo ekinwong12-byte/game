@@ -84,7 +84,9 @@ func tick_move(delta: float) -> void:
 			var dir := to / dist
 			position += dir * step
 			if dist > 0.6:
-				position += _sidestep(dir) * delta
+				var side_step: Vector3 = _sidestep(dir) * delta
+				if side_step != Vector3.ZERO and not game.is_blocked(position + side_step.normalized() * 0.3):
+					position += side_step
 	if pose == "":
 		BistroCharacterFactory.animate_character(model, _anim_time, is_walking())
 

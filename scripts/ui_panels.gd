@@ -1,16 +1,17 @@
 class_name UIPanels
 extends Node
 ## Extra HUD panels: title screen, speed controls, settings, character cards,
-## the Guestbook, Branches (prestige) and the day-1 tutorial hints.
+## the Guestbook and the day-1 tutorial hints.
 
 const SETTINGS_PATH := "user://settings.cfg"
 const SPEEDS := [0.0, 1.0, 2.0, 3.0]
 const HINTS := [
 	{"when": "start", "text": "Welcome! Guests come in through the door on the right. Your chef cooks and your server brings the food."},
 	{"when": "first_pay", "text": "Every guest pays and tips. Faster service means bigger tips and a better star rating."},
-	{"when": "queue", "text": "A queue is forming outside! Buy a New Table from the bar below to seat more guests."},
-	{"when": "decor_money", "text": "Open the Decor Shop: decorations add ambience, so guests wait longer, tip more and visit more often."},
+	{"when": "queue", "text": "A queue is forming outside! Press Build (or B) and place another table to seat more guests."},
+	{"when": "decor_money", "text": "Build mode has Japanese, Old Style, Italian and French furniture. Decorations add ambience, and a strong style earns bonus tips and themed dishes."},
 	{"when": "controls", "text": "Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!"},
+	{"when": "level", "text": "Guests, goals and new items give XP. Higher restaurant levels unlock more furniture, and Upgrades lets you knock through walls into bigger rooms."},
 	{"when": "evening", "text": "At 23:00 you pay rent and wages, then see the day's results and tomorrow's weather. The game autosaves all the time."},
 ]
 
@@ -34,9 +35,7 @@ var book_tab := "customers"
 var book_grid: GridContainer
 var book_count: Label
 var book_tabs := {}
-var branch_panel: PanelContainer
-var branch_body: Label
-var branch_button: Button
+var name_edit: LineEdit
 var hint_box: PanelContainer
 var hint_label: Label
 var hints_done := 0
@@ -56,7 +55,6 @@ func setup(g) -> void:
 	_build_settings()
 	_build_card()
 	_build_book()
-	_build_branch()
 	_build_hints()
 	_build_touch_controls()
 	_apply_audio_settings()
@@ -102,6 +100,8 @@ func set_speed(i: int) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not (event is InputEventKey and event.pressed and not event.echo) or title_layer:
 		return
+	if game.build and game.build.active:
+		return
 	match event.keycode:
 		KEY_SPACE:
 			set_speed(1 if speed_index == 0 else 0)
@@ -116,12 +116,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _close_all() -> void:
+	close_all()
+
+
+func close_all() -> void:
 	settings_panel.visible = false
 	book.visible = false
-	branch_panel.visible = false
 	close_card()
-	if game.decor_panel.visible:
-		game._toggle_decor_panel()
+	if game.panels:
+		game.panels.close_all()
 
 
 # ================================================================ title
@@ -149,12 +152,12 @@ func show_title(has_save: bool) -> void:
 	var title: Label = game._label("BISTRO TYCOON", 52, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
-	var sub: Label = game._label("Cook, serve and decorate your way to five stars", 18, Color("f3e6d3"))
+	var sub: Label = game._label("Grow one little bistro into a grand restaurant, decorated your way", 18, Color("f3e6d3"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sub)
 	vb.add_child(HSeparator.new())
 	if has_save:
-		var cont: Button = game._button("Continue   (Branch %d, Day %d, %s)" % [game.branch, game.day, game.clock_text()], Vector2(380, 54))
+		var cont: Button = game._button("Continue   (%s, level %d, day %d)" % [game.restaurant_name, game.level, game.day], Vector2(380, 54))
 		cont.add_theme_font_size_override("font_size", 20)
 		cont.pressed.connect(_start_game)
 		vb.add_child(cont)
@@ -162,7 +165,7 @@ func show_title(has_save: bool) -> void:
 	new_b.add_theme_font_size_override("font_size", 20)
 	if has_save:
 		var confirm := ConfirmationDialog.new()
-		confirm.dialog_text = "Start a brand-new restaurant?\nYour saved progress, Guestbook and stars will be erased."
+		confirm.dialog_text = "Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."
 		confirm.ok_button_text = "Start over"
 		confirm.confirmed.connect(game._new_game)
 		title_layer.add_child(confirm)
@@ -176,7 +179,7 @@ func show_title(has_save: bool) -> void:
 			game._save_game()
 			game.get_tree().quit())
 		vb.add_child(quit)
-	var tip: Label = game._label("Art: KayKit by Kay Lousberg (CC0)   Music: original", 12, Color(0.85, 0.8, 0.72, 0.7))
+	var tip: Label = game._label("Art: KayKit by Kay Lousberg (CC0) and the Bistro Tycoon style pack   Music: original", 12, Color(0.85, 0.8, 0.72, 0.7))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(tip)
 
@@ -215,7 +218,19 @@ func _build_settings() -> void:
 		game.set_low_graphics(on)
 		_save_settings())
 	vb.add_child(low_gfx_box)
-	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them", 13, Color(0.9, 0.85, 0.78))
+	var name_row := HBoxContainer.new()
+	name_row.add_child(game._label("Restaurant name", 15, Color("f3e6d3")))
+	name_edit = LineEdit.new()
+	name_edit.text = game.restaurant_name
+	name_edit.max_length = 28
+	name_edit.custom_minimum_size = Vector2(240, 0)
+	name_edit.text_submitted.connect(func(t):
+		game.rename_restaurant(t)
+		name_edit.release_focus())
+	name_edit.focus_exited.connect(func(): game.rename_restaurant(name_edit.text))
+	name_row.add_child(name_edit)
+	vb.add_child(name_row)
+	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them", 13, Color(0.9, 0.85, 0.78))
 	vb.add_child(keys)
 	var replay: Button = game._button("Replay tutorial hints")
 	replay.pressed.connect(func():
@@ -225,7 +240,7 @@ func _build_settings() -> void:
 	vb.add_child(replay)
 	var new_b: Button = game._button("New Game (erase everything)")
 	var confirm := ConfirmationDialog.new()
-	confirm.dialog_text = "Start a brand-new restaurant?\nYour saved progress, Guestbook and stars will be erased."
+	confirm.dialog_text = "Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."
 	confirm.ok_button_text = "Start over"
 	confirm.confirmed.connect(game._new_game)
 	game.hud.add_child(confirm)
@@ -438,50 +453,9 @@ func refresh_book() -> void:
 	elif book_tab == "vips":
 		reward = "   Complete it for a $1,500 reward."
 	else:
-		reward = "   Open new branches to hire more of them."
+		reward = "   Hire more staff to meet them all."
 	book_count.text = "%d of %d discovered.%s  Every 10 new guests also pays $100." % [found, list.size(), reward] if book_tab in ["customers", "vips"] \
 		else "%d of %d hired.%s" % [found, list.size(), reward]
-
-
-# ============================================================= branches
-func _build_branch() -> void:
-	branch_panel = _panel("BRANCHES")
-	var vb: VBoxContainer = branch_panel.get_child(0)
-	branch_body = game._label("", 16, Color("f3e6d3"))
-	branch_body.custom_minimum_size = Vector2(560, 0)
-	branch_body.autowrap_mode = TextServer.AUTOWRAP_WORD
-	vb.add_child(branch_body)
-	branch_button = game._button("", Vector2(0, 52))
-	branch_button.add_theme_font_size_override("font_size", 18)
-	var confirm := ConfirmationDialog.new()
-	confirm.dialog_text = "Sell this bistro and open a new branch?\nYou start small again, but keep your stars, Guestbook and goals."
-	confirm.ok_button_text = "Open new branch"
-	confirm.confirmed.connect(game.open_new_branch)
-	game.hud.add_child(confirm)
-	branch_button.pressed.connect(confirm.popup_centered)
-	vb.add_child(branch_button)
-
-
-func toggle_branch() -> void:
-	var show := not branch_panel.visible
-	_close_all()
-	branch_panel.visible = show
-	refresh_branch()
-	_center(branch_panel)
-
-
-func refresh_branch() -> void:
-	if not branch_panel.visible:
-		return
-	var earn: int = game.stars_for_branch()
-	var ready: bool = game.can_open_branch()
-	branch_body.text = ("You run branch #%d and hold %d star%s.\n\nEach star permanently gives +10%% prices, more patient guests and +$100 starting cash in every future branch.\n\n"
-		+ "To open a new branch: own all 6 tables and reach day 4 in this branch.\nThis branch has earned $%d so far, which is worth %d star%s.\n\n"
-		+ "You keep your stars, Guestbook, goals and hired-staff collection. Money, tables, staff, menu, upgrades and decorations start over.") % [
-		game.branch, game.prestige_stars, "" if game.prestige_stars == 1 else "s", game.branch_earned, earn, "" if earn == 1 else "s"]
-	branch_button.text = ("Open branch #%d   (+%d star%s)" % [game.branch + 1, earn, "" if earn == 1 else "s"]) if ready \
-		else "Not ready yet (%d/6 tables, day %d/4)" % [game.table_count, game.day]
-	branch_button.disabled = not ready
 
 
 # ======================================================== touch screens
@@ -553,7 +527,8 @@ func _hint_ready(when: String) -> bool:
 		"start": return true
 		"first_pay": return game.served_total > 0
 		"queue": return not game.queue.is_empty()
-		"decor_money": return game.money >= 80 and game.decor_owned.is_empty()
+		"decor_money": return game.money >= 80 and game.placed.size() <= game.tables.size()
+		"level": return game.level >= 2
 		"controls": return _game_time > 70.0
 		"evening": return game.day_clock > game.DAY_LENGTH * 0.75
 	return false
@@ -572,7 +547,6 @@ func _process(delta: float) -> void:
 		return
 	_game_time += delta * Engine.time_scale
 	update_card()
-	refresh_branch()
 	if hints_done >= HINTS.size():
 		return
 	if _hint_shown:

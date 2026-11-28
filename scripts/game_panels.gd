@@ -1,0 +1,257 @@
+class_name GamePanels
+extends Node
+## Panels for growing the restaurant: the Menu (classic and themed dishes), Upgrades &
+## Expansions, the Achievements book with reviews, and a photo mode that hides the HUD.
+
+var game
+var menu_panel: PanelContainer
+var menu_list: VBoxContainer
+var upgrades_panel: PanelContainer
+var upgrades_list: VBoxContainer
+var ach_panel: PanelContainer
+var ach_body: VBoxContainer
+var _photo := false
+var _photo_hint: Label
+var _refresh_timer := 0.0
+var _buttons: Array = []   # [button, other conditions ok, cost]
+var _sig := []
+
+const STYLE_NAMES := {"bistro": "Bistro", "japanese": "Japanese", "oldstyle": "Old Style", "italian": "Italian", "french": "French"}
+
+
+func setup(g) -> void:
+	game = g
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	menu_panel = _scroll_panel("MENU", 560)
+	menu_list = menu_panel.get_meta("list")
+	upgrades_panel = _scroll_panel("UPGRADES & EXPANSIONS", 640)
+	upgrades_list = upgrades_panel.get_meta("list")
+	ach_panel = _scroll_panel("ACHIEVEMENTS & REVIEWS", 640)
+	ach_body = ach_panel.get_meta("list")
+	_photo_hint = game._label("Photo mode: tap or press any key to return", 16, Color("fff3df"))
+	_photo_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_photo_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_photo_hint.offset_top = -40
+	_photo_hint.add_theme_constant_override("outline_size", 8)
+	_photo_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_photo_hint.visible = false
+	var layer := CanvasLayer.new()
+	layer.layer = 15
+	game.add_child(layer)
+	layer.add_child(_photo_hint)
+
+
+func _scroll_panel(title: String, width: float) -> PanelContainer:
+	var p: PanelContainer = game.ui._panel(title)
+	var vb: VBoxContainer = p.get_child(0)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(width, 420)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 6)
+	scroll.add_child(list)
+	p.set_meta("list", list)
+	return p
+
+
+func close_all() -> void:
+	menu_panel.visible = false
+	upgrades_panel.visible = false
+	ach_panel.visible = false
+
+
+func _toggle(p: PanelContainer) -> void:
+	var show := not p.visible
+	game.ui.close_all()
+	p.visible = show
+	refresh()
+	game.ui._center(p)
+
+
+func toggle_menu() -> void:
+	_toggle(menu_panel)
+
+
+func toggle_upgrades() -> void:
+	_toggle(upgrades_panel)
+
+
+func toggle_achievements() -> void:
+	_toggle(ach_panel)
+
+
+func _clear(box: Container) -> void:
+	for c in box.get_children():
+		box.remove_child(c)
+		c.free()
+
+
+func _section(box: Container, text: String) -> void:
+	box.add_child(game._label(text, 16, Color("e0a84a")))
+
+
+## One row: a title and description on the left, a status or button on the right.
+func _row(box: Container, title: String, desc: String, action: String, enabled: bool, cb: Callable, cost := 0) -> void:
+	var row := PanelContainer.new()
+	row.add_theme_stylebox_override("panel", game._style(Color(0.2, 0.15, 0.12, 0.9), 10))
+	box.add_child(row)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 12)
+	row.add_child(hb)
+	var vb := VBoxContainer.new()
+	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vb.add_theme_constant_override("separation", 0)
+	hb.add_child(vb)
+	vb.add_child(game._label(title, 16, Color("fff3df")))
+	var d: Label = game._label(desc, 13, Color(0.86, 0.8, 0.72))
+	d.autowrap_mode = TextServer.AUTOWRAP_WORD
+	vb.add_child(d)
+	if cb.is_null():
+		var st: Label = game._label(action, 15, Color("7be07f"))
+		st.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(st)
+		return
+	var b: Button = game._button(action, Vector2(130, 44))
+	b.disabled = not enabled or game.money < cost
+	_buttons.append([b, enabled, cost])
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func():
+		cb.call()
+		refresh())
+	hb.add_child(b)
+
+
+func refresh() -> void:
+	_buttons.clear()
+	_sig = _signature()
+	if menu_panel.visible:
+		_refresh_menu()
+	if upgrades_panel.visible:
+		_refresh_upgrades()
+	if ach_panel.visible:
+		_refresh_achievements()
+
+
+func _refresh_menu() -> void:
+	_clear(menu_list)
+	var pts: Dictionary = game.style_points()
+	_section(menu_list, "Classic dishes")
+	for d in game.BASE_DISHES:
+		_dish_row(d, pts)
+	_section(menu_list, "Themed dishes  (decorate in the style to unlock)")
+	for d in Catalog.THEMED_DISHES:
+		_dish_row(d, pts)
+
+
+func _dish_row(d: String, pts: Dictionary) -> void:
+	var info: Dictionary = game.DISHES[d]
+	var st: String = info.get("style", "")
+	var desc := "sells for $%d, cooks in %.1fs" % [info.price, game.cook_time(d)]
+	if st != "":
+		desc += "   %s style %d/%d" % [STYLE_NAMES[st], mini(pts[st], int(info.needs)), int(info.needs)]
+	if d == game.special_dish:
+		desc += "   (today's special, +30%)"
+	if d in game.unlocked:
+		_row(menu_list, info.name, desc, "On the menu", false, Callable())
+		return
+	var style_ok: bool = st == "" or pts[st] >= int(info.needs)
+	var label := ("Add  $%d" % info.unlock) if style_ok else "Needs style"
+	_row(menu_list, info.name, desc, label, style_ok, game.buy_dish.bind(d), int(info.unlock))
+
+
+func _refresh_upgrades() -> void:
+	_clear(upgrades_list)
+	_section(upgrades_list, "Expand the restaurant")
+	for i in Catalog.EXPANSIONS.size():
+		var e: Dictionary = Catalog.EXPANSIONS[i]
+		if e.id in game.expansions:
+			_row(upgrades_list, e.name, e.desc, "Open", false, Callable())
+			continue
+		var needs_prev: bool = (e.id == "terrace" and not "grand_hall" in game.expansions) or \
+			(i > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[i - 1].id in game.expansions)
+		var label: String = ("Level %d" % e.level) if game.level < e.level else ("Locked" if needs_prev else "$%d" % e.cost)
+		_row(upgrades_list, e.name, e.desc + "   (+$80/day rent)", label,
+			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost))
+	for cat in ["Exterior & Service", "Kitchen"]:
+		_section(upgrades_list, cat)
+		for id in Catalog.UPGRADES:
+			var u: Dictionary = Catalog.UPGRADES[id]
+			if u.cat != cat:
+				continue
+			if id in game.upgrades:
+				_row(upgrades_list, u.name, u.desc, "Owned", false, Callable())
+				continue
+			var label: String = ("Level %d" % u.level) if game.level < u.level else "$%d" % u.cost
+			_row(upgrades_list, u.name, u.desc, label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost))
+
+
+func _refresh_achievements() -> void:
+	_clear(ach_body)
+	var lvl: Label = game._label("%s   Restaurant level %d   (%d / %d XP)" % [game.restaurant_name, game.level, game.xp, game.xp_needed(game.level)], 17, Color("8fc7ff"))
+	ach_body.add_child(lvl)
+	_section(ach_body, "Reviews")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 30)
+	ach_body.add_child(grid)
+	var rv: Dictionary = game.reviews()
+	for k in rv:
+		grid.add_child(game._label(k, 16, Color("f3e6d3")))
+		var v: float = rv[k]
+		grid.add_child(game._label("★".repeat(int(round(v))) + "☆".repeat(5 - int(round(v))) + "   %.1f" % v, 16, Color("ffc93c")))
+	_section(ach_body, "Style points  (6+ = +5% tips, 12+ = +10%)")
+	var pts: Dictionary = game.style_points()
+	var sp := ""
+	for s in pts:
+		sp += "%s %d     " % [STYLE_NAMES[s], pts[s]]
+	ach_body.add_child(game._label(sp, 15, Color("fff3df")))
+	_section(ach_body, "Achievements  (%d of %d)" % [game.achievements.size(), Catalog.ACHIEVEMENTS.size()])
+	for a in Catalog.ACHIEVEMENTS:
+		var done: bool = game.achievements.has(a.id)
+		_row(ach_body, ("✓  " if done else "") + a.name, a.desc, "Done" if done else "+$%d" % a.money, false, Callable())
+
+
+func photo_mode() -> void:
+	game.ui.close_all()
+	_photo = true
+	game.hud.visible = false
+	_photo_hint.visible = true
+	_photo_hint.reset_size()
+	_photo_hint.offset_left = -_photo_hint.size.x * 0.5
+	_photo_hint.offset_right = _photo_hint.size.x * 0.5
+	var tw := create_tween()
+	_photo_hint.modulate.a = 1.0
+	tw.tween_interval(2.5)
+	tw.tween_property(_photo_hint, "modulate:a", 0.0, 0.8)
+
+
+func _input(event: InputEvent) -> void:
+	if not _photo:
+		return
+	var tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or \
+		(event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed and event.double_tap)
+	if tap:
+		_photo = false
+		game.hud.visible = true
+		_photo_hint.visible = false
+		get_viewport().set_input_as_handled()
+
+
+func _signature() -> Array:
+	return [game.level, game.unlocked.size(), game.upgrades.size(), game.expansions.size(), game.achievements.size(),
+		game.special_dish, game.style_points().hash(), game.day]
+
+
+func _process(delta: float) -> void:
+	_refresh_timer -= delta
+	if _refresh_timer > 0.0 or not (menu_panel.visible or upgrades_panel.visible or ach_panel.visible):
+		return
+	_refresh_timer = 0.3
+	if _signature() != _sig:
+		refresh()
+		return
+	for e in _buttons:
+		if is_instance_valid(e[0]):
+			e[0].disabled = not e[1] or game.money < e[2]

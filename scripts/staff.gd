@@ -127,7 +127,7 @@ func _on_arrived() -> void:
 		"to_clean":
 			face_toward(task.table.center)
 			state = "cleaning"
-			_timer = 1.0
+			_timer = game.clean_time()
 			set_pose("PickUp", false)
 		"returning":
 			state = "idle"

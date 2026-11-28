@@ -46,8 +46,10 @@ static func build(main, id: String, glows: Array) -> Array:
 			made.append(_furniture(main, "cabinet_medium_decorated", Vector3(-11.25, 0, 9.0), PI / 2))
 			made.append(_furniture(main, "shelf_B_large_decorated", Vector3(-11.75, 1.9, -2.7), PI / 2, 0.75))
 		"planters":
-			for x in [-9.0, -4.5, 0.0, 4.5, 9.0]:
+			var x: float = main.min_x + 3.0
+			while x < 11.0:
 				made.append(_planter(main, Vector3(x, 0, 10.55)))
+				x += 4.5
 		"gallery":
 			made.append(_painting(main, "pictureframe_large_A", Vector3(-11.75, 2.3, 4.0), PI / 2, 1))
 			made.append(_painting(main, "pictureframe_small_A", Vector3(-11.75, 2.6, 2.6), PI / 2, 2))
@@ -72,9 +74,10 @@ static func build(main, id: String, glows: Array) -> Array:
 			made.append(_furniture(main, "table_low", Vector3(19.6, 0, 6.6), PI / 2, 0.7))
 			made.append(_furniture(main, "cactus_medium_B", Vector3(20.8, 0, 7.2), 0.0, 0.8))
 		"fairy_lights":
-			made.append(_string_lights(main, Vector3(-11.6, 3.7, -3.2), Vector3(-11.6, 3.7, 9.8), glows))
+			var w: float = main.min_x + 0.4
+			made.append(_string_lights(main, Vector3(w, 3.7, -3.2), Vector3(w, 3.7, 9.8), glows))
 			made.append(_string_lights(main, Vector3(11.6, 3.7, -3.2), Vector3(11.6, 3.7, 9.8), glows))
-			made.append(_string_lights(main, Vector3(-11.6, 3.7, -3.4), Vector3(11.6, 3.7, -3.4), glows))
+			made.append(_string_lights(main, Vector3(w, 3.7, -3.4), Vector3(11.6, 3.7, -3.4), glows))
 	return made
 
 
@@ -88,7 +91,7 @@ static func build_for_table(main, id: String, t: Dictionary) -> Array:
 	if id == "vases":
 		var root := Node3D.new()
 		main.add_child(root)
-		root.position = c + Vector3(0, 1.0, 0)
+		root.position = c + Vector3(0, float(t.get("top_y", 1.0)), 0)
 		var col: Color = FLOWER_COLORS.pick_random()
 		root.add_child(Outfits._part(Outfits._cyl(0.1, 0.08, 0.24), Color("8fd3ff").lerp(Color.WHITE, 0.3), Vector3(0, 0.12, 0)))
 		for i in 3:
@@ -140,6 +143,38 @@ static func _painting(main, frame: String, pos: Vector3, rot_y: float, seed_i: i
 static func _awning(main) -> Node3D:
 	var root := Node3D.new()
 	main.add_child(root)
+	var style: String = main.dominant_style()
+	if style != "bistro":
+		# the asset pack's awning for the restaurant's main style, over the front door
+		var aw := Art.model("shared_awning_" + style)
+		root.add_child(aw)
+		aw.position = Vector3(12.05, 0, 4.0)
+		aw.rotation.y = PI / 2
+	# name board beside the door: a hanging pub sign for old style and bistro, neon otherwise
+	var board_id := "shared_sign_pub" if style in ["bistro", "oldstyle"] else "shared_sign_neon"
+	var board := Art.model(board_id)
+	root.add_child(board)
+	board.position = Vector3(12.05, 0.3, 6.6)
+	board.rotation.y = PI / 2
+	var box := AABB()
+	for mi in board.find_children("*", "MeshInstance3D", true, false):
+		box = mi.get_aabb() if box.size == Vector3.ZERO else box.merge(mi.get_aabb())
+	var name_l := Label3D.new()
+	name_l.text = main.restaurant_name
+	name_l.font_size = 56
+	name_l.pixel_size = 0.0045 if board_id == "shared_sign_pub" else 0.006
+	name_l.width = 900
+	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_l.modulate = Color("fff6d8") if board_id == "shared_sign_pub" else Color("ff9ee6")
+	name_l.outline_size = 10
+	name_l.outline_modulate = Color(0.15, 0.08, 0.03) if board_id == "shared_sign_pub" else Color("5a1060")
+	name_l.position = box.get_center() + Vector3(0, 0, box.size.z * 0.5 + 0.03)
+	board.add_child(name_l)
+	if style != "bistro":
+		for z in [2.2, 5.8]:
+			var pot2 := _furniture(main, "cactus_medium_A", Vector3(12.9, 0, z), randf() * TAU, 0.7)
+			pot2.reparent(root)
+		return root
 	# striped canopy over the door on the outside of the right wall
 	for i in 8:
 		var stripe := Outfits._part(Outfits._box(1.7, 0.06, 0.42), Color("d9433a") if i % 2 == 0 else Color("fbf6ea"),
@@ -155,7 +190,7 @@ static func _awning(main) -> Node3D:
 	sign.add_child(Outfits._part(Outfits._box(1.6, 1.0, 0.08), Color("2d3a33"), Vector3(0, 1.15, 0)))
 	sign.add_child(Outfits._part(Outfits._box(1.7, 0.08, 0.1), Color("6b4428"), Vector3(0, 1.68, 0)))
 	var label := Label3D.new()
-	label.text = "BISTRO\nOPEN"
+	label.text = "OPEN\ntoday"
 	label.font_size = 64
 	label.pixel_size = 0.006
 	label.modulate = Color("fff6d8")

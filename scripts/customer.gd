@@ -84,20 +84,21 @@ func go_to_seat(s: Dictionary) -> void:
 	var pts: Array = []
 	if position.x > 11.0:
 		pts.append(game.ENTRY + Vector3(0, 0, 0.4 * (index - 1.5)))
-	pts.append_array(game.route(start, seat.pos))
+	pts.append_array(game.route(start, seat.approach))
+	pts.append(seat.pos)
 	walk(pts)
 
 
 func _sit() -> void:
 	position = seat.pos
 	rotation.y = seat.facing
-	set_pose("Sit_Chair_Idle")
+	set_pose("Sit_Floor_Idle" if seat.get("floor", false) else "Sit_Chair_Idle")
 	state = "ordering"
 	_timer = randf_range(0.8, 1.8)
 
 
 func _show_icon() -> void:
-	_icon = game.make_model(game.DISHES[dish].model)
+	_icon = game.dish_model(dish)
 	_icon.scale = Vector3.ONE * 0.5
 	add_child(_icon)
 	_icon.position = Vector3(0, 2.5, 0)
@@ -142,8 +143,12 @@ func leave(angry: bool) -> void:
 	if angry:
 		speed = 3.3 * float(stats.walk_speed_mult)
 		react("storm")
-	if position.x < 11.0:  # inside the restaurant: walk out along the aisles
-		walk(game.route(position, game.ENTRY) + game.exit_path(self))
+	if position.x < 11.0:  # inside the restaurant: step out of the seat, then around the furniture
+		var pts: Array = []
+		if not seat.is_empty():
+			pts.append(seat.approach)
+		pts.append_array(game.route(seat.approach if not seat.is_empty() else position, game.ENTRY))
+		walk(pts + game.exit_path(self))
 	elif position.z > 9.0:  # still on the sidewalk: just carry on
 		walk([Vector3(from_x, 0, position.z)])
 	else:

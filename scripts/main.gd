@@ -1,31 +1,36 @@
 extends Node3D
-## Bistro Tycoon: builds the restaurant, runs the economy, days, saving and the HUD.
-## Art: KayKit Restaurant Bits + KayKit Character Pack: Adventurers (CC0, Kay Lousberg),
-## installed from the Godot Asset Library. Audio is synthesized by tools/make_audio.py.
+## Bistro Tycoon: one restaurant you grow and decorate freely. Builds the restaurant (sized by
+## its expansions), keeps the placed furniture, runs guests, staff, the economy, days,
+## restaurant level, achievements and saving, and the HUD.
+## Art: KayKit packs (CC0, Kay Lousberg) + the supplied style asset pack (assets/styles).
+## Audio is synthesized by tools/make_audio.py.
 
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 const CH := "res://addons/kaykit_character_pack_adventures/Characters/gltf/"
 const SAVE_PATH := "user://bistro_save.json"
+const SAVE_VERSION := 3
 
 # ------------------------------------------------------------------ layout
-const TABLE_SLOTS := [Vector3(0, 0, 0), Vector3(-7, 0, 0), Vector3(7, 0, 0),
-		Vector3(0, 0, 7), Vector3(-7, 0, 7), Vector3(7, 0, 7)]
-const SEAT_DIRS := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
-const STOVE_SLOTS := [-2.0, 2.0, -6.0, 6.0]
+const STOVE_SLOTS := [-2.0, 2.0, -6.0, 6.0, -10.0, -14.0, -18.0, -22.0]
 const STOVE_Z := -8.7
 const PASS_Z := -4.5
 const PASS_SLOTS := [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
-const AISLES := [-2.8, 3.6, 9.7]
-const LANES := [-10.6, -3.5, 3.5, 10.6]
 const ENTRY := Vector3(10.6, 0, 4)
 const DOOR_OUT := Vector3(13.6, 0, 4)
 const SPAWN := Vector3(34, 0, 12.3)
 const SIDEWALK_Z := 12.3
 const PATH_X := 24.5
-const WAITER_HOMES := [Vector3(-1.2, 0, -2.9), Vector3(1.2, 0, -2.9), Vector3(-5.5, 0, -2.9), Vector3(5.5, 0, -2.9)]
+const WAITER_SPOTS := [Vector3(-1.2, 0, -2.9), Vector3(1.2, 0, -2.9), Vector3(-5.5, 0, -2.9), Vector3(5.5, 0, -2.9),
+	Vector3(-9.5, 0, -2.9), Vector3(9.0, 0, -2.9), Vector3(-13.5, 0, -2.9), Vector3(-17.5, 0, -2.9),
+	Vector3(-21.5, 0, -2.9), Vector3(-25.5, 0, -2.9)]
 const MAX_QUEUE := 3
+const BASE_MIN_X := -12.0
+const TERRACE_MIN_X := -38.0
+const DINING_Z := Vector2(-2.0, 9.9)        # placeable band (the strip by the pass is kept clear for servers)
+## Always kept clear: the door, the host stand and jukebox spots, and the terrace door.
+const RESERVED := [Rect2(9.2, 2.3, 3.0, 3.4), Rect2(10.1, 5.6, 1.9, 1.4), Rect2(10.3, 8.2, 1.7, 1.6)]
 
-const DISHES := {
+const BASE_DISHES := {
 	"burger": {"name": "Burger", "model": "food_burger", "price": 12, "cook": 4.0, "unlock": 0},
 	"mash": {"name": "Garden Mash", "model": "food_ingredient_potato_mashed", "price": 10, "cook": 2.8, "unlock": 90},
 	"stew": {"name": "Hearty Stew", "model": "food_stew", "price": 18, "cook": 5.5, "unlock": 150},
@@ -38,11 +43,13 @@ const OPEN_HOUR := 7.0
 const CLOSE_HOUR := 23.0
 const AUTOSAVE_EVERY := 10.0
 const VIP_MULT := 2.2
-const TRAIN_COST := [0, 100, 200, 350, 550]   # cost to train from level N to N+1
+const TRAIN_COST := [0, 100, 200, 350, 550]
 const BANKRUPT_DAYS := 3
+const SELL_REFUND := 0.75
 
 # ------------------------------------------------------------------- state
-var money := 120
+var DISHES := {}                 # base dishes + themed dishes (from Catalog)
+var money := 150
 var rating := 3.5
 var day := 1
 var day_clock := 0.0
@@ -50,23 +57,30 @@ var served_total := 0
 var unlocked: Array[String] = ["burger"]
 var cook_level := 0
 var marketing_level := 0
-var decor_owned: Array = []      # ids from Decor.ITEMS
 var goal_index := 0
 var vips_total := 0
-var special_dish := "burger"     # Dish of the Day: +30% price, ordered more often
-var _was_rush := false
-var _glows: Array = []           # lights / glowing materials that brighten in the evening
-var _time := 0.0
-var env: Environment
-var sun: DirectionalLight3D
-var decor_panel: PanelContainer
-var decor_buttons := {}
-var goal_title: Label
-var goal_text: Label
-var goal_bar: ProgressBar
-var goal_reward: Label
-var table_count := 0
-var today := {}
+var special_dish := "burger"
+var guestbook := {}
+var staff_hired := {}
+var debt_days := 0
+# the restaurant you build
+var restaurant_name := "Bistro Tycoon"
+var min_x := BASE_MIN_X
+var expansions: Array = []
+var placed: Array = []           # {uid, id, pos, rot, yaw, node, glows, table, extras}
+var _uid := 0
+var wall_style := "bistro"
+var floor_style := "bistro"
+var owned_surfaces := {"walls": ["bistro"], "floors": ["bistro"]}
+var upgrades: Array = []
+var items_seen := {}
+var level := 1
+var xp := 0
+var achievements := {}
+var stats := {"placed": 0, "tables_placed": 0, "night_guests": 0, "storm_guests": 0, "fast_parties": 0, "critic_raves": 0}
+var service_ema := 0.75
+# runtime
+var nav := NavGrid.new()
 var tables: Array = []
 var chefs: Array = []
 var waiters: Array = []
@@ -74,47 +88,69 @@ var customers: Array = []
 var orders: Array = []
 var pass_items: Array = []
 var pass_used := [false, false, false, false, false, false]
-var queue: Array = []        # parties waiting at the door
+var queue: Array = []
+var today := {}
 var spawn_timer := 2.0
 var demo := false
 var factory: BistroCharacterFactory
-var _auto_timer := 3.0
-var _autosave_timer := AUTOSAVE_EVERY
-var _scenes := {}
-# progression that survives opening a new branch
-var prestige_stars := 0
-var branch := 1
-var branch_earned := 0
-var guestbook := {}          # catalog ids of guests served at least once
-var staff_hired := {}        # catalog ids of staff ever hired
-var debt_days := 0
-# events
 var event_spawn_mult := 1.0
 var power_out := false
 var events: EventDirector
 var ui: UIPanels
-var corner_row: HBoxContainer
-var shop_bar: HBoxContainer
-var top_panel: PanelContainer
+var panels: GamePanels
+var build: BuildMode
 var neighborhood: Neighborhood
 var weather: WeatherSystem
 var ground_mat: StandardMaterial3D
-var _saved_weather := ["", ""]
-var _ceiling_lights: Array = []
-
+var env: Environment
+var sun: DirectionalLight3D
 var camera: CameraRig
+var room_root: Node3D
+var wall_mat: ShaderMaterial
+var floor_mat: ShaderMaterial
+var upgrade_nodes := {}
+var _awning_style := ""
+var _glows: Array = []
+var _room_glows: Array = []
+var _time := 0.0
+var _was_rush := false
+var _auto_timer := 3.0
+var _autosave_timer := AUTOSAVE_EVERY
+var _ach_timer := 1.0
+var _scenes := {}
+var _saved_weather := ["", ""]
+var _pending_banner := ""
+var _wall_tex := {}
+var _floor_tex := {}
+# HUD
 var hud: CanvasLayer
 var overlay: Control
 var money_label: Label
+var title_label: Label
 var info_label: Label
 var stars: Control
+var level_bar: ProgressBar
 var toast: Label
 var summary: PanelContainer
 var shop_buttons := {}
+var corner_row: HBoxContainer
+var shop_bar: HBoxContainer
+var top_panel: PanelContainer
+var goal_title: Label
+var goal_text: Label
+var goal_bar: ProgressBar
+var goal_reward: Label
 var music: AudioStreamPlayer
 var music_button: Button
 var sizzle: AudioStreamPlayer
 var _sfx := {}
+var _toast_tween: Tween
+
+
+func _init() -> void:
+	DISHES = BASE_DISHES.duplicate(true)
+	for id in Catalog.THEMED_DISHES:
+		DISHES[id] = Catalog.THEMED_DISHES[id].duplicate()
 
 
 func _ready() -> void:
@@ -125,28 +161,34 @@ func _ready() -> void:
 	factory = BistroCharacterFactory.new()
 	add_child(factory)
 	_build_environment()
-	_build_room()
-	_build_kitchen()
 	neighborhood = Neighborhood.new()
 	add_child(neighborhood)
 	neighborhood.build(self)
-	_build_ceiling_lights()
 	var loaded := false
 	if not demo and not "--new" in args:
 		loaded = _load_game()
+	_rebuild_room()
 	if not loaded:
-		add_table()
-		add_table()
+		_start_layout()
+	for p in placed:
+		_spawn_record(p, false)
+	_refresh_layout()
+	if not loaded:
 		hire_chef()
 		hire_waiter()
 	if demo:
-		money = 220
+		money = 400
 		spawn_timer = 0.5
-		Engine.time_scale = 1.5
 	_build_hud()
 	ui = UIPanels.new()
 	add_child(ui)
 	ui.setup(self)
+	panels = GamePanels.new()
+	add_child(panels)
+	panels.setup(self)
+	build = BuildMode.new()
+	add_child(build)
+	build.setup(self)
 	_setup_mobile_ui()
 	_build_audio()
 	weather = WeatherSystem.new()
@@ -156,6 +198,8 @@ func _ready() -> void:
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
+	for u in upgrades:
+		_build_upgrade(u)
 	events = EventDirector.new()
 	events.game = self
 	add_child(events)
@@ -165,22 +209,25 @@ func _ready() -> void:
 		Engine.remove_meta("skip_title")
 	if not skip_title:
 		ui.show_title(loaded)
-	if Engine.has_meta("branch_toast"):
-		show_toast(Engine.get_meta("branch_toast"))
-		Engine.remove_meta("branch_toast")
-	else:
-		show_toast(("Welcome back! Day %d, %s" % [day, clock_text()]) if loaded else "Day 1 - Bistro is open!")
+	show_toast(("Welcome back to %s! Day %d, %s" % [restaurant_name, day, clock_text()]) if loaded else "Day 1 - %s is open!" % restaurant_name)
 
 
-## Fingers are less precise than a mouse, so taps get a bigger target.
+## A brand-new restaurant: two bistro tables.
+func _start_layout() -> void:
+	for p in [Vector3(-1.0, 0, 1.5), Vector3(5.5, 0, 1.5)]:
+		_add_record("bistro_round_table", p, 0)
+
+
 func _touch_scale() -> float:
 	return 1.6 if DisplayServer.is_touchscreen_available() else 1.0
 
 
-## Low graphics: no shadows or anti-aliasing and lighter weather particles, for phones.
 func set_low_graphics(on: bool) -> void:
 	sun.shadow_enabled = not on
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if on else Viewport.MSAA_2X
+	for g in _glows:
+		if g.has("light") and g.get("decor", false):
+			g.light.shadow_enabled = false
 	if weather:
 		weather.rain.amount = 500 if on else 1400
 		weather.snow.amount = 350 if on else 900
@@ -203,25 +250,13 @@ func _reset_today() -> void:
 	special_dish = _pick_special()
 
 
-## Seasonal comfort food: hot dishes in winter and autumn, lighter ones in spring and summer.
 func _pick_special() -> String:
 	if weather == null:
 		return unlocked.pick_random()
-	var likes: Array = {"Winter": ["stew", "ham", "dinner"], "Autumn": ["stew", "dinner", "ham"],
-		"Spring": ["veggie", "mash", "burger"], "Summer": ["veggie", "burger", "mash"]}[weather.season()]
+	var likes: Array = {"Winter": ["stew", "ham", "dinner", "ramen", "tea"], "Autumn": ["stew", "dinner", "ham", "pasta"],
+		"Spring": ["veggie", "mash", "burger", "croissant", "sushi"], "Summer": ["veggie", "burger", "pizza", "crepe"]}[weather.season()]
 	var pool: Array = unlocked.filter(func(d): return d in likes)
 	return (pool if not pool.is_empty() and randf() < 0.75 else unlocked).pick_random()
-
-
-func _build_ceiling_lights() -> void:
-	for p in [Vector3(-6, 4.6, 0.5), Vector3(6, 4.6, 0.5), Vector3(-6, 4.6, 7), Vector3(6, 4.6, 7), Vector3(0, 4.6, -7)]:
-		var l := OmniLight3D.new()
-		l.light_color = Color("ffd9a8")
-		l.omni_range = 10.0
-		l.light_energy = 0.0
-		add_child(l)
-		l.position = p
-		_glows.append({"light": l, "max": 1.1})
 
 
 # ============================================================ asset helpers
@@ -252,14 +287,26 @@ func place(model_name: String, pos: Vector3, rot_y := 0.0, scale_v := 1.0) -> No
 	return n
 
 
+## The model of a dish (KayKit food for the classics, the asset pack for themed dishes).
+func dish_model(dish: String) -> Node3D:
+	var m: String = DISHES[dish].model
+	return Art.food(m) if m.begins_with("food_") and not has_model(m) else make_model(m)
+
+
 func make_plate(dish: String) -> Node3D:
 	var plate := make_model("plate")
-	var food := make_model(DISHES[dish].model)
-	food.scale = Vector3.ONE * 0.8
+	var food := dish_model(dish)
+	food.scale *= 0.8
 	food.position.y = 0.06
 	plate.add_child(food)
 	plate.scale = Vector3.ONE * 0.85
 	return plate
+
+
+func _pop_in(n: Node3D) -> void:
+	var s := n.scale
+	n.scale = s * 0.01
+	create_tween().tween_property(n, "scale", s, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ============================================================ world building
@@ -274,28 +321,24 @@ func _build_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
-
 	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 28, 0)
 	sun.light_energy = 0.85
 	sun.light_color = Color("fff4e2")
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 70.0
+	sun.directional_shadow_max_distance = 80.0
 	add_child(sun)
-
 	camera = CameraRig.new()
 	add_child(camera)
-
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(120, 120)
+	pm.size = Vector2(160, 120)
 	ground.mesh = pm
 	ground_mat = StandardMaterial3D.new()
 	ground_mat.albedo_color = Color("7fae62")
 	ground.material_override = ground_mat
 	ground.position.y = -0.05
 	add_child(ground)
-
 	var walk_path := MeshInstance3D.new()
 	var wp := BoxMesh.new()
 	wp.size = Vector3(14, 0.08, 3.4)
@@ -305,90 +348,560 @@ func _build_environment() -> void:
 	walk_path.material_override = wm
 	walk_path.position = Vector3(19, -0.01, 4)
 	add_child(walk_path)
+	# shared style materials for walls and the dining floor
+	wall_mat = ShaderMaterial.new()
+	wall_mat.shader = load("res://shaders/wall_style.gdshader")
+	floor_mat = ShaderMaterial.new()
+	floor_mat.shader = load("res://shaders/wood_floor.gdshader")
+	for s in ["japanese", "oldstyle", "italian", "french"]:
+		_wall_tex[s] = load("res://assets/styles/textures/tex_wall_%s.png" % s)
+		_floor_tex[s] = load("res://assets/styles/textures/tex_floor_%s.png" % s)
 
 
-func _build_room() -> void:
-	# kitchen: small checker tiles (their top surface is at y=0.5)
-	for x in range(-11, 12, 2):
+func terrace_owned() -> bool:
+	return "terrace" in expansions
+
+
+func _room_place(model_name: String, pos: Vector3, rot_y := 0.0, s := 1.0) -> Node3D:
+	var n := make_model(model_name)
+	room_root.add_child(n)
+	n.position = pos
+	n.rotation.y = rot_y
+	n.scale = Vector3.ONE * s
+	return n
+
+
+func _room_wall(model_name: String, pos: Vector3, rot_y: float) -> void:
+	var n := _room_place(model_name, pos, rot_y)
+	var base_mat: BaseMaterial3D
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		base_mat = mi.get_active_material(0) as BaseMaterial3D
+		if base_mat and base_mat.albedo_texture:
+			wall_mat.set_shader_parameter("albedo_tex", base_mat.albedo_texture)
+		mi.material_override = wall_mat
+
+
+## (Re)builds walls, floors, the pass counter and the kitchen for the current size.
+func _rebuild_room() -> void:
+	if room_root:
+		for g in _room_glows:
+			_glows.erase(g)
+		_room_glows.clear()
+		room_root.queue_free()
+	room_root = Node3D.new()
+	add_child(room_root)
+	var width := 12.0 - min_x
+	# kitchen tiles and dining floor
+	var x := min_x + 1.0
+	while x < 12.0:
 		for z in [-9, -7, -5]:
-			place("floor_kitchen_small", Vector3(x, -0.5, z))
-	# dining room: wooden planks
-	var wood := MeshInstance3D.new()
+			_room_place("floor_kitchen_small", Vector3(x, -0.5, z))
+		x += 2.0
+	var floor := MeshInstance3D.new()
 	var box := BoxMesh.new()
-	box.size = Vector3(24, 0.5, 14)
-	wood.mesh = box
-	var wmat := ShaderMaterial.new()
-	wmat.shader = load("res://shaders/wood_floor.gdshader")
-	wood.material_override = wmat
-	wood.position = Vector3(0, -0.25, 3)
-	add_child(wood)
-	# walls
-	for x in range(-10, 11, 4):
-		place("wall", Vector3(x, 0, -10))
+	box.size = Vector3(width, 0.5, 14)
+	floor.mesh = box
+	floor.material_override = floor_mat
+	floor.position = Vector3((min_x + 12.0) * 0.5, -0.25, 3)
+	room_root.add_child(floor)
+	# walls: back, west (with a door to the terrace if owned) and east (with the front door)
+	x = min_x + 2.0
+	while x < 12.0:
+		_room_wall("wall", Vector3(x, 0, -10), 0.0)
+		x += 4.0
 	for z in range(-8, 9, 4):
-		place("wall_window_open" if z in [0, 8] else "wall", Vector3(-12, 0, z), PI / 2)
-		var right := "wall"
+		var west := "wall_window_open" if z in [0, 8] else "wall"
+		if z == 4 and terrace_owned():
+			west = "wall_doorway"
+		_room_wall(west, Vector3(min_x, 0, z), PI / 2)
+		var east := "wall"
 		if z == 4:
-			right = "wall_doorway"
+			east = "wall_doorway"
 		elif z in [0, 8]:
-			right = "wall_window_open"
-		place(right, Vector3(12, 0, z), -PI / 2)
-	for p in [Vector3(-12, 0, -10), Vector3(12, 0, -10)]:
-		place("pillar_B", p, 0, 0.9)
+			east = "wall_window_open"
+		_room_wall(east, Vector3(12, 0, z), -PI / 2)
+	for p in [Vector3(min_x, 0, -10), Vector3(12, 0, -10)]:
+		_room_place("pillar_B", p, 0, 0.9)
+	# the pass and kitchen counters
+	for px in [-3, -1, 1, 3]:
+		_room_place("kitchentable_A", Vector3(px, 0, PASS_Z))
+	x = min_x + 1.0
+	while x < -4.0:
+		_room_place("kitchencounter_straight_A", Vector3(x, 0, PASS_Z), PI)
+		x += 2.0
+	for cx in [5, 7, 9, 11]:
+		_room_place("kitchencounter_straight_A", Vector3(cx, 0, PASS_Z), PI)
+	_room_place("jar_A_large", Vector3(-9, 1.0, PASS_Z))
+	_room_place("papertowel", Vector3(8.6, 1.0, PASS_Z))
+	_room_place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
+	_room_place("fridge_A_decorated", Vector3(min_x + 1.7, 0, -9.0))
+	_room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
+	_room_place("crate_tomatoes", Vector3(min_x + 1.2, 0, -6.3), PI / 2, 0.75)
+	_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
+	_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
+	_room_place("crate_potatoes", Vector3(10.8, 0, -5.4), 0, 0.75)
+	# warm ceiling lights spread over the dining room
+	x = min_x + 5.5
+	while x < 12.0:
+		for z in [0.5, 7.0]:
+			var l := OmniLight3D.new()
+			l.light_color = Color("ffd9a8")
+			l.omni_range = 10.0
+			l.light_energy = 0.0
+			room_root.add_child(l)
+			l.position = Vector3(x, 4.6, z)
+			var g := {"light": l, "max": 1.0}
+			_glows.append(g)
+			_room_glows.append(g)
+		x += 11.0
+	if terrace_owned():
+		_build_terrace()
+	_apply_styles()
+	if neighborhood:
+		neighborhood.set_plots(min_x, expansions)
+	camera.set_home((min_x + 12.0) * 0.5 - (5.0 if terrace_owned() else 0.0), 1.0 + (width - 24.0) / 40.0)
 
 
-func _build_kitchen() -> void:
-	for x in [-3, -1, 1, 3]:
-		place("kitchentable_A", Vector3(x, 0, PASS_Z))
-	for x in [-11, -9, -7, -5, 5, 7, 9, 11]:
-		place("kitchencounter_straight_A", Vector3(x, 0, PASS_Z), PI)
-	place("jar_A_large", Vector3(-9, 1.0, PASS_Z))
-	place("jar_B_medium", Vector3(-8.4, 1.0, PASS_Z + 0.3))
-	place("papertowel", Vector3(8.6, 1.0, PASS_Z))
-	place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
-	place("fridge_A_decorated", Vector3(-10.3, 0, -9.0))
-	place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
-	place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
-	place("crate_tomatoes", Vector3(-10.8, 0, -6.3), PI / 2, 0.75)
-	place("crate_potatoes", Vector3(10.8, 0, -5.9), 0, 0.75)
-	place("towelrail", Vector3(-8.0, 0, -9.6))
+func _build_terrace() -> void:
+	var z := -3.0
+	while z < 10.0:
+		var x := TERRACE_MIN_X + 1.0
+		while x < min_x:
+			var d := Art.model("shared_terrace_deck", false)
+			room_root.add_child(d)
+			d.position = Vector3(x, 0.0, z)
+			x += 2.0
+		z += 2.0
+	for i in 5:
+		var f := Art.model("shared_terrace_fence")
+		room_root.add_child(f)
+		f.position = Vector3(TERRACE_MIN_X + 1.0 + i * 2.0, 0, 10.2)
+		var b := Art.model("shared_terrace_fence")
+		room_root.add_child(b)
+		b.position = Vector3(TERRACE_MIN_X + 1.0 + i * 2.0, 0, -3.9)
+	for zz in range(-3, 10, 2):
+		var f := Art.model("shared_terrace_fence")
+		room_root.add_child(f)
+		f.position = Vector3(TERRACE_MIN_X - 0.1, 0, zz + 0.5)
+		f.rotation.y = PI / 2
+	for p in [Vector3(-36.6, 0, -2.6), Vector3(-36.6, 0, 9.0)]:
+		var h := Art.model("shared_patio_heater")
+		room_root.add_child(h)
+		h.position = p
 
 
-func add_table() -> bool:
-	if table_count >= TABLE_SLOTS.size():
+## Applies the chosen wall and floor finishes.
+func _apply_styles() -> void:
+	var tiles := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0}
+	wall_mat.set_shader_parameter("mode", 0 if wall_style == "bistro" else 1)
+	if wall_style != "bistro":
+		wall_mat.set_shader_parameter("style_tex", _wall_tex[wall_style])
+		wall_mat.set_shader_parameter("tile_m", tiles[wall_style])
+	floor_mat.set_shader_parameter("mode", 0 if floor_style == "bistro" else 1)
+	if floor_style != "bistro":
+		floor_mat.set_shader_parameter("style_tex", _floor_tex[floor_style])
+		floor_mat.set_shader_parameter("tile_m", {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0}[floor_style])
+		floor_mat.set_shader_parameter("glossy", 1.0 if floor_style == "french" else 0.0)
+
+
+# =========================================================== placed items
+## Adds a placed record (no cost, no visuals yet).
+func _add_record(id: String, pos: Vector3, rot: int, yaw := INF) -> Dictionary:
+	_uid += 1
+	var rec := {"uid": _uid, "id": id, "pos": pos, "rot": rot, "yaw": rot * PI / 2.0 if yaw == INF else yaw,
+		"node": null, "glows": [], "table": {}, "extras": []}
+	placed.append(rec)
+	return rec
+
+
+func _spawn_record(rec: Dictionary, animate := true) -> void:
+	rec.glows = []
+	rec.node = Art.build(rec.id, rec.glows)
+	add_child(rec.node)
+	rec.node.position = rec.pos
+	rec.node.rotation.y = rec.yaw
+	_glows.append_array(rec.glows)
+	if animate:
+		_pop_in(rec.node)
+	if Catalog.item(rec.id).kind == "table" and rec.table.is_empty():
+		rec.table = {"center": rec.pos, "seats": [], "party": null, "dirty": [], "claimed": false, "rec": rec}
+
+
+func _despawn_record(rec: Dictionary) -> void:
+	for g in rec.glows:
+		_glows.erase(g)
+	rec.glows = []
+	for e in rec.extras:
+		if is_instance_valid(e):
+			e.queue_free()
+	rec.extras = []
+	if is_instance_valid(rec.node):
+		rec.node.queue_free()
+	rec.node = null
+
+
+## Footprint used for walking/overlap: rect centre and size in world space.
+func _footprint(rec_id: String, pos: Vector3, rot: int, yaw: float) -> Dictionary:
+	var it := Catalog.item(rec_id)
+	if it.kind == "wall":
+		var depth: float = it.size.y
+		var width: float = it.size.x
+		var dir := Vector3(sin(yaw), 0, cos(yaw))  # the way it faces (into the room)
+		return {"pos": pos + dir * depth * 0.5, "size": Vector2(depth, width)}
+	return {"pos": pos, "size": Catalog.footprint(rec_id, rot)}
+
+
+func _blocks_walking(rec_id: String) -> bool:
+	var it := Catalog.item(rec_id)
+	return it.kind in ["table", "floor"] or (it.kind == "wall" and it.size.y >= 0.5)
+
+
+func _furniture(exclude: Dictionary = {}, extra: Array = []) -> Array:
+	var out: Array = []
+	for r in placed:
+		if r == exclude or not _blocks_walking(r.id):
+			continue
+		out.append(_footprint(r.id, r.pos, r.rot, r.yaw))
+	out.append_array(extra)
+	return out
+
+
+## Recomputes walkable cells, tables, seats and their approach points after any change.
+func _refresh_layout() -> void:
+	nav.rebuild(min_x, terrace_owned(), _furniture())
+	tables.clear()
+	for r in placed:
+		if Catalog.item(r.id).kind != "table":
+			continue
+		if r.table.is_empty():
+			r.table = {"center": r.pos, "seats": [], "party": null, "dirty": [], "claimed": false, "rec": r}
+		var t: Dictionary = r.table
+		t.center = r.pos
+		t.top_y = Art.TOP_Y.get(r.id, 1.0)
+		t.seats = _world_seats(r)
+		t.clean_stand = t.seats[0].stand_waiter if not t.seats.is_empty() else r.pos
+		tables.append(t)
+	_rebuild_table_vases()
+	_update_awning_style()
+
+
+func _world_seats(r: Dictionary) -> Array:
+	var out: Array = []
+	var basis := Basis(Vector3.UP, r.yaw)
+	for s in Art.seats(r.id):
+		var pos: Vector3 = r.pos + basis * s.pos
+		var dir: Vector3 = basis * s.dir
+		var approach := _approach_point(pos, -dir)
+		out.append({"pos": pos, "facing": atan2(dir.x, dir.z), "food_pos": r.pos + basis * s.food, "floor": s.floor,
+			"stand_waiter": approach, "approach": approach, "table": r.table})
+	return out
+
+
+## A walkable spot next to a seat where guests step in from and servers stand.
+func _approach_point(seat: Vector3, out: Vector3) -> Vector3:
+	var side := Vector3(-out.z, 0, out.x)
+	for c in [seat + out * 0.8, seat + out * 1.3, seat + side * 0.9, seat - side * 0.9, seat + out * 1.8, seat + side * 1.4, seat - side * 1.4]:
+		if nav.is_walkable(c):
+			return nav.to_world(nav.to_cell(c))
+	return seat + out * 0.8
+
+
+func _inside_build_area(pos: Vector3, size: Vector2) -> bool:
+	var r := Rect2(pos.x - size.x * 0.5, pos.z - size.y * 0.5, size.x, size.y)
+	var indoor := Rect2(min_x + 0.3, DINING_Z.x, 11.7 - (min_x + 0.3), DINING_Z.y - DINING_Z.x)
+	if indoor.encloses(r):
+		return true
+	if terrace_owned():
+		var outdoor := Rect2(TERRACE_MIN_X + 0.3, DINING_Z.x - 1.0, min_x - 0.4 - (TERRACE_MIN_X + 0.3), DINING_Z.y - DINING_Z.x + 1.0)
+		return outdoor.encloses(r)
+	return false
+
+
+func _overlaps_reserved(pos: Vector3, size: Vector2) -> bool:
+	var r := Rect2(pos.x - size.x * 0.5, pos.z - size.y * 0.5, size.x, size.y)
+	for q in RESERVED:
+		if r.intersects(q):
+			return true
+	if terrace_owned() and r.intersects(Rect2(min_x - 1.5, 2.6, 3.0, 2.8)):
+		return true
+	return false
+
+
+## Where a wall item would hang if dropped near p: the nearest side wall, facing into the room.
+func wall_snap(p: Vector3, size: Vector2) -> Dictionary:
+	var west := absf(p.x - min_x) < absf(p.x - 12.0)
+	var z := clampf(round((p.z - size.x * 0.5) / 0.5) * 0.5 + size.x * 0.5, -1.6, 9.6)
+	if west:
+		return {"pos": Vector3(min_x + 0.25, 0, z), "yaw": PI / 2, "side": "west"}
+	return {"pos": Vector3(11.75, 0, z), "yaw": -PI / 2, "side": "east"}
+
+
+## Can this item go here? Returns {ok, reason}. `ignore` = the record being moved.
+func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}) -> Dictionary:
+	var it := Catalog.item(id)
+	if level < it.level:
+		return {"ok": false, "reason": "Unlocks at restaurant level %d" % it.level}
+	if ignore.is_empty() and money < it.cost:
+		return {"ok": false, "reason": "Not enough money"}
+	var yaw := rot * PI / 2.0
+	if it.kind == "wall":
+		var snap := wall_snap(pos, it.size)
+		yaw = snap.yaw
+		var span := Vector2(pos.z - it.size.x * 0.5, pos.z + it.size.x * 0.5)
+		var holes: Array = [Vector2(-1.1, 1.1), Vector2(6.9, 9.1)]
+		if snap.side == "east" or terrace_owned():
+			holes.append(Vector2(2.9, 5.1))
+		for h in holes:
+			if span.x < h.y and span.y > h.x:
+				return {"ok": false, "reason": "That's a window or door"}
+		for r in placed:
+			if r == ignore or Catalog.item(r.id).kind != "wall":
+				continue
+			if absf(r.pos.x - pos.x) < 0.5 and absf(r.pos.z - pos.z) < (Catalog.item(r.id).size.x + it.size.x) * 0.5:
+				return {"ok": false, "reason": "Overlaps another wall item"}
+		if it.size.y < 0.5:
+			return {"ok": true, "reason": ""}
+	var fp := _footprint(id, pos, rot, yaw)
+	if it.kind != "wall":
+		if not _inside_build_area(fp.pos, fp.size):
+			return {"ok": false, "reason": "Must be inside the dining room"}
+	if it.kind in ["table", "floor", "wall"] and _overlaps_reserved(fp.pos, fp.size):
+		return {"ok": false, "reason": "Keep the door and service spots clear"}
+	var rect := Rect2(fp.pos.x - fp.size.x * 0.5, fp.pos.z - fp.size.y * 0.5, fp.size.x, fp.size.y)
+	var layer := "rug" if it.kind == "rug" else ("ceiling" if it.kind == "ceiling" else "solid")
+	for r in placed:
+		if r == ignore:
+			continue
+		var rk: String = Catalog.item(r.id).kind
+		var rl := "rug" if rk == "rug" else ("ceiling" if rk == "ceiling" else ("solid" if _blocks_walking(r.id) else "none"))
+		if rl != layer:
+			continue
+		var f := _footprint(r.id, r.pos, r.rot, r.yaw)
+		var other := Rect2(f.pos.x - f.size.x * 0.5, f.pos.z - f.size.y * 0.5, f.size.x, f.size.y)
+		if rect.grow(-0.01).intersects(other):
+			return {"ok": false, "reason": "Overlaps %s" % Catalog.item(r.id).name}
+	if layer != "solid":
+		return {"ok": true, "reason": ""}
+	# make sure nobody gets trapped: every seat, server spot and the pass must stay reachable
+	nav.rebuild(min_x, terrace_owned(), _furniture(ignore, [fp]))
+	var reach := nav.reachable_from(ENTRY)
+	var ok := true
+	var check: Array = []
+	for s in waiter_homes():
+		check.append(s)
+	for px in PASS_SLOTS:
+		check.append(Vector3(px, 0, PASS_Z + 1.3))
+	var tmp_tables: Array = []
+	for r in placed:
+		if r != ignore and Catalog.item(r.id).kind == "table":
+			tmp_tables.append(r)
+	if it.kind == "table":
+		tmp_tables.append({"id": id, "pos": pos, "yaw": yaw})
+	for r in tmp_tables:
+		var basis := Basis(Vector3.UP, r.yaw)
+		for s in Art.seats(r.id):
+			var sp: Vector3 = r.pos + basis * s.pos
+			check.append(_approach_point(sp, -(basis * s.dir)))
+	for c in check:
+		if not reach.has(nav.to_cell(c)):
+			ok = false
+			break
+	nav.rebuild(min_x, terrace_owned(), _furniture())
+	if not ok:
+		return {"ok": false, "reason": "That would block a path or a seat"}
+	return {"ok": true, "reason": ""}
+
+
+## Places an item (buying it, or putting down one that is being moved).
+func place_item(id: String, pos: Vector3, rot: int, moving: Dictionary = {}) -> Dictionary:
+	var it := Catalog.item(id)
+	var yaw := rot * PI / 2.0
+	if it.kind == "wall":
+		var snap := wall_snap(pos, it.size)
+		pos = snap.pos
+		yaw = snap.yaw
+	var rec: Dictionary
+	if moving.is_empty():
+		money -= it.cost
+		rec = _add_record(id, pos, rot, yaw)
+		stats.placed += 1
+		if it.kind == "table":
+			stats.tables_placed += 1
+		if not items_seen.has(id):
+			items_seen[id] = true
+			add_xp(5 + int(it.beauty) * 4)
+	else:
+		rec = moving
+		rec.pos = pos
+		rec.rot = rot
+		rec.yaw = yaw
+		placed.append(rec)
+	_spawn_record(rec)
+	_refresh_layout()
+	sfx("coin" if moving.is_empty() else "click")
+	_seat_queue()
+	_save_game()
+	return rec
+
+
+func _table_busy(rec: Dictionary) -> bool:
+	var t: Dictionary = rec.table
+	return not t.is_empty() and (t.party != null or not t.dirty.is_empty() or t.claimed)
+
+
+## Takes an item out of the world so it can be moved.
+func pick_up(rec: Dictionary) -> bool:
+	if _table_busy(rec):
 		return false
-	var c: Vector3 = TABLE_SLOTS[table_count]
-	table_count += 1
-	var t := {"center": c, "seats": [], "party": null, "dirty": [], "claimed": false}
-	_pop_in(place("table_round_A", c))
-	for d in SEAT_DIRS:
-		var pos: Vector3 = c + d * 1.75
-		var facing := atan2(-d.x, -d.z)
-		_pop_in(place("chair_A", pos, facing))
-		var aisle := _aisle_for(pos)
-		var stand := Vector3(pos.x + (0.9 if d.x == 0.0 else 0.0), 0, pos.z + signf(aisle - pos.z) * 1.0)
-		t.seats.append({"pos": pos, "facing": facing, "food_pos": c + d * 0.78 + Vector3(0, 1.0, 0),
-			"stand_waiter": stand, "table": t})
-	t.clean_stand = t.seats[0].stand_waiter
-	tables.append(t)
-	for id in ["rugs", "vases"]:
-		if id in decor_owned:
-			for n in Decor.build_for_table(self, id, t):
-				_pop_in(n)
+	placed.erase(rec)
+	_despawn_record(rec)
+	_refresh_layout()
 	return true
 
 
+func put_back(rec: Dictionary) -> void:
+	placed.append(rec)
+	_spawn_record(rec, false)
+	_refresh_layout()
+
+
+func sell_value(rec: Dictionary) -> int:
+	return int(Catalog.item(rec.id).cost * SELL_REFUND)
+
+
+func sell_item(rec: Dictionary) -> bool:
+	if not pick_up(rec):
+		return false
+	money += sell_value(rec)
+	sfx("register")
+	_save_game()
+	return true
+
+
+func rotate_item(rec: Dictionary) -> bool:
+	if _table_busy(rec) or Catalog.item(rec.id).kind == "wall":
+		return false
+	var new_rot: int = (rec.rot + 1) % 4
+	if not check_placement(rec.id, rec.pos, new_rot, rec).ok:
+		return false
+	rec.rot = new_rot
+	rec.yaw = new_rot * PI / 2.0
+	rec.node.rotation.y = rec.yaw
+	_refresh_layout()
+	return true
+
+
+func item_at(p: Vector3) -> Dictionary:
+	var best: Dictionary = {}
+	var best_area := INF
+	for r in placed:
+		var f := _footprint(r.id, r.pos, r.rot, r.yaw)
+		var size: Vector2 = f.size
+		if Catalog.item(r.id).kind == "wall":
+			size = Vector2(maxf(size.x, 1.2), size.y)
+		var rect := Rect2(f.pos.x - size.x * 0.5, f.pos.z - size.y * 0.5, size.x, size.y)
+		if rect.has_point(Vector2(p.x, p.z)) and size.x * size.y < best_area:
+			best_area = size.x * size.y
+			best = r
+	return best
+
+
+## Buys (or switches to) a wall or floor finish.
+func apply_surface(kind: String, style: String) -> void:
+	var table: Dictionary = Catalog.WALLS if kind == "walls" else Catalog.FLOORS
+	var s: Dictionary = table[style]
+	if not style in owned_surfaces[kind]:
+		if money < s.cost or level < s.level:
+			return
+		money -= s.cost
+		owned_surfaces[kind].append(style)
+		add_xp(20)
+	if kind == "walls":
+		wall_style = style
+	else:
+		floor_style = style
+	_apply_styles()
+	_update_awning_style()
+	sfx("coin")
+	show_toast("%s: %s" % ["Walls" if kind == "walls" else "Floor", s.name])
+	_save_game()
+
+
+func style_points() -> Dictionary:
+	var pts := {"bistro": 0, "japanese": 0, "oldstyle": 0, "italian": 0, "french": 0}
+	for r in placed:
+		var st: String = Catalog.item(r.id).style
+		if pts.has(st):
+			pts[st] += 1
+	pts[wall_style] += 3
+	pts[floor_style] += 3
+	return pts
+
+
+func dominant_style() -> String:
+	var pts := style_points()
+	var best := "bistro"
+	for s in pts:
+		if pts[s] > pts[best]:
+			best = s
+	return best
+
+
+## Set bonus: each style with 6+ points adds +5% tips, 12+ adds +10%.
+func style_tip_bonus() -> float:
+	var b := 0.0
+	for s in ["japanese", "oldstyle", "italian", "french", "bistro"]:
+		var p: int = style_points()[s]
+		b += 0.10 if p >= 12 else (0.05 if p >= 6 else 0.0)
+	return b
+
+
+func ambience() -> int:
+	var total := 0
+	for r in placed:
+		total += int(Catalog.item(r.id).beauty)
+	for u in upgrades:
+		total += int(Catalog.UPGRADES[u].ambience)
+	if wall_style != "bistro":
+		total += 2
+	if floor_style != "bistro":
+		total += 2
+	return total
+
+
+func seat_count() -> int:
+	var n := 0
+	for t in tables:
+		n += t.seats.size()
+	return n
+
+
+func stove_slots() -> Array:
+	return STOVE_SLOTS.filter(func(x): return x > min_x + 3.0)
+
+
+func waiter_homes() -> Array:
+	return WAITER_SPOTS.filter(func(p): return p.x > min_x + 1.0)
+
+
+func is_blocked(p: Vector3) -> bool:
+	var c := nav.to_cell(p)
+	return nav.in_grid(c) and nav.astar.is_point_solid(c) and p.x < 11.7 and p.z < 10.1 and p.z > -3.8 and p.x > min_x
+
+
+# ================================================================ staff
 func _staff_ids(list: Array) -> Array:
 	return list.map(func(s): return s.data.get("id", ""))
 
 
 func hire_chef(model_id := "") -> bool:
-	if chefs.size() >= STOVE_SLOTS.size():
+	var slots := stove_slots()
+	if chefs.size() >= slots.size():
 		return false
 	var entry := factory.entry_by_id(model_id)
 	if entry.is_empty():
 		entry = factory.pick_entry("chefs", false, _staff_ids(chefs))
-	var x: float = STOVE_SLOTS[chefs.size()]
+	var x: float = slots[chefs.size()]
 	place("stove_multi", Vector3(x, 0, STOVE_Z))
 	var chef := Staff.new()
 	add_child(chef)
@@ -401,98 +914,62 @@ func hire_chef(model_id := "") -> bool:
 
 
 func hire_waiter(model_id := "") -> bool:
-	if waiters.size() >= WAITER_HOMES.size():
+	var homes := waiter_homes()
+	if waiters.size() >= homes.size():
 		return false
 	var entry := factory.entry_by_id(model_id)
 	if entry.is_empty():
 		entry = factory.pick_entry("waitstaff", false, _staff_ids(waiters))
 	var w := Staff.new()
 	add_child(w)
-	w.begin(self, "waiter", WAITER_HOMES[waiters.size()], entry)
+	w.begin(self, "waiter", homes[waiters.size()], entry)
 	staff_hired[entry.get("id", "")] = true
 	waiters.append(w)
 	return true
 
 
 func _make_steam(pos: Vector3) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
+	var p := Art.steam(self, pos)
 	p.amount = 24
 	p.lifetime = 2.2
 	p.emitting = false
-	p.direction = Vector3.UP
-	p.spread = 12.0
-	p.gravity = Vector3(0.15, 0.35, 0)
-	p.initial_velocity_min = 0.8
-	p.initial_velocity_max = 1.3
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.25
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.0
-	var curve := Curve.new()
-	curve.add_point(Vector2(0, 0.4))
-	curve.add_point(Vector2(1, 1.6))
-	p.scale_amount_curve = curve
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1, 1, 1, 0.75))
-	ramp.set_color(1, Color(1, 1, 1, 0.0))
-	p.color_ramp = ramp
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.3
-	mesh.height = 0.6
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mesh.material = mat
-	p.mesh = mesh
-	add_child(p)
-	p.position = pos
 	return p
 
 
-func _pop_in(n: Node3D) -> void:
-	var s := n.scale
-	n.scale = s * 0.01
-	create_tween().tween_property(n, "scale", s, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+func train_cost(s: Staff) -> int:
+	return TRAIN_COST[mini(s.level, TRAIN_COST.size() - 1)]
+
+
+func train_staff(s: Staff) -> void:
+	if s.level >= Staff.MAX_LEVEL or money < train_cost(s):
+		return
+	money -= train_cost(s)
+	s.add_xp(Staff.LEVEL_XP[s.level] - s.xp)
+	sfx("coin")
+
+
+func staff_leveled(s: Staff) -> void:
+	show_toast("%s reached level %d!" % [s.display_name(), s.level])
+	sfx("register")
+	_save_game()
+
+
+func clean_time() -> float:
+	return 0.5 if "dishwasher" in upgrades else 1.0
 
 
 # ================================================================ routing
-func _aisle_for(p: Vector3) -> float:
-	var best: float = AISLES[0]
-	for a in AISLES:
-		if absf(p.z - a) < absf(p.z - best):
-			best = a
-	return best
-
-
-## Manhattan-style path along aisles and lanes so nobody walks through tables.
+## Walking route between two points, around furniture (nav grid inside, straight outside).
 func route(from: Vector3, to: Vector3) -> Array:
-	var a1 := _aisle_for(from)
-	var a2 := _aisle_for(to)
-	var pts: Array = [Vector3(from.x, 0, a1)]
-	if not is_equal_approx(a1, a2):
-		var mid := (from.x + to.x) * 0.5
-		var lane: float = LANES[0]
-		for l in LANES:
-			if absf(l - mid) < absf(lane - mid):
-				lane = l
-		pts.append(Vector3(lane, 0, a1))
-		pts.append(Vector3(lane, 0, a2))
-	pts.append(Vector3(to.x, 0, a2))
-	pts.append(to)
-	return pts
+	return nav.path(from, to)
 
 
-## Sidewalk -> garden path -> front door.
 func arrival_path(i: int, from_x: float) -> Array:
 	var off := 0.45 * (i % 2) - 0.2
 	return [Vector3(PATH_X + off, 0, SIDEWALK_Z + off), Vector3(PATH_X + off, 0, 4.6 + off),
 		DOOR_OUT + Vector3(1.1 * i, 0, 0.5 if i % 2 else -0.5)]
 
 
-## Front door -> garden path -> along the sidewalk and away.
 func exit_path(c: Node3D) -> Array:
 	var away: float = c.from_x if absf(c.from_x) > 1.0 else 36.0
 	return [DOOR_OUT, Vector3(PATH_X, 0, 4.4), Vector3(PATH_X, 0, SIDEWALK_Z), Vector3(away, 0, SIDEWALK_Z + randf_range(-0.4, 0.4))]
@@ -511,7 +988,7 @@ func _process(delta: float) -> void:
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
 		spawn_timer = _spawn_interval()
-		if _parties_present() < tables.size() + MAX_QUEUE:
+		if _parties_present() < tables.size() + MAX_QUEUE and not tables.is_empty():
 			_spawn_party()
 	if demo:
 		_autopilot(delta)
@@ -519,6 +996,10 @@ func _process(delta: float) -> void:
 	_update_rush()
 	_update_daylight()
 	_check_goals()
+	_ach_timer -= delta
+	if _ach_timer <= 0.0:
+		_ach_timer = 1.0
+		_check_achievements()
 	_autosave_timer -= delta
 	if _autosave_timer <= 0.0:
 		_autosave_timer = AUTOSAVE_EVERY
@@ -539,9 +1020,9 @@ func _parties_present() -> int:
 
 func _spawn_interval() -> float:
 	var base := lerpf(17.0, 6.5, (rating - 1.0) / 4.0) * pow(0.82, marketing_level)
-	base *= 6.0 / (4.0 + table_count)
-	base /= 1.0 + 0.02 * ambience()
-	if "awning" in decor_owned:
+	base *= 6.0 / (4.0 + tables.size())
+	base /= 1.0 + 0.02 * mini(ambience(), 40)
+	if "awning" in upgrades:
 		base *= 0.87
 	if is_rush():
 		base *= 0.7
@@ -550,22 +1031,27 @@ func _spawn_interval() -> float:
 		base /= weather.effect("guests")
 	var h := hour()
 	if h < 8.0 or h > 22.0:
-		base *= 1.8  # quiet early mornings and late nights
+		base *= 1.8
 	return base * randf_range(0.7, 1.3)
 
 
 func _spawn_party() -> void:
+	var biggest := 0
+	for t in tables:
+		biggest = maxi(biggest, t.seats.size())
 	var r := randf()
 	var n := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.9 else 4))
+	if biggest >= 6 and randf() < 0.08:
+		n = randi_range(5, 6)
+	n = mini(n, maxi(biggest, 1))
 	spawn_party(n, n <= 2 and randf() < 0.12 and day + served_total > 3)
 
 
-## Spawns a party of n guests. `forced` can supply specific catalog entries (used by events).
 func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 	var p := Party.new()
 	p.vip = vip
 	var used: Array = []
-	var side := 1.0 if randf() < 0.7 else -1.0   # most guests come along the sidewalk from the right
+	var side := 1.0 if randf() < 0.7 else -1.0
 	for i in n:
 		var entry: Dictionary = forced[i] if i < forced.size() else \
 			factory.pick_entry("vips" if p.vip else "customers", true, used, guestbook)
@@ -580,9 +1066,13 @@ func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 	return p
 
 
-func _free_table() -> Dictionary:
-	var free := tables.filter(func(t): return t.party == null and t.dirty.is_empty())
-	return {} if free.is_empty() else free.pick_random()
+## The smallest free, clean table that fits the party.
+func _free_table(n: int) -> Dictionary:
+	var fits := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and t.seats.size() >= n)
+	if fits.is_empty():
+		return {}
+	var smallest: int = fits.map(func(t): return t.seats.size()).min()
+	return fits.filter(func(t): return t.seats.size() == smallest).pick_random()
 
 
 func party_at_door(p: Party) -> void:
@@ -591,7 +1081,7 @@ func party_at_door(p: Party) -> void:
 	sfx("bell")
 	if p.vip:
 		show_toast("VIP arriving: " + " & ".join(p.members.map(func(m): return m.display_name())))
-	var t := _free_table()
+	var t := _free_table(p.size())
 	if not t.is_empty() and queue.is_empty():
 		_seat_party(p, t)
 	elif queue.size() < MAX_QUEUE:
@@ -614,13 +1104,15 @@ func _seat_party(p: Party, t: Dictionary) -> void:
 		p.members[i].go_to_seat(t.seats[i])
 
 
+## Seats waiting parties at any table that fits them (a big group doesn't block smaller ones).
 func _seat_queue() -> void:
-	while not queue.is_empty():
-		var t := _free_table()
+	for p in queue.duplicate():
+		var t := _free_table(p.size())
 		if t.is_empty():
-			return
-		_seat_party(queue.pop_front(), t)
-		_reflow_queue()
+			continue
+		queue.erase(p)
+		_seat_party(p, t)
+	_reflow_queue()
 
 
 func _reflow_queue() -> void:
@@ -648,6 +1140,7 @@ func party_storm_out(p: Party) -> void:
 	today.lost += p.size()
 	var hit := 0.05 * p.size() * (2.0 if p.vip else 1.0) * (0.5 if never_seated else 1.0)
 	rating = clampf(lerpf(rating, 1.0, minf(hit, 0.22)), 1.0, 5.0)
+	service_ema = lerpf(service_ema, 0.0, 0.1)
 	popup_text(where + Vector3(0, 2.4, 0), "Too slow!", Color("ff5a4f"))
 	sfx("angry")
 	if p.tag == "critic":
@@ -661,27 +1154,38 @@ func member_finished(c: Customer) -> void:
 		return
 	var total := 0
 	var tips := 0
+	var bonus := style_tip_bonus()
 	for m in p.members:
 		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0)
-			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0) * (1.0 + 0.1 * prestige_stars))
-		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * (1.0 + 0.03 * ambience()) * weather.effect("tips")))
+			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
+		if "espresso" in upgrades:
+			price += 4
+		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier)
+			* (1.0 + 0.03 * mini(ambience(), 40) + bonus) * weather.effect("tips")))
 		total += price + tip
 		tips += tip
 		var review: float = 3.0 + 2.0 * m.patience
 		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
 	money += total
-	branch_earned += total
 	today.revenue += total - tips
 	_record_guests(p)
 	var avg := 0.0
 	for m in p.members:
 		avg += m.patience / p.size()
+	service_ema = lerpf(service_ema, avg, 0.1)
 	if avg > 0.75:
 		p.leader().react("star")
+	if avg > 0.9:
+		stats.fast_parties += 1
+	if hour() >= 21.0:
+		stats.night_guests += p.size()
+	if weather.weather == "Storm":
+		stats.storm_guests += p.size()
 	if p.tag == "critic":
 		if avg > 0.5:
 			money += 150
 			rating = clampf(rating + 0.3, 1.0, 5.0)
+			stats.critic_raves += 1
 			event_banner("Rave review from the critic! +$150 and a rating boost")
 		else:
 			rating = clampf(rating - 0.2, 1.0, 5.0)
@@ -692,6 +1196,7 @@ func member_finished(c: Customer) -> void:
 		today.vips += 1
 		vips_total += 1
 	served_total += p.size()
+	add_xp(p.size() * 2 + (6 if p.vip else 0))
 	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total,
 		Color("ffd34d"), 1.2 if p.vip else 1.0)
 	_bounce_money()
@@ -702,7 +1207,6 @@ func member_finished(c: Customer) -> void:
 		m.leave(false)
 
 
-## Free the party's table, leaving dirty plates where guests ate.
 func _vacate(p: Party, ate: Array) -> void:
 	if p.table.is_empty():
 		return
@@ -740,10 +1244,15 @@ func clean_table(t: Dictionary) -> void:
 
 
 func pick_dish() -> String:
-	# the Dish of the Day is twice as likely to be ordered
 	var pool: Array = unlocked.duplicate()
 	if special_dish in unlocked:
 		pool.append(special_dish)
+	# themed dishes are ordered more when the restaurant leans into that style
+	var pts := style_points()
+	for d in unlocked:
+		var st: String = DISHES[d].get("style", "")
+		if st != "" and pts.get(st, 0) >= 12:
+			pool.append(d)
 	return pool.pick_random()
 
 
@@ -752,6 +1261,8 @@ func place_order(c: Customer) -> void:
 
 
 func take_order() -> Dictionary:
+	if power_out:
+		return {}
 	while not orders.is_empty():
 		var o: Dictionary = orders.pop_front()
 		if is_instance_valid(o.customer) and o.customer.state == "waiting_food":
@@ -760,7 +1271,7 @@ func take_order() -> Dictionary:
 
 
 func cook_time(dish: String) -> float:
-	return DISHES[dish].cook * pow(0.8, cook_level)
+	return DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0)
 
 
 func reserve_pass_slot() -> int:
@@ -782,7 +1293,7 @@ func claim_pass_item() -> Dictionary:
 		if it.claimed:
 			continue
 		if not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
-			it.node.queue_free()  # guest left: bin the plate
+			it.node.queue_free()
 			pass_used[it.slot] = false
 			pass_items.erase(it)
 			return {}
@@ -797,28 +1308,24 @@ func take_from_pass(it: Dictionary) -> Node3D:
 	return it.node
 
 
-func ambience() -> int:
-	var total := 0
-	for id in decor_owned:
-		total += int(Decor.item(id).get("ambience", 0))
-	return total
-
-
-## How fast patience drains (lower is better): ambience calms guests down.
 func patience_mult() -> float:
 	var w: float = weather.effect("patience") if weather else 1.0
-	return w / ((1.0 + 0.05 * ambience()) * (1.0 + 0.04 * prestige_stars))
+	return w / (1.0 + 0.05 * mini(ambience(), 40))
 
 
 func queue_mult() -> float:
-	return patience_mult() * (0.6 if "lounge" in decor_owned else 1.0)
+	var m := patience_mult()
+	if "lounge" in upgrades:
+		m *= 0.6
+	if "host" in upgrades:
+		m *= 0.7
+	return m
 
 
 func hour() -> float:
 	return OPEN_HOUR + day_clock / DAY_LENGTH * (CLOSE_HOUR - OPEN_HOUR)
 
 
-## 0 in daylight, 1 at night (early dawn is a little dark too).
 func night_amount() -> float:
 	var h := hour()
 	return clampf(smoothstep(19.3, 21.0, h) + (1.0 - smoothstep(6.5, 8.0, h)) * 0.6, 0.0, 1.0)
@@ -845,14 +1352,11 @@ func _update_rush() -> void:
 	_was_rush = rush
 
 
-## A full day: pink sunrise, bright noon with moving shadows, golden hour, dusk and moonlit night.
-## The weather then tints it (clouds, fog, lightning). Lamps and lights glow after dark.
 func _update_daylight() -> void:
 	var h := hour()
 	var night := night_amount()
 	var golden := maxf(1.0 - absf(h - 7.3) / 1.4, 0.0) + maxf(1.0 - absf(h - 19.2) / 1.8, 0.0)
 	golden = clampf(golden, 0.0, 1.0) * (1.0 - night * 0.6)
-	# the sun travels from east (morning) to west (evening); at night a moon takes over
 	var t := clampf((h - 6.0) / 14.0, 0.0, 1.0)
 	var elev := maxf(sin(t * PI) * 62.0, 12.0)
 	var yaw := lerpf(105.0, -75.0, t)
@@ -869,20 +1373,40 @@ func _update_daylight() -> void:
 	weather.apply_atmosphere(env, sun)
 	var glow := clampf(night * 1.15 + golden * 0.25 + weather.effect("clouds") * 0.2, 0.0, 1.0)
 	for g in _glows:
-		if g.has("light"):
+		if g.get("fire", false):
+			g.light.light_energy = g.max * (0.75 + 0.25 * sin(_time * 13.0 + g.phase) * sin(_time * 7.3))
+		elif g.has("light"):
 			g.light.light_energy = g.max * glow
 		elif g.get("steady", false):
-			g.material.emission_energy_multiplier = g.max * glow
+			g.material.emission_energy_multiplier = g.max * maxf(glow, 0.25)
 		else:
 			g.material.emission_energy_multiplier = g.max * (0.1 + 0.9 * glow) * (0.7 + 0.3 * sin(_time * 2.5 + g.phase))
 
 
-# ================================================================= goals
+# ======================================================= level, goals, achievements
+func xp_needed(l: int) -> int:
+	return int(80 * pow(l, 1.45))
+
+
+func add_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_needed(level):
+		xp -= xp_needed(level)
+		level += 1
+		var new_items := Catalog.ITEMS.keys().filter(func(id): return Catalog.ITEMS[id].level == level).size()
+		var reward := 40 * level
+		money += reward
+		event_banner("Restaurant level %d!  +$%d%s" % [level, reward, ("   %d new items to build" % new_items) if new_items > 0 else ""])
+		sfx("register")
+		if build and build.active:
+			build._fill_cards()
+
+
 func goal_progress(kind: String) -> float:
 	match kind:
 		"served": return served_total
-		"tables": return table_count
-		"decor": return decor_owned.size()
+		"tables": return tables.size()
+		"decor": return placed.size() - tables.size()
 		"day_earn": return today.revenue + today.tips
 		"vips": return vips_total
 		"dishes": return unlocked.size()
@@ -890,7 +1414,9 @@ func goal_progress(kind: String) -> float:
 		"rating": return snappedf(rating, 0.01)
 		"staff_level": return (chefs + waiters).map(func(x): return x.level).max() if not (chefs + waiters).is_empty() else 0
 		"guestbook": return guestbook.size()
-		"branch": return branch
+		"level": return level
+		"expansion": return expansions.size()
+		"style": return style_points().values().max()
 	return 0.0
 
 
@@ -902,15 +1428,64 @@ func _check_goals() -> void:
 		return
 	money += g.reward
 	goal_index += 1
+	add_xp(25)
 	show_toast("Goal complete: %s   +$%d" % [g.text, g.reward])
 	sfx("register")
 	_bounce_money()
 	_save_game()
 
 
+func _achievement_met(id: String) -> bool:
+	var pts := style_points()
+	match id:
+		"first_table": return stats.tables_placed >= 1
+		"decorator": return stats.placed >= 10
+		"designer": return stats.placed >= 30
+		"collector": return items_seen.size() >= 20
+		"zen": return pts.japanese >= 12
+		"belle_epoque": return pts.oldstyle >= 12
+		"bella_italia": return pts.italian >= 12
+		"tres_chic": return pts.french >= 12
+		"fusion": return pts.japanese >= 4 and pts.oldstyle >= 4 and pts.italian >= 4 and pts.french >= 4
+		"west_wing", "grand_hall", "terrace": return id in expansions
+		"full_house": return customers.filter(func(c): return is_instance_valid(c) and c.state in ["ordering", "waiting_food", "eating", "done"]).size() >= 16
+		"night_owl": return stats.night_guests >= 30
+		"storm_chaser": return stats.storm_guests >= 20
+		"snowed_in": return weather.weather == "Snow" and today.revenue + today.tips >= 600
+		"vip_host": return vips_total >= 10
+		"critics_choice": return stats.critic_raves >= 1
+		"speedy": return stats.fast_parties >= 25
+		"menu_master": return unlocked.size() >= DISHES.size()
+		"level10": return level >= 10
+		"level20": return level >= 20
+		"guestbook_half": return guestbook.size() >= 38
+		"five_stars": return rating >= 4.9
+	return false
+
+
+func _check_achievements() -> void:
+	for a in Catalog.ACHIEVEMENTS:
+		if achievements.has(a.id) or not _achievement_met(a.id):
+			continue
+		achievements[a.id] = true
+		money += a.money
+		add_xp(40)
+		event_banner("Achievement unlocked: %s!  +$%d" % [a.name, a.money])
+
+
+## Review scores (1-5) shown in the Achievements book.
+func reviews() -> Dictionary:
+	return {
+		"Food": clampf(1.0 + unlocked.size() * 0.45 + cook_level * 0.25, 1.0, 5.0),
+		"Service": clampf(1.0 + 4.0 * service_ema, 1.0, 5.0),
+		"Ambience": clampf(1.0 + mini(ambience(), 40) / 10.0, 1.0, 5.0),
+		"Style": clampf(1.0 + mini(int(style_points().values().max()), 24) / 6.0, 1.0, 5.0),
+	}
+
+
 # ============================================================ day & costs
 func rent() -> int:
-	return 30 + 12 * table_count
+	return 40 + 10 * tables.size() + 80 * expansions.size()
 
 
 func wages() -> int:
@@ -930,7 +1505,7 @@ func _end_day() -> void:
 	_show_summary(costs, net)
 	day += 1
 	weather.begin_day()
-	_reset_today()  # the summary has already been built from today's numbers
+	_reset_today()
 	_save_game()
 	if weather.season() != old_season:
 		_pending_banner = "%s has arrived! %s" % [weather.season(), {"Spring": "Blossoms and spring showers.",
@@ -938,7 +1513,7 @@ func _end_day() -> void:
 			"Winter": "Snow is falling. Guests crave hot dishes."}[weather.season()]]
 
 
-func _show_summary(costs: int, net: int) -> void:
+func _summary_box() -> VBoxContainer:
 	get_tree().paused = true
 	for c in summary.get_children():
 		summary.remove_child(c)
@@ -946,6 +1521,20 @@ func _show_summary(costs: int, net: int) -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	summary.add_child(vb)
+	return vb
+
+
+func _show_summary_panel() -> void:
+	summary.visible = true
+	summary.reset_size()
+	summary.offset_left = -summary.size.x * 0.5
+	summary.offset_right = summary.size.x * 0.5
+	summary.offset_top = -summary.size.y * 0.5
+	summary.offset_bottom = summary.size.y * 0.5
+
+
+func _show_summary(costs: int, net: int) -> void:
+	var vb := _summary_box()
 	var title := _label("Day %d complete" % day, 30, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
@@ -955,32 +1544,25 @@ func _show_summary(costs: int, net: int) -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	vb.add_child(grid)
 	var rows := [
-		["Guests served", str(today.served)],
-		["Guests lost", str(today.lost)],
-		["VIP parties", str(today.vips)],
-		["Food sales", "$%d" % today.revenue],
-		["Tips", "$%d" % today.tips],
-		["Rent", "-$%d" % rent()],
-		["Staff wages", "-$%d" % wages()],
-		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]],
-		["Weather", weather.icon_text()],
+		["Guests served", str(today.served)], ["Guests lost", str(today.lost)], ["VIP parties", str(today.vips)],
+		["Food sales", "$%d" % today.revenue], ["Tips", "$%d" % today.tips],
+		["Rent", "-$%d" % rent()], ["Staff wages", "-$%d" % wages()],
+		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]], ["Weather", weather.icon_text()],
 	]
 	for r in rows:
-		grid.add_child(_label(r[0], 18, Color("f3e6d3")))
-		var v := _label(r[1], 18, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
+		grid.add_child(_label(r[0], 17, Color("f3e6d3")))
+		var v := _label(r[1], 17, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
 	var fc := weather.season_for_day(day + 1)
 	var forecast := _label("Tomorrow: %s, %s (%s)" % [fc, weather.tomorrow.to_lower(), weather.EFFECTS[weather.tomorrow].text], 15, Color("bfe3ff"))
 	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(forecast)
-	var net_l := _label("Profit today:  %s$%d" % ["-" if net < 0 else "+", absi(net)], 24,
-		Color("7be07f") if net >= 0 else Color("ff6a5a"))
+	var net_l := _label("Profit today:  %s$%d" % ["-" if net < 0 else "+", absi(net)], 24, Color("7be07f") if net >= 0 else Color("ff6a5a"))
 	net_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(net_l)
 	if money < 0:
-		var warn := _label("You're in debt (day %d of %d)! Get back above $0, or the bank closes your bistro." % [debt_days, BANKRUPT_DAYS],
-			15, Color("ff9a8a"))
+		var warn := _label("You're in debt (day %d of %d)! Get back above $0, or the bank closes your restaurant." % [debt_days, BANKRUPT_DAYS], 15, Color("ff9a8a"))
 		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(warn)
 	var btn := _button("Open for Day %d" % (day + 1), Vector2(260, 48))
@@ -988,44 +1570,36 @@ func _show_summary(costs: int, net: int) -> void:
 	var center := CenterContainer.new()
 	center.add_child(btn)
 	vb.add_child(center)
-	summary.visible = true
-	summary.reset_size()
-	summary.offset_left = -summary.size.x * 0.5
-	summary.offset_right = summary.size.x * 0.5
-	summary.offset_top = -summary.size.y * 0.5
-	summary.offset_bottom = summary.size.y * 0.5
+	_show_summary_panel()
 	if demo:
 		get_tree().create_timer(3.5, true).timeout.connect(_close_summary)
 
 
 func _show_bankrupt() -> void:
-	get_tree().paused = true
-	for c in summary.get_children():
-		summary.remove_child(c)
-		c.free()
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
-	summary.add_child(vb)
+	var vb := _summary_box()
 	var t := _label("BANKRUPT", 36, Color("ff6a5a"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
-	var body := _label("Three days in debt: the bank has closed this bistro.\nYou keep your stars, Guestbook and goals.", 17, Color("f3e6d3"))
+	var body := _label("Three days in debt: the bank has taken over.\nYou keep your Guestbook, achievements and restaurant level,\nbut start again in a small dining room.", 17, Color("f3e6d3"))
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(body)
-	var btn := _button("Start a new bistro", Vector2(280, 50))
-	btn.pressed.connect(func(): _restart_branch(0, "A fresh start! Keep an eye on rent and wages."))
+	var btn := _button("Start again", Vector2(280, 50))
+	btn.pressed.connect(_restart_after_bankruptcy)
 	var center := CenterContainer.new()
 	center.add_child(btn)
 	vb.add_child(center)
-	summary.visible = true
-	summary.reset_size()
-	summary.offset_left = -summary.size.x * 0.5
-	summary.offset_right = summary.size.x * 0.5
-	summary.offset_top = -summary.size.y * 0.5
-	summary.offset_bottom = summary.size.y * 0.5
+	_show_summary_panel()
 
 
-var _pending_banner := ""
+func _restart_after_bankruptcy() -> void:
+	var keep := {"version": SAVE_VERSION, "fresh_start": true, "money": 200, "rating": 3.0, "day": 1,
+		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "achievements": achievements.keys(),
+		"level": level, "xp": xp, "items_seen": items_seen.keys(), "goal_index": goal_index, "vips_total": vips_total,
+		"served_total": served_total, "name": restaurant_name, "stats": stats}
+	_write_save(keep)
+	Engine.set_meta("skip_title", true)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _close_summary() -> void:
@@ -1037,21 +1611,128 @@ func _close_summary() -> void:
 		event_banner(_pending_banner)
 		_pending_banner = ""
 		return
-	show_toast("Day %d - Bistro is open!" % day)
+	show_toast("Day %d - %s is open!" % [day, restaurant_name])
+
+
+# ================================================================ upgrades
+func buy_upgrade(id: String) -> void:
+	var u: Dictionary = Catalog.UPGRADES[id]
+	if id in upgrades or money < u.cost or level < u.level:
+		return
+	money -= u.cost
+	upgrades.append(id)
+	_build_upgrade(id)
+	add_xp(15)
+	show_toast("Upgrade: " + u.name)
+	sfx("coin")
+	_save_game()
+
+
+func _clear_upgrade(id: String) -> void:
+	for n in upgrade_nodes.get(id, []):
+		if is_instance_valid(n):
+			n.queue_free()
+	upgrade_nodes[id] = []
+
+
+func _build_upgrade(id: String) -> void:
+	_clear_upgrade(id)
+	var nodes: Array = []
+	match id:
+		"vases":
+			_rebuild_table_vases()
+			return
+		"planters", "lounge", "fairy_lights":
+			nodes = Decor.build(self, id, _glows)
+		"awning":
+			_awning_style = dominant_style()
+			nodes = Decor.build(self, "awning", _glows)
+		"host":
+			nodes = [_upgrade_model("shared_host_stand", Vector3(10.9, 0, 6.3), -PI / 2)]
+		"music":
+			nodes = [_upgrade_model("shared_jukebox", Vector3(11.0, 0, 9.0), -PI / 2)]
+		"dishwasher":
+			nodes = [_upgrade_model("shared_dishwasher", Vector3(7.6, 0, -9.2), 0.0)]
+		"espresso":
+			var m := _upgrade_model("shared_espresso_machine", Vector3(-7.0, 1.0, PASS_Z), 0.0)
+			var st := Art.steam(m, Vector3(0.15, 0.6, 0.1))
+			st.emitting = true
+			nodes = [m]
+		"prep":
+			nodes = [_upgrade_model("shared_prep_station", Vector3(10.3, 0, -6.9), -PI / 2)]
+	upgrade_nodes[id] = nodes
+	for n in nodes:
+		if n is Node3D:
+			_pop_in(n)
+
+
+func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
+	var n := Art.model(id)
+	add_child(n)
+	n.position = pos
+	n.rotation.y = yaw
+	return n
+
+
+func _rebuild_table_vases() -> void:
+	_clear_upgrade("vases")
+	if not "vases" in upgrades:
+		return
+	var nodes: Array = []
+	for t in tables:
+		if t.rec.id == "shared_parasol_table":
+			continue
+		nodes.append_array(Decor.build_for_table(self, "vases", t))
+	upgrade_nodes["vases"] = nodes
+
+
+func _update_awning_style() -> void:
+	if not "awning" in upgrades or _awning_style == dominant_style():
+		return
+	_build_upgrade("awning")
+
+
+func buy_expansion(index: int) -> void:
+	var e: Dictionary = Catalog.EXPANSIONS[index]
+	if e.id in expansions or money < e.cost or level < e.level:
+		return
+	if e.id == "terrace" and not "grand_hall" in expansions:
+		return
+	if index > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[index - 1].id in expansions:
+		return
+	money -= e.cost
+	expansions.append(e.id)
+	min_x = minf(min_x, e.min_x)
+	_rebuild_room()
+	_refresh_layout()
+	for u in ["fairy_lights", "planters"]:
+		if u in upgrades:
+			_build_upgrade(u)
+	add_xp(100)
+	event_banner("%s is open! More room to build and decorate." % e.name)
+	sfx("register")
+	_save_game()
+
+
+func buy_dish(d: String) -> void:
+	var info: Dictionary = DISHES[d]
+	if d in unlocked or money < info.unlock:
+		return
+	var st: String = info.get("style", "")
+	if st != "" and style_points().get(st, 0) < int(info.needs):
+		return
+	money -= info.unlock
+	unlocked.append(d)
+	add_xp(15)
+	show_toast("New on the menu: " + info.name)
+	sfx("coin")
+	_save_game()
 
 
 # =========================================================== save & load
-func _save_game() -> void:
+func _write_save(data: Dictionary) -> void:
 	if demo:
 		return
-	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
-		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
-		"decor": decor_owned, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
-		"tables": table_count, "chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters),
-		"day_clock": day_clock, "today": today, "debt_days": debt_days,
-		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else ""}
-	data.merge(_persistent_data())
-	# write to a temp file first so a crash mid-write can't corrupt the save
 	var tmp := SAVE_PATH + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
@@ -1059,6 +1740,21 @@ func _save_game() -> void:
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH))
+
+
+func _save_game() -> void:
+	if demo:
+		return
+	var items: Array = placed.map(func(r): return {"id": r.id, "x": snappedf(r.pos.x, 0.01), "z": snappedf(r.pos.z, 0.01), "rot": r.rot, "yaw": snappedf(r.yaw, 0.0001)})
+	_write_save({"version": SAVE_VERSION, "name": restaurant_name, "money": money, "rating": rating, "day": day,
+		"day_clock": day_clock, "served_total": served_total, "unlocked": unlocked, "cook_level": cook_level,
+		"marketing_level": marketing_level, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
+		"chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters), "today": today, "debt_days": debt_days,
+		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else "",
+		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "placed": items, "expansions": expansions,
+		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
+		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
+		"service": service_ema})
 
 
 func _load_game() -> bool:
@@ -1071,38 +1767,63 @@ func _load_game() -> bool:
 	rating = float(data.get("rating", rating))
 	day = int(data.get("day", 1))
 	served_total = int(data.get("served_total", 0))
+	restaurant_name = str(data.get("name", restaurant_name))
+	goal_index = int(data.get("goal_index", 0))
+	vips_total = int(data.get("vips_total", 0))
+	level = int(data.get("level", 1))
+	xp = int(data.get("xp", 0))
+	for id in data.get("guestbook", []):
+		guestbook[id] = true
+	for id in data.get("staff_hired", []):
+		staff_hired[id] = true
+	for id in data.get("achievements", []):
+		achievements[id] = true
+	for id in data.get("items_seen", []):
+		items_seen[id] = true
+	var st = data.get("stats", {})
+	if st is Dictionary:
+		for k in st:
+			stats[k] = int(st[k])
+	if data.get("fresh_start", false):
+		return false  # after bankruptcy: keep progression, build a fresh restaurant
 	unlocked.clear()
 	for d in data.get("unlocked", ["burger"]):
 		if DISHES.has(d):
 			unlocked.append(d)
+	if unlocked.is_empty():
+		unlocked.append("burger")
 	cook_level = int(data.get("cook_level", 0))
 	marketing_level = int(data.get("marketing_level", 0))
-	var owned = data.get("decor", [])
-	if owned is Array:
-		for id in owned:
-			if not Decor.item(id).is_empty() and not id in decor_owned:
-				decor_owned.append(id)
-	else:
-		# saves from before the Decor Shop stored a "Cozy Decor" level: grant that many items
-		for i in mini(int(data.get("decor_level", 0)), Decor.ITEMS.size()):
-			decor_owned.append(Decor.ITEMS[i].id)
-	_load_persistent(data)
 	debt_days = int(data.get("debt_days", 0))
-	if data.get("fresh_branch", false):
-		return false  # a new branch: keep the progression above, build a fresh restaurant
-	for i in clampi(int(data.get("tables", 2)), 1, TABLE_SLOTS.size()):
-		add_table()
-	_load_staff(data.get("chefs", 1), hire_chef, STOVE_SLOTS.size())
-	_load_staff(data.get("waiters", 1), hire_waiter, WAITER_HOMES.size())
+	service_ema = float(data.get("service", 0.75))
+	for e in data.get("expansions", []):
+		for x in Catalog.EXPANSIONS:
+			if x.id == e and not e in expansions:
+				expansions.append(e)
+				min_x = minf(min_x, x.min_x)
+	wall_style = str(data.get("wall_style", "bistro"))
+	floor_style = str(data.get("floor_style", "bistro"))
+	var os_ = data.get("owned_surfaces", {})
+	if os_ is Dictionary:
+		for k in ["walls", "floors"]:
+			for s in os_.get(k, []):
+				if not s in owned_surfaces[k]:
+					owned_surfaces[k].append(s)
+	for u in data.get("upgrades", []):
+		if Catalog.UPGRADES.has(u) and not u in upgrades:
+			upgrades.append(u)
+	if data.has("placed"):
+		for p in data.placed:
+			if Catalog.ITEMS.has(p.id):
+				_add_record(p.id, Vector3(float(p.x), 0, float(p.z)), int(p.get("rot", 0)), float(p.get("yaw", int(p.get("rot", 0)) * PI / 2.0)))
+	else:
+		_migrate_old_save(data)
+	_load_staff(data.get("chefs", 1), hire_chef, 4 + 2 * expansions.size())
+	_load_staff(data.get("waiters", 1), hire_waiter, 4 + 2 * expansions.size())
 	day_clock = clampf(float(data.get("day_clock", 0.0)), 0.0, DAY_LENGTH - 1.0)
 	_was_rush = is_rush()
 	_saved_weather = [str(data.get("weather", "")), str(data.get("tomorrow", ""))]
-	if data.get("special", "") in unlocked:
-		special_dish = data.special
-	else:
-		special_dish = unlocked.pick_random()
-	for id in decor_owned:
-		Decor.build(self, id, _glows)
+	special_dish = data.special if data.get("special", "") in unlocked else unlocked.pick_random()
 	today.rating_start = rating
 	var saved_today = data.get("today", {})
 	if saved_today is Dictionary:
@@ -1112,11 +1833,29 @@ func _load_game() -> bool:
 	return true
 
 
+## Saves from before free placement: rebuild the old tables, keep exterior upgrades,
+## refund interior decorations so they can be rearranged freely.
+func _migrate_old_save(data: Dictionary) -> void:
+	var old_slots := [Vector3(0, 0, 0), Vector3(-7, 0, 0), Vector3(7, 0, 0), Vector3(0, 0, 7), Vector3(-7, 0, 7), Vector3(7, 0, 7)]
+	for i in clampi(int(data.get("tables", 2)), 1, old_slots.size()):
+		_add_record("bistro_round_table", old_slots[i], 0)
+	var refund := 0
+	for id in data.get("decor", []):
+		if id in ["vases", "planters", "awning", "lounge", "fairy_lights"]:
+			if not id in upgrades:
+				upgrades.append(id)
+		else:
+			refund += int(Decor.item(id).get("cost", 0))
+	money += refund
+	level = maxi(level, 1 + int(data.get("prestige_stars", 0)) * 2)
+	if refund > 0:
+		_pending_banner = "Free placement is here! Your old decorations were refunded ($%d) so you can arrange them yourself." % refund
+
+
 func _staff_saves(list: Array) -> Array:
 	return list.map(func(s): return {"id": s.data.get("id", ""), "xp": s.xp})
 
 
-## Staff are saved as {id, xp} (older saves stored plain ids or only a count).
 func _load_staff(saved, hire: Callable, limit: int) -> void:
 	var items: Array = saved if saved is Array else []
 	var count: int = items.size() if saved is Array else int(saved)
@@ -1124,29 +1863,10 @@ func _load_staff(saved, hire: Callable, limit: int) -> void:
 	for i in clampi(count, 1, limit):
 		var it = items[i] if i < items.size() else ""
 		var id: String = it.get("id", "") if it is Dictionary else str(it)
-		hire.call(id)
+		if not hire.call(id):
+			break
 		if it is Dictionary:
 			list.back().set_progress(int(it.get("xp", 0)))
-
-
-## Progression kept across branches and bankruptcies.
-func _persistent_data() -> Dictionary:
-	return {"goal_index": goal_index, "vips_total": vips_total, "prestige_stars": prestige_stars, "branch": branch,
-		"branch_earned": branch_earned, "guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(),
-		"served_total": served_total}
-
-
-func _load_persistent(data: Dictionary) -> void:
-	goal_index = int(data.get("goal_index", 0))
-	vips_total = int(data.get("vips_total", 0))
-	prestige_stars = int(data.get("prestige_stars", 0))
-	branch = int(data.get("branch", 1))
-	branch_earned = int(data.get("branch_earned", 0))
-	served_total = int(data.get("served_total", served_total))
-	for id in data.get("guestbook", []):
-		guestbook[id] = true
-	for id in data.get("staff_hired", []):
-		staff_hired[id] = true
 
 
 func _notification(what: int) -> void:
@@ -1163,41 +1883,18 @@ func _new_game() -> void:
 	get_tree().reload_current_scene()
 
 
-# ============================================================== branches
-func can_open_branch() -> bool:
-	return table_count >= TABLE_SLOTS.size() and day >= 4
-
-
-func stars_for_branch() -> int:
-	return maxi(1, int(branch_earned / 3000))
-
-
-func open_new_branch() -> void:
-	if not can_open_branch():
+func rename_restaurant(n: String) -> void:
+	n = n.strip_edges().left(28)
+	if n == "":
 		return
-	var earned := stars_for_branch()
-	_restart_branch(earned, "Branch #%d is open! You now hold %d stars." % [branch + 1, prestige_stars + earned])
+	restaurant_name = n
+	title_label.text = n.to_upper()
+	if "awning" in upgrades:
+		_build_upgrade("awning")
+	_save_game()
 
 
-## Saves only the lasting progression (plus starting cash) and reloads into a fresh restaurant.
-func _restart_branch(new_stars: int, message: String) -> void:
-	prestige_stars += new_stars
-	branch += 1
-	branch_earned = 0
-	var data := _persistent_data()
-	data.merge({"fresh_branch": true, "money": 120 + 100 * prestige_stars, "rating": 3.5, "day": 1})
-	if not demo:
-		var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-		if f:
-			f.store_string(JSON.stringify(data, "  "))
-			f.close()
-	Engine.set_meta("skip_title", true)
-	Engine.set_meta("branch_toast", message)
-	get_tree().paused = false
-	get_tree().reload_current_scene()
-
-
-# ======================================================== guestbook & staff
+# ======================================================== guestbook
 func _record_guests(p: Party) -> void:
 	var fresh: Array = []
 	for m in p.members:
@@ -1221,59 +1918,36 @@ func _record_guests(p: Party) -> void:
 	show_toast("New in your Guestbook: %s%s" % [", ".join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
 
 
-func train_cost(s: Staff) -> int:
-	return TRAIN_COST[mini(s.level, TRAIN_COST.size() - 1)]
-
-
-func train_staff(s: Staff) -> void:
-	if s.level >= Staff.MAX_LEVEL or money < train_cost(s):
-		return
-	money -= train_cost(s)
-	s.add_xp(Staff.LEVEL_XP[s.level] - s.xp)
-	sfx("coin")
-
-
-func staff_leveled(s: Staff) -> void:
-	show_toast("%s reached level %d!" % [s.display_name(), s.level])
-	sfx("register")
-	_save_game()
-
-
 # ================================================================== shop
 func _shop_defs() -> Array:
-	var next_dish := ""
-	for d in DISHES:
-		if d not in unlocked:
-			next_dish = d
-			break
-	var menu_title := "Menu Complete"
-	var menu_desc := "all dishes unlocked"
-	var menu_cost := 0
-	if next_dish != "":
-		menu_title = "Add " + DISHES[next_dish].name
-		menu_desc = "$%d per plate" % DISHES[next_dish].price
-		menu_cost = DISHES[next_dish].unlock
+	var slots := stove_slots().size()
+	var homes := waiter_homes().size()
 	return [
-		{"id": "table", "title": "New Table", "desc": "+4 seats, +$12 rent",
-			"cost": int(70 * pow(1.6, table_count - 2)), "max": table_count >= TABLE_SLOTS.size()},
+		{"id": "build", "title": "Build", "desc": "place & decorate", "cost": 0, "max": false},
 		{"id": "chef", "title": "Hire Chef", "desc": "+1 stove, $20/day",
-			"cost": int(110 * pow(1.8, chefs.size() - 1)), "max": chefs.size() >= STOVE_SLOTS.size()},
+			"cost": int(110 * pow(1.7, chefs.size() - 1)), "max": chefs.size() >= slots},
 		{"id": "waiter", "title": "Hire Waiter", "desc": "faster, $15/day",
-			"cost": int(90 * pow(1.8, waiters.size() - 1)), "max": waiters.size() >= WAITER_HOMES.size()},
+			"cost": int(90 * pow(1.7, waiters.size() - 1)), "max": waiters.size() >= homes},
 		{"id": "cook", "title": "Better Stoves", "desc": "cook 20% faster",
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
-		{"id": "menu", "title": menu_title, "desc": menu_desc, "cost": menu_cost, "max": next_dish == "", "dish": next_dish},
-		{"id": "decor", "title": "Decor Shop", "desc": "%d of %d owned" % [decor_owned.size(), Decor.ITEMS.size()],
-			"cost": 0, "max": false},
+		{"id": "menu", "title": "Menu", "desc": "%d of %d dishes" % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
+		{"id": "upgrades", "title": "Upgrades", "desc": "expand & improve", "cost": 0, "max": false},
 		{"id": "ads", "title": "Marketing", "desc": "more guests",
 			"cost": int(90 * pow(2.0, marketing_level)), "max": marketing_level >= 5},
 	]
 
 
 func buy(id: String) -> void:
-	if id == "decor":
-		_toggle_decor_panel()
-		return
+	match id:
+		"build":
+			build.open()
+			return
+		"menu":
+			panels.toggle_menu()
+			return
+		"upgrades":
+			panels.toggle_upgrades()
+			return
 	for d in _shop_defs():
 		if d.id != id:
 			continue
@@ -1281,9 +1955,6 @@ func buy(id: String) -> void:
 			return
 		money -= d.cost
 		match id:
-			"table":
-				add_table()
-				_seat_queue()
 			"chef":
 				hire_chef()
 				show_toast("Hired chef: " + chefs.back().display_name())
@@ -1292,51 +1963,71 @@ func buy(id: String) -> void:
 				show_toast("Hired server: " + waiters.back().display_name())
 			"cook":
 				cook_level += 1
-			"menu":
-				unlocked.append(d.dish)
+				show_toast("Bought: Better Stoves")
 			"ads":
 				marketing_level += 1
-		if id != "chef" and id != "waiter":
-			show_toast("Bought: " + d.title)
+				show_toast("Bought: Marketing")
 		sfx("coin")
 		_save_game()
 		_refresh_hud()
 		return
 
 
-func buy_decor(id: String) -> void:
-	var it := Decor.item(id)
-	if it.is_empty() or id in decor_owned or money < it.cost:
-		return
-	money -= it.cost
-	decor_owned.append(id)
-	for n in Decor.build(self, id, _glows):
-		_pop_in(n)
-	_update_daylight()
-	show_toast("Decorated: %s  (+%d ambience)" % [it.name, it.ambience])
-	sfx("coin")
-	_save_game()
-	_refresh_hud()
+## Finds a free spot for an item (used by the demo autopilot).
+func auto_place(id: String) -> bool:
+	var fp := Catalog.footprint(id, 0)
+	var cands: Array = []
+	var x := min_x + 1.0
+	while x < 11.0:
+		var z := -1.5
+		while z < 9.5:
+			cands.append(Vector3(snappedf(x, 0.5) + fmod(fp.x, 1.0) * 0.5, 0, snappedf(z, 0.5) + fmod(fp.y, 1.0) * 0.5))
+			z += 1.0
+		x += 1.0
+	cands.shuffle()
+	for c in cands:
+		var pos: Vector3 = c
+		if Catalog.item(id).kind == "wall":
+			pos = wall_snap(c, Catalog.item(id).size).pos
+		if not _inside_build_area(pos, fp) and Catalog.item(id).kind != "wall":
+			continue
+		if check_placement(id, pos, 0).ok:
+			place_item(id, pos, 0)
+			return true
+	return false
 
 
-## Demo mode: buys upgrades on its own so the preview shows the restaurant growing.
 func _autopilot(delta: float) -> void:
 	_auto_timer -= delta
 	if _auto_timer > 0.0:
 		return
-	_auto_timer = 2.5
-	var plan := ["table", "chef", "waiter", "menu", "table", "cook", "chef", "ads", "table", "decor", "menu", "waiter", "table"]
-	for id in plan:
-		if id == "decor":
-			for it in Decor.ITEMS:
-				if not it.id in decor_owned and money >= it.cost + rent() + wages():
-					buy_decor(it.id)
-					return
-			continue
-		for d in _shop_defs():
-			if d.id == id and not d.max and money >= d.cost + rent() + wages():
-				buy(id)
-				return
+	_auto_timer = 2.0
+	var reserve := rent() + wages()
+	if tables.size() < 3 + expansions.size() * 2 and money > 150 + reserve:
+		var choices := Catalog.items_in_tab("tables").filter(func(id): return Catalog.item(id).level <= level and Catalog.item(id).cost < money - reserve)
+		if not choices.is_empty() and auto_place(choices.pick_random()):
+			return
+	for d in _shop_defs():
+		if d.id in ["chef", "waiter", "cook"] and not d.max and money >= d.cost + reserve and randf() < 0.5:
+			buy(d.id)
+			return
+	for d in DISHES:
+		var info: Dictionary = DISHES[d]
+		if not d in unlocked and money > info.unlock + reserve and (info.get("style", "") == "" or style_points()[info.style] >= int(info.needs)):
+			buy_dish(d)
+			return
+	for i in Catalog.EXPANSIONS.size():
+		var e: Dictionary = Catalog.EXPANSIONS[i]
+		if not e.id in expansions and level >= e.level and money > e.cost + reserve:
+			buy_expansion(i)
+			return
+	for u in Catalog.UPGRADES:
+		if not u in upgrades and level >= Catalog.UPGRADES[u].level and money > Catalog.UPGRADES[u].cost + reserve and randf() < 0.3:
+			buy_upgrade(u)
+			return
+	var decor := Catalog.ITEMS.keys().filter(func(id): return Catalog.item(id).kind != "table" and Catalog.item(id).level <= level and Catalog.item(id).cost < money - reserve)
+	if not decor.is_empty():
+		auto_place(decor.pick_random())
 
 
 # =================================================================== HUD
@@ -1378,8 +2069,6 @@ func _button(text: String, min_size := Vector2.ZERO) -> Button:
 	return b
 
 
-## Phones: lay the HUD out at 960x540 instead of 1280x720 so text and buttons are bigger,
-## then shrink the wide bars if a narrow screen still can't fit them.
 func _setup_mobile_ui() -> void:
 	if is_mobile() or (DisplayServer.is_touchscreen_available() and DisplayServer.screen_get_size().y < 900):
 		get_window().content_scale_size = Vector2i(960, 540)
@@ -1392,8 +2081,7 @@ func _fit_hud() -> void:
 		return
 	var vw: float = get_viewport().get_visible_rect().size.x
 	shop_bar.pivot_offset = Vector2(shop_bar.size.x * 0.5, shop_bar.size.y)
-	var bar_scale := minf(1.0, (vw - 24.0) / maxf(shop_bar.size.x, 1.0))
-	shop_bar.scale = Vector2.ONE * bar_scale
+	shop_bar.scale = Vector2.ONE * minf(1.0, (vw - 24.0) / maxf(shop_bar.size.x, 1.0))
 	var left := (top_panel.size.x + 32.0) if top_panel else 300.0
 	corner_row.pivot_offset = Vector2(corner_row.size.x, 0)
 	corner_row.scale = Vector2.ONE * minf(1.0, (vw - left - 16.0) / maxf(corner_row.size.x, 1.0))
@@ -1403,7 +2091,6 @@ func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
-
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1418,7 +2105,8 @@ func _build_hud() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
 	top.add_child(vb)
-	vb.add_child(_label("BISTRO TYCOON", 15, Color("e0a84a")))
+	title_label = _label(restaurant_name.to_upper(), 15, Color("e0a84a"))
+	vb.add_child(title_label)
 	money_label = _label("", 34, Color("ffd34d"))
 	money_label.pivot_offset = Vector2(0, 20)
 	vb.add_child(money_label)
@@ -1426,6 +2114,18 @@ func _build_hud() -> void:
 	stars.custom_minimum_size = Vector2(170, 26)
 	stars.draw.connect(_draw_stars)
 	vb.add_child(stars)
+	level_bar = ProgressBar.new()
+	level_bar.show_percentage = false
+	level_bar.custom_minimum_size = Vector2(0, 8)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.45)
+	bg.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("8fc7ff")
+	fill.set_corner_radius_all(4)
+	level_bar.add_theme_stylebox_override("background", bg)
+	level_bar.add_theme_stylebox_override("fill", fill)
+	vb.add_child(level_bar)
 	info_label = _label("", 15, Color("f3e6d3"))
 	vb.add_child(info_label)
 
@@ -1456,18 +2156,17 @@ func _build_hud() -> void:
 	corner.offset_right = -16
 	corner.add_theme_constant_override("separation", 8)
 	hud.add_child(corner)
+	corner_row = corner
 	music_button = _button("Music: On", Vector2(0, 44))
 	music_button.pressed.connect(_toggle_music)
 	corner.add_child(music_button)
-	corner_row = corner
-	for b in [["Guestbook", func(): ui.toggle_book()], ["Branches", func(): ui.toggle_branch()], ["Settings", func(): ui.toggle_settings()]]:
+	for b in [["Guestbook", func(): ui.toggle_book()], ["Achievements", func(): panels.toggle_achievements()],
+			["Photo", func(): panels.photo_mode()], ["Settings", func(): ui.toggle_settings()]]:
 		var btn := _button(b[0], Vector2(0, 44))
 		btn.pressed.connect(b[1])
 		corner.add_child(btn)
 
 	_build_goal_widget()
-	_build_decor_panel()
-
 	toast = _label("", 22, Color("fff3df"))
 	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -1476,7 +2175,6 @@ func _build_hud() -> void:
 	toast.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.85), 18, Color("e0a84a")))
 	toast.modulate.a = 0.0
 	hud.add_child(toast)
-
 	summary = PanelContainer.new()
 	summary.set_anchors_preset(Control.PRESET_CENTER)
 	var sb := _style(Color(0.12, 0.08, 0.06, 0.96), 18, Color("e0a84a"))
@@ -1521,7 +2219,7 @@ func _build_goal_widget() -> void:
 func _refresh_goal_widget() -> void:
 	if goal_index >= Goals.LIST.size():
 		goal_title.text = "GOALS COMPLETE"
-		goal_text.text = "You're a bistro legend!"
+		goal_text.text = "You're a restaurant legend!"
 		goal_bar.value = 100
 		goal_reward.text = ""
 		return
@@ -1534,60 +2232,6 @@ func _refresh_goal_widget() -> void:
 	goal_reward.text = "%s      Reward: $%d" % [shown, g.reward]
 
 
-func _build_decor_panel() -> void:
-	decor_panel = PanelContainer.new()
-	var sb := _style(Color(0.12, 0.08, 0.06, 0.96), 18, Color("e0a84a"))
-	sb.set_content_margin_all(18)
-	decor_panel.add_theme_stylebox_override("panel", sb)
-	decor_panel.set_anchors_preset(Control.PRESET_CENTER)
-	decor_panel.visible = false
-	hud.add_child(decor_panel)
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	decor_panel.add_child(vb)
-	var head := HBoxContainer.new()
-	vb.add_child(head)
-	var title := _label("DECOR SHOP", 24, Color("ffd34d"))
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	var close := _button("Close")
-	close.pressed.connect(_toggle_decor_panel)
-	head.add_child(close)
-	vb.add_child(_label("Ambience makes guests more patient, tip more and visit more often.", 14, Color("f3e6d3")))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	vb.add_child(grid)
-	for it in Decor.ITEMS:
-		var b := _button("", Vector2(290, 58))
-		b.add_theme_font_size_override("font_size", 14)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.pressed.connect(buy_decor.bind(it.id))
-		grid.add_child(b)
-		decor_buttons[it.id] = b
-
-
-func _toggle_decor_panel() -> void:
-	decor_panel.visible = not decor_panel.visible
-	if decor_panel.visible:
-		_refresh_decor_panel()
-		decor_panel.reset_size()
-		decor_panel.offset_left = -decor_panel.size.x * 0.5
-		decor_panel.offset_right = decor_panel.size.x * 0.5
-		decor_panel.offset_top = -decor_panel.size.y * 0.5 - 30
-		decor_panel.offset_bottom = decor_panel.size.y * 0.5 - 30
-	_refresh_hud()
-
-
-func _refresh_decor_panel() -> void:
-	for it in Decor.ITEMS:
-		var b: Button = decor_buttons[it.id]
-		var owned: bool = it.id in decor_owned
-		b.text = "  %s   (+%d ambience)\n  %s   -   %s" % [it.name, it.ambience, it.desc, "OWNED" if owned else "$%d" % it.cost]
-		b.disabled = owned or money < it.cost
-
-
 func clock_text() -> String:
 	var h := hour()
 	return "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0) / 15 * 15]
@@ -1598,22 +2242,21 @@ func _refresh_hud() -> void:
 		return
 	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
 	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
+	level_bar.value = clampf(float(xp) / xp_needed(level), 0.0, 1.0) * 100.0
 	var rush := rush_name()
 	var summary_open := summary != null and summary.visible
 	var shown_day := day - 1 if summary_open else day
-	info_label.text = "Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
-		shown_day, "23:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "",
+	info_label.text = "Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
+		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "",
 		weather.icon_text() if weather else "", today.served, today.lost,
 		today.revenue + today.tips, DISHES[special_dish].name, ambience(), rent() + wages()]
 	if goal_title:
 		_refresh_goal_widget()
-	if decor_panel and decor_panel.visible:
-		_refresh_decor_panel()
 	stars.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
-		if d.id == "decor":
-			b.text = "%s\n%s\n%s" % [d.title, d.desc, "close" if decor_panel and decor_panel.visible else "browse"]
+		if d.id in ["build", "menu", "upgrades"]:
+			b.text = "%s\n%s\n%s" % [d.title, d.desc, "open"]
 			b.disabled = false
 			continue
 		b.text = "%s\n%s\n%s" % [d.title, d.desc, "MAXED" if d.max else "$%d" % d.cost]
@@ -1639,6 +2282,8 @@ func _draw_stars() -> void:
 
 
 func _draw_overlay() -> void:
+	if build and build.active:
+		return
 	var font := ThemeDB.fallback_font
 	for c in customers:
 		if not is_instance_valid(c) or c.state == "leave":
@@ -1667,9 +2312,6 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
 			overlay.draw_rect(Rect2(r.position, Vector2(w * (1.0 - ch.cook_left / ch.cook_total), 8)), Color("ffb03a"))
 			overlay.draw_string(font, p + Vector2(-w / 2, -6), DISHES[ch.order.dish].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-
-
-var _toast_tween: Tween
 
 
 func show_toast(text: String, hold := 2.2) -> void:
@@ -1719,7 +2361,6 @@ func popup_text(pos: Vector3, text: String, color: Color, size_mult := 1.0) -> v
 
 # ================================================================= audio
 func _build_audio() -> void:
-	# Original lo-fi loop and sound effects synthesized by tools/make_audio.py
 	var track: AudioStreamOggVorbis = load("res://audio/chill_bistro.ogg")
 	track.loop = true
 	music = AudioStreamPlayer.new()
@@ -1765,15 +2406,18 @@ func _toggle_music() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_M:
 		_toggle_music()
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_B and not build.active:
+		build.open()
 
 
 # ================================================================= input
 func _unhandled_input(event: InputEvent) -> void:
+	if build and build.active:
+		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
-		if camera.drag_distance > 14.0:  # the finger was panning or pinching, not tapping
+		if camera.drag_distance > 14.0:
 			camera.drag_distance = 0.0
 			return
-		# click (or tap) a character to see their card
 		var best: Node3D = null
 		var best_d := 42.0 * _touch_scale()
 		for a in all_actors():
@@ -1787,7 +2431,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if best:
 			ui.open_card(best)
 			return
-		# click a table with dirty plates to bus it yourself
 		for t in tables:
 			if t.dirty.is_empty() or t.claimed:
 				continue

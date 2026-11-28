@@ -5,10 +5,12 @@ extends Camera3D
 ## Trackpad pinch/pan gestures work too. Works while the game is paused.
 
 const HOME_FOCUS := Vector3(0.6, 0, 1.6)
+var home_focus := HOME_FOCUS
+var keys_enabled := true   # build mode uses R for rotate
 const HOME_OFFSET := Vector3(3.4, 26, 23.4)   # from the focus point to the camera
 const ZOOM_MIN := 0.38
 const ZOOM_MAX := 1.9
-const PAN_LIMIT := Vector2(16, 12)
+const PAN_LIMIT := Vector2(22, 12)
 
 var focus := HOME_FOCUS
 var zoom := 1.0
@@ -27,8 +29,15 @@ func _ready() -> void:
 	_apply()
 
 
+## Centre the default view on the (possibly expanded) restaurant.
+func set_home(center_x: float, zoom_for_width := 1.0) -> void:
+	home_focus = Vector3(center_x, 0, 1.6)
+	_target_focus = home_focus
+	_target_zoom = clampf(zoom_for_width, ZOOM_MIN, ZOOM_MAX)
+
+
 func reset_view() -> void:
-	_target_focus = HOME_FOCUS
+	_target_focus = home_focus
 	_target_zoom = 1.0
 
 
@@ -86,7 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
 		_pan_pixels(event.relative)
-	elif event is InputEventKey and event.pressed and event.keycode == KEY_R:
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_R and keys_enabled:
 		reset_view()
 
 
@@ -112,8 +121,8 @@ func _process(delta: float) -> void:
 
 
 func _clamp() -> void:
-	_target_focus.x = clampf(_target_focus.x, HOME_FOCUS.x - PAN_LIMIT.x, HOME_FOCUS.x + PAN_LIMIT.x)
-	_target_focus.z = clampf(_target_focus.z, HOME_FOCUS.z - PAN_LIMIT.y, HOME_FOCUS.z + PAN_LIMIT.y)
+	_target_focus.x = clampf(_target_focus.x, home_focus.x - PAN_LIMIT.x, home_focus.x + PAN_LIMIT.x)
+	_target_focus.z = clampf(_target_focus.z, home_focus.z - PAN_LIMIT.y, home_focus.z + PAN_LIMIT.y)
 
 
 func _apply() -> void:

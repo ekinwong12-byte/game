@@ -1,0 +1,1 @@
+Complete checklist pack. Preserve original catalog IDs and paths. Import art/ into Godot 4; verify pivots, seating, wall and ceiling placement, collisions, materials and performance. Models are procedural low-poly drafts, not polished hand-authored assets. Existing 24 models retained. Textures are simple patterned drafts. No in-engine testing performed.
