@@ -1532,7 +1532,7 @@ func _summary_box() -> VBoxContainer:
 	get_tree().paused = true
 	for c in summary.get_children():
 		summary.remove_child(c)
-		c.free()
+		c.queue_free()   # deferred: the pressed button may still be emitting its signal
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	summary.add_child(vb)

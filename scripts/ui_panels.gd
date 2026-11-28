@@ -475,7 +475,7 @@ func portrait(id: String) -> Texture2D:
 func refresh_book() -> void:
 	for c in book_grid.get_children():
 		book_grid.remove_child(c)
-		c.free()
+		c.queue_free()   # deferred: the pressed button may still be emitting its signal
 	for k in book_tabs:
 		book_tabs[k].add_theme_color_override("font_color", Color("ffd34d") if k == book_tab else Color("fff3df"))
 	var list: Array = game.factory.entries(book_tab)

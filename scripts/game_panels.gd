@@ -85,7 +85,7 @@ func toggle_achievements() -> void:
 func _clear(box: Container) -> void:
 	for c in box.get_children():
 		box.remove_child(c)
-		c.free()
+		c.queue_free()   # deferred: the pressed button may still be emitting its signal
 
 
 func _section(box: Container, text: String) -> void:
