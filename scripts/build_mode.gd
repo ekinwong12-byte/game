@@ -227,6 +227,8 @@ func open() -> void:
 func close() -> void:
 	if not active:
 		return
+	if ghost and ghost_ok and (_touch or not moving.is_empty()):
+		_place()   # pressing Done with an item that fits builds it rather than throwing it away
 	cancel_ghost()
 	_select({})
 	active = false
@@ -382,7 +384,7 @@ func _set_ghost(p: Vector3, force := true) -> void:
 	var res: Dictionary = game.check_placement(ghost_id, pos, ghost_rot, moving)
 	ghost_ok = res.ok
 	if res.ok:
-		hint.text = "Tap again or press Place to build it" if _touch else ""
+		hint.text = "Tap the floor where you want it, or drag it there" if _touch else ""
 	elif not _spot_found:
 		hint.text = "No free space for this. Try rotating it (R), moving furniture or expanding."
 		_spot_found = true
@@ -556,13 +558,11 @@ func _input(event: InputEvent) -> void:
 	elif release:
 		if _drag_on and _drag_dist > 10.0:
 			get_viewport().set_input_as_handled()
-			if _drag_moving_existing and ghost:
-				# let go of a dragged piece of furniture: drop it there (or the nearest spot that fits)
+			if ghost:
+				# drag and drop: let go to build or put it down there (or the nearest spot that fits)
 				_nudge()
 				if ghost_ok:
 					_place()
-			elif ghost and not ghost_ok:
-				_nudge()
 		_drag_on = false
 		_drag_moving_existing = false
 		TouchScroll.capture = false
@@ -583,7 +583,7 @@ func _input(event: InputEvent) -> void:
 func _nudge() -> void:
 	if ghost_ok or ghost == null:
 		return
-	var spot := _find_spot(ghost_pos, 4)
+	var spot := _find_spot(ghost_pos, 8)
 	if _spot_found:
 		_set_ghost(spot)
 	_spot_found = true
@@ -598,8 +598,12 @@ func _place() -> void:
 	moving = {}
 	_update_info()
 	_fill_cards()
-	if was_moving or game.money < Catalog.item(ghost_id).cost:
+	if was_moving or _touch or game.money < Catalog.item(ghost_id).cost:
+		# on touch, building finishes the item; tap a card again to build another
+		var built_name: String = Catalog.item(ghost_id).name
 		cancel_ghost(false)
+		if _touch and not was_moving:
+			hint.text = "%s built! Tap a card to build more" % built_name
 	else:
 		_last_cell = Vector2i(-999, -999)
 		_set_ghost(_find_spot(ghost_pos))  # keep placing the same item, on the next free spot
@@ -680,13 +684,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if ghost:
 			if _touch:
-				# first tap moves the item there; tapping the same spot again builds it
-				var before := ghost_pos
+				# one tap builds it there; a spot that doesn't fit shows the nearest one that does
 				_update_ghost(event.position, true)
-				if ghost_pos.distance_to(before) < 0.01 and ghost_ok:
+				if ghost_ok:
 					_place()
 				else:
 					_nudge()
+					if ghost_ok:
+						hint.text = "It fits here - tap it to build"
 				_update_buttons()
 			else:
 				_update_ghost(event.position, true)

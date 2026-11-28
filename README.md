@@ -167,7 +167,8 @@ Press **Build** (or **B**) to decorate. Pick an item from the tabs (Tables, Bist
 Japanese, Old Style, Italian, French, Extras, Walls & Floors) and click to place it: the
 green or red ghost shows whether it fits. A new item appears straight away on the nearest
 free spot, and a spot that doesn't quite fit hops to the nearest one that does. On touch
-screens, tap the floor to move it and tap again (or press **Place**) to build. A soft grid
+screens, just tap the floor where you want it (or drag and drop it) and it's built; pressing
+**Done** builds an item that's showing green instead of throwing it away. A soft grid
 shows the buildable floor, with the item's footprint tinted green or red. **Swipe to move:**
 drag the item you're placing, or tap a placed item and drag it to move it. **R** rotates, **Move** picks an item up,
 **Sell** refunds 75%, and **Esc** or right-click cancels. The game pauses while you build.
