@@ -36,6 +36,35 @@ hat, face accessory and the prop in their hand.
 `animate_character()`) but builds rigged characters, so `animate_character()` drives
 their skeletal walk and idle cycles every frame.
 
+## Decor Shop
+
+Open **Decor Shop** in the bottom bar to buy decorations. Each one appears in the
+restaurant and adds **ambience**. Higher ambience makes guests more patient, makes
+them tip more and brings more of them in.
+
+| Decoration       | Ambience | Bonus                                  |
+| ---------------- | -------- | -------------------------------------- |
+| Potted Cacti     | +1       | plants in the corners and on counters  |
+| Table Flowers    | +1       | a vase on every table                  |
+| Table Rugs       | +1       | a rug under every table                |
+| Bookshelf Nook   | +1       | bookcase and wall shelf                |
+| Flower Planters  | +2       | flower boxes along the front           |
+| Gallery Wall     | +2       | framed paintings                       |
+| Floor Lamps      | +2       | lamps that glow in the evening         |
+| Awning & Sign    | +1       | 15% more guests stop in                |
+| Waiting Lounge   | +1       | guests in the queue wait 40% longer    |
+| Fairy Lights     | +3       | string lights that twinkle at night    |
+
+## Goals, rushes and specials
+
+- **Goals:** a ladder of 20 goals with cash rewards appears in the top-right corner,
+  for example "Serve 10 guests: $50" or "Buy every decoration: $800".
+- **Lunch rush (11:30–13:30) and dinner rush (18:00–20:00):** more guests arrive,
+  and they pay +20%.
+- **Dish of the Day:** a random dish each day costs 30% more and is ordered twice as often.
+- **Sunset:** the light turns golden and then dusky through the evening, and the lamps
+  and fairy lights come on.
+
 ## How to play
 
 | Upgrade        | Effect                                                     |
@@ -45,7 +74,7 @@ their skeletal walk and idle cycles every frame.
 | Hire Waiter    | faster delivery and table clearing (up to 4), $15/day      |
 | Better Stoves  | 20% faster cooking per level                               |
 | Add dish       | unlocks Hearty Stew ($18) and then Steak Dinner ($30)      |
-| Cozy Decor     | guests wait longer before leaving                          |
+| Decor Shop     | opens the decoration catalog (see below)                   |
 | Marketing      | more guests arrive                                         |
 
 - Each **party shares one table**. If any guest in the group runs out of patience,
@@ -94,6 +123,8 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/staff.gd`: chef and waiter behaviour
+- `scripts/decor.gd`: the Decor Shop catalog and the builders that place each decoration
+- `scripts/goals.gd`: the goal ladder
 - `shaders/outfit.gdshader`: recolors KayKit clothing while keeping skin, eyes and shading
 - `shaders/wood_floor.gdshader`: procedural wooden planks for the dining room
 - `tools/make_audio.py`: synthesizes the music and all sound effects (`python3 tools/make_audio.py`, needs numpy and ffmpeg)
@@ -107,5 +138,6 @@ The 3D art comes from the Godot Asset Library and is CC0, made by
 [Kay Lousberg](https://www.kaylousberg.com):
 
 - **KayKit Restaurant Bits** (`addons/kaykit_restaurant_bits`)
+- **KayKit Furniture Bits** (`addons/kaykit_furniture_bits`), used for the decorations
 - **KayKit Character Pack: Adventurers** (`addons/kaykit_character_pack_adventures`).
   The game restyles these characters into chefs, waiters and guests.

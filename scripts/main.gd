@@ -41,7 +41,21 @@ var served_total := 0
 var unlocked: Array[String] = ["burger"]
 var cook_level := 0
 var marketing_level := 0
-var decor_level := 0
+var decor_owned: Array = []      # ids from Decor.ITEMS
+var goal_index := 0
+var vips_total := 0
+var special_dish := "burger"     # Dish of the Day: +30% price, ordered more often
+var _was_rush := false
+var _glows: Array = []           # lights / glowing materials that brighten in the evening
+var _time := 0.0
+var env: Environment
+var sun: DirectionalLight3D
+var decor_panel: PanelContainer
+var decor_buttons := {}
+var goal_title: Label
+var goal_text: Label
+var goal_bar: ProgressBar
+var goal_reward: Label
 var table_count := 0
 var today := {}
 var tables: Array = []
@@ -104,6 +118,7 @@ func _ready() -> void:
 
 func _reset_today() -> void:
 	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
+	special_dish = unlocked.pick_random()
 
 
 # ============================================================ asset helpers
@@ -146,7 +161,7 @@ func make_plate(dish: String) -> Node3D:
 
 # ============================================================ world building
 func _build_environment() -> void:
-	var env := Environment.new()
+	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("9ccbe6")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -157,7 +172,7 @@ func _build_environment() -> void:
 	we.environment = env
 	add_child(we)
 
-	var sun := DirectionalLight3D.new()
+	sun = DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-52, 28, 0)
 	sun.light_energy = 0.85
 	sun.light_color = Color("fff4e2")
@@ -256,6 +271,10 @@ func add_table() -> bool:
 			"stand_waiter": stand, "table": t})
 	t.clean_stand = t.seats[0].stand_waiter
 	tables.append(t)
+	for id in ["rugs", "vases"]:
+		if id in decor_owned:
+			for n in Decor.build_for_table(self, id, t):
+				_pop_in(n)
 	return true
 
 
@@ -381,6 +400,10 @@ func _process(delta: float) -> void:
 			_spawn_party()
 	if demo:
 		_autopilot(delta)
+	_time += delta
+	_update_rush()
+	_update_daylight()
+	_check_goals()
 	_autosave_timer -= delta
 	if _autosave_timer <= 0.0:
 		_autosave_timer = AUTOSAVE_EVERY
@@ -402,6 +425,11 @@ func _parties_present() -> int:
 func _spawn_interval() -> float:
 	var base := lerpf(17.0, 6.5, (rating - 1.0) / 4.0) * pow(0.82, marketing_level)
 	base *= 6.0 / (4.0 + table_count)
+	base /= 1.0 + 0.02 * ambience()
+	if "awning" in decor_owned:
+		base *= 0.87
+	if is_rush():
+		base *= 0.7
 	return base * randf_range(0.7, 1.3)
 
 
@@ -501,8 +529,9 @@ func member_finished(c: Customer) -> void:
 	var total := 0
 	var tips := 0
 	for m in p.members:
-		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0))
-		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier)))
+		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0)
+			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
+		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * (1.0 + 0.03 * ambience())))
 		total += price + tip
 		tips += tip
 		var review: float = 3.0 + 2.0 * m.patience
@@ -513,6 +542,7 @@ func member_finished(c: Customer) -> void:
 	today.served += p.size()
 	if p.vip:
 		today.vips += 1
+		vips_total += 1
 	served_total += p.size()
 	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total,
 		Color("ffd34d"), 1.2 if p.vip else 1.0)
@@ -562,7 +592,11 @@ func clean_table(t: Dictionary) -> void:
 
 
 func pick_dish() -> String:
-	return unlocked.pick_random()
+	# the Dish of the Day is twice as likely to be ordered
+	var pool: Array = unlocked.duplicate()
+	if special_dish in unlocked:
+		pool.append(special_dish)
+	return pool.pick_random()
 
 
 func place_order(c: Customer) -> void:
@@ -615,8 +649,86 @@ func take_from_pass(it: Dictionary) -> Node3D:
 	return it.node
 
 
+func ambience() -> int:
+	var total := 0
+	for id in decor_owned:
+		total += int(Decor.item(id).get("ambience", 0))
+	return total
+
+
+## How fast patience drains (lower is better): ambience calms guests down.
 func patience_mult() -> float:
-	return pow(0.85, decor_level)
+	return 1.0 / (1.0 + 0.05 * ambience())
+
+
+func queue_mult() -> float:
+	return patience_mult() * (0.6 if "lounge" in decor_owned else 1.0)
+
+
+func rush_name() -> String:
+	var h := 9.0 + day_clock / DAY_LENGTH * 12.0
+	if h >= 11.5 and h < 13.5:
+		return "Lunch rush"
+	if h >= 18.0 and h < 20.0:
+		return "Dinner rush"
+	return ""
+
+
+func is_rush() -> bool:
+	return rush_name() != ""
+
+
+func _update_rush() -> void:
+	var rush := is_rush()
+	if rush and not _was_rush:
+		show_toast("%s! More guests, and they pay +20%%" % rush_name())
+		sfx("bell")
+	_was_rush = rush
+
+
+## Golden hour and dusk as the day goes on; lamps and fairy lights come on in the evening.
+func _update_daylight() -> void:
+	var f := day_clock / DAY_LENGTH
+	var eve := smoothstep(0.55, 0.85, f)
+	var dusk := smoothstep(0.82, 1.0, f)
+	env.background_color = Color("9ccbe6").lerp(Color("f2b48c"), eve).lerp(Color("4a5688"), dusk)
+	env.ambient_light_energy = lerpf(lerpf(0.45, 0.4, eve), 0.32, dusk)
+	sun.light_color = Color("fff4e2").lerp(Color("ffb878"), eve).lerp(Color("c9a0d8"), dusk)
+	sun.light_energy = lerpf(lerpf(0.85, 0.7, eve), 0.4, dusk)
+	var glow := 0.15 + 0.85 * smoothstep(0.45, 0.8, f)
+	for g in _glows:
+		if g.has("light"):
+			g.light.light_energy = g.max * glow
+		else:
+			g.material.emission_energy_multiplier = g.max * glow * (0.7 + 0.3 * sin(_time * 2.5 + g.phase))
+
+
+# ================================================================= goals
+func goal_progress(kind: String) -> float:
+	match kind:
+		"served": return served_total
+		"tables": return table_count
+		"decor": return decor_owned.size()
+		"day_earn": return today.revenue + today.tips
+		"vips": return vips_total
+		"dishes": return unlocked.size()
+		"chefs": return chefs.size()
+		"rating": return snappedf(rating, 0.01)
+	return 0.0
+
+
+func _check_goals() -> void:
+	if goal_index >= Goals.LIST.size():
+		return
+	var g: Dictionary = Goals.LIST[goal_index]
+	if goal_progress(g.kind) < g.target:
+		return
+	money += g.reward
+	goal_index += 1
+	show_toast("Goal complete: %s   +$%d" % [g.text, g.reward])
+	sfx("register")
+	_bounce_money()
+	_save_game()
 
 
 # ============================================================ day & costs
@@ -707,7 +819,8 @@ func _save_game() -> void:
 		return
 	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
 		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
-		"decor_level": decor_level, "tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters),
+		"decor": decor_owned, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
+		"tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters),
 		"day_clock": day_clock, "today": today}
 	# write to a temp file first so a crash mid-write can't corrupt the save
 	var tmp := SAVE_PATH + ".tmp"
@@ -735,14 +848,29 @@ func _load_game() -> bool:
 			unlocked.append(d)
 	cook_level = int(data.get("cook_level", 0))
 	marketing_level = int(data.get("marketing_level", 0))
-	for i in int(data.get("decor_level", 0)):
-		decor_level += 1
-		_place_decor(decor_level)
+	var owned = data.get("decor", [])
+	if owned is Array:
+		for id in owned:
+			if not Decor.item(id).is_empty() and not id in decor_owned:
+				decor_owned.append(id)
+	else:
+		# saves from before the Decor Shop stored a "Cozy Decor" level: grant that many items
+		for i in mini(int(data.get("decor_level", 0)), Decor.ITEMS.size()):
+			decor_owned.append(Decor.ITEMS[i].id)
+	goal_index = int(data.get("goal_index", 0))
+	vips_total = int(data.get("vips_total", 0))
 	for i in clampi(int(data.get("tables", 2)), 1, TABLE_SLOTS.size()):
 		add_table()
 	_load_staff(data.get("chefs", 1), hire_chef, STOVE_SLOTS.size())
 	_load_staff(data.get("waiters", 1), hire_waiter, WAITER_HOMES.size())
 	day_clock = clampf(float(data.get("day_clock", 0.0)), 0.0, DAY_LENGTH - 1.0)
+	_was_rush = is_rush()
+	if data.get("special", "") in unlocked:
+		special_dish = data.special
+	else:
+		special_dish = unlocked.pick_random()
+	for id in decor_owned:
+		Decor.build(self, id, _glows)
 	today.rating_start = rating
 	var saved_today = data.get("today", {})
 	if saved_today is Dictionary:
@@ -797,14 +925,17 @@ func _shop_defs() -> Array:
 		{"id": "cook", "title": "Better Stoves", "desc": "cook 20% faster",
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
 		{"id": "menu", "title": menu_title, "desc": menu_desc, "cost": menu_cost, "max": next_dish == "", "dish": next_dish},
-		{"id": "decor", "title": "Cozy Decor", "desc": "guests wait longer",
-			"cost": int(120 * pow(2.0, decor_level)), "max": decor_level >= 4},
+		{"id": "decor", "title": "Decor Shop", "desc": "%d of %d owned" % [decor_owned.size(), Decor.ITEMS.size()],
+			"cost": 0, "max": false},
 		{"id": "ads", "title": "Marketing", "desc": "more guests",
 			"cost": int(90 * pow(2.0, marketing_level)), "max": marketing_level >= 5},
 	]
 
 
 func buy(id: String) -> void:
+	if id == "decor":
+		_toggle_decor_panel()
+		return
 	for d in _shop_defs():
 		if d.id != id:
 			continue
@@ -825,9 +956,6 @@ func buy(id: String) -> void:
 				cook_level += 1
 			"menu":
 				unlocked.append(d.dish)
-			"decor":
-				decor_level += 1
-				_place_decor(decor_level)
 			"ads":
 				marketing_level += 1
 		if id != "chef" and id != "waiter":
@@ -838,12 +966,19 @@ func buy(id: String) -> void:
 		return
 
 
-func _place_decor(level: int) -> void:
-	var spots := [[Vector3(-10.6, 0, 3.6), "crate_onions"], [Vector3(-10.4, 0, 9.0), "table_round_A_small_decorated"],
-		[Vector3(3.5, 0, 9.3), "jar_D_large"], [Vector3(-3.5, 0, 9.3), "jar_C_small"]]
-	var s: Array = spots[(level - 1) % spots.size()]
-	if has_model(s[1]):
-		_pop_in(place(s[1], s[0], 0.0, 0.8))
+func buy_decor(id: String) -> void:
+	var it := Decor.item(id)
+	if it.is_empty() or id in decor_owned or money < it.cost:
+		return
+	money -= it.cost
+	decor_owned.append(id)
+	for n in Decor.build(self, id, _glows):
+		_pop_in(n)
+	_update_daylight()
+	show_toast("Decorated: %s  (+%d ambience)" % [it.name, it.ambience])
+	sfx("coin")
+	_save_game()
+	_refresh_hud()
 
 
 ## Demo mode: buys upgrades on its own so the preview shows the restaurant growing.
@@ -854,6 +989,12 @@ func _autopilot(delta: float) -> void:
 	_auto_timer = 2.5
 	var plan := ["table", "chef", "waiter", "menu", "table", "cook", "chef", "ads", "table", "decor", "menu", "waiter", "table"]
 	for id in plan:
+		if id == "decor":
+			for it in Decor.ITEMS:
+				if not it.id in decor_owned and money >= it.cost + rent() + wages():
+					buy_decor(it.id)
+					return
+			continue
 		for d in _shop_defs():
 			if d.id == id and not d.max and money >= d.cost + rent() + wages():
 				buy(id)
@@ -967,6 +1108,9 @@ func _build_hud() -> void:
 	new_btn.pressed.connect(confirm.popup_centered)
 	corner.add_child(new_btn)
 
+	_build_goal_widget()
+	_build_decor_panel()
+
 	toast = _label("", 22, Color("fff3df"))
 	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -985,6 +1129,108 @@ func _build_hud() -> void:
 	hud.add_child(summary)
 
 
+func _build_goal_widget() -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.88), 14, Color("e0a84a")))
+	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	panel.offset_top = 66
+	panel.offset_right = -16
+	panel.custom_minimum_size = Vector2(270, 0)
+	hud.add_child(panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	panel.add_child(vb)
+	goal_title = _label("", 13, Color("e0a84a"))
+	vb.add_child(goal_title)
+	goal_text = _label("", 17, Color("fff3df"))
+	vb.add_child(goal_text)
+	goal_bar = ProgressBar.new()
+	goal_bar.show_percentage = false
+	goal_bar.custom_minimum_size = Vector2(0, 10)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.45)
+	bg.set_corner_radius_all(5)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color("7be07f")
+	fill.set_corner_radius_all(5)
+	goal_bar.add_theme_stylebox_override("background", bg)
+	goal_bar.add_theme_stylebox_override("fill", fill)
+	vb.add_child(goal_bar)
+	goal_reward = _label("", 13, Color("ffd34d"))
+	vb.add_child(goal_reward)
+
+
+func _refresh_goal_widget() -> void:
+	if goal_index >= Goals.LIST.size():
+		goal_title.text = "GOALS COMPLETE"
+		goal_text.text = "You're a bistro legend!"
+		goal_bar.value = 100
+		goal_reward.text = ""
+		return
+	var g: Dictionary = Goals.LIST[goal_index]
+	var prog := goal_progress(g.kind)
+	goal_title.text = "GOAL %d of %d" % [goal_index + 1, Goals.LIST.size()]
+	goal_text.text = g.text
+	goal_bar.value = clampf(prog / float(g.target), 0.0, 1.0) * 100.0
+	var shown := ("%.1f / %.1f" % [prog, g.target]) if g.kind == "rating" else ("%d / %d" % [int(prog), int(g.target)])
+	goal_reward.text = "%s      Reward: $%d" % [shown, g.reward]
+
+
+func _build_decor_panel() -> void:
+	decor_panel = PanelContainer.new()
+	var sb := _style(Color(0.12, 0.08, 0.06, 0.96), 18, Color("e0a84a"))
+	sb.set_content_margin_all(18)
+	decor_panel.add_theme_stylebox_override("panel", sb)
+	decor_panel.set_anchors_preset(Control.PRESET_CENTER)
+	decor_panel.visible = false
+	hud.add_child(decor_panel)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	decor_panel.add_child(vb)
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := _label("DECOR SHOP", 24, Color("ffd34d"))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var close := _button("Close")
+	close.pressed.connect(_toggle_decor_panel)
+	head.add_child(close)
+	vb.add_child(_label("Ambience makes guests more patient, tip more and visit more often.", 14, Color("f3e6d3")))
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	vb.add_child(grid)
+	for it in Decor.ITEMS:
+		var b := _button("", Vector2(290, 58))
+		b.add_theme_font_size_override("font_size", 14)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(buy_decor.bind(it.id))
+		grid.add_child(b)
+		decor_buttons[it.id] = b
+
+
+func _toggle_decor_panel() -> void:
+	decor_panel.visible = not decor_panel.visible
+	if decor_panel.visible:
+		_refresh_decor_panel()
+		decor_panel.reset_size()
+		decor_panel.offset_left = -decor_panel.size.x * 0.5
+		decor_panel.offset_right = decor_panel.size.x * 0.5
+		decor_panel.offset_top = -decor_panel.size.y * 0.5 - 30
+		decor_panel.offset_bottom = decor_panel.size.y * 0.5 - 30
+	_refresh_hud()
+
+
+func _refresh_decor_panel() -> void:
+	for it in Decor.ITEMS:
+		var b: Button = decor_buttons[it.id]
+		var owned: bool = it.id in decor_owned
+		b.text = "  %s   (+%d ambience)\n  %s   -   %s" % [it.name, it.ambience, it.desc, "OWNED" if owned else "$%d" % it.cost]
+		b.disabled = owned or money < it.cost
+
+
 func clock_text() -> String:
 	var hour := 9 + int(day_clock / DAY_LENGTH * 12.0)
 	var minute := int(fmod(day_clock / DAY_LENGTH * 12.0, 1.0) * 60.0) / 15 * 15
@@ -996,11 +1242,21 @@ func _refresh_hud() -> void:
 		return
 	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
 	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
-	info_label.text = "Day %d   %s\nServed %d   Lost %d   Today +$%d\nRent & wages at close: $%d" % [
-		day, clock_text(), today.served, today.lost, today.revenue + today.tips, rent() + wages()]
+	var rush := rush_name()
+	info_label.text = "Day %d   %s%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
+		day, clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "", today.served, today.lost,
+		today.revenue + today.tips, DISHES[special_dish].name, ambience(), rent() + wages()]
+	if goal_title:
+		_refresh_goal_widget()
+	if decor_panel and decor_panel.visible:
+		_refresh_decor_panel()
 	stars.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
+		if d.id == "decor":
+			b.text = "%s\n%s\n%s" % [d.title, d.desc, "close" if decor_panel and decor_panel.visible else "browse"]
+			b.disabled = false
+			continue
 		b.text = "%s\n%s\n%s" % [d.title, d.desc, "MAXED" if d.max else "$%d" % d.cost]
 		b.disabled = d.max or money < d.cost
 

@@ -31,7 +31,7 @@ func _process(delta: float) -> void:
 	var drain: float = game.patience_mult() / maxf(float(stats.patience_mult), 0.1) * (1.25 if party.vip else 1.0)
 	match state:
 		"queue":
-			patience -= delta / 42.0 * drain
+			patience -= delta / 42.0 * drain * game.queue_mult() / game.patience_mult()
 			if patience <= 0.0:
 				game.party_storm_out(party)
 		"ordering":
