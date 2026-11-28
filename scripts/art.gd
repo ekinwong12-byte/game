@@ -64,25 +64,25 @@ static func seats(id: String) -> Array:
 	match id:
 		"bistro_round_table":
 			for d in four:
-				out.append({"pos": d * 1.8, "dir": -d, "floor": false, "food": d * 0.78 + Vector3(0, 1.0, 0)})
+				out.append({"pos": d * 1.8, "dir": -d, "floor": false, "food": d * 0.78 + Vector3(0, 1.0, 0), "seat_h": 0.5, "seat_c": 0.05})
 		"french_cafe_table":
 			for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
-				out.append({"pos": d * 1.0, "dir": -d, "floor": false, "food": d * 0.3 + Vector3(0, 1.0, 0)})
+				out.append({"pos": d * 1.0, "dir": -d, "floor": false, "food": d * 0.3 + Vector3(0, 1.0, 0), "seat_h": 0.55, "seat_c": 0.08})
 		"italian_trattoria_table":
 			for d in four:
-				out.append({"pos": d * 1.55, "dir": -d, "floor": false, "food": d * 0.62 + Vector3(0, 1.02, 0)})
+				out.append({"pos": d * 1.55, "dir": -d, "floor": false, "food": d * 0.62 + Vector3(0, 1.02, 0), "seat_h": 0.55, "seat_c": 0.08})
 		"japanese_low_table":
 			for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
-				out.append({"pos": d * 1.45, "dir": -d, "floor": true, "food": d * 0.55 + Vector3(0, 0.47, 0)})
+				out.append({"pos": d * 1.45, "dir": -d, "floor": true, "food": d * 0.55 + Vector3(0, 0.47, 0), "seat_h": 0.14, "seat_c": 0.0})
 			for d in [Vector3(0, 0, 1), Vector3(0, 0, -1)]:
-				out.append({"pos": d * 1.1, "dir": -d, "floor": true, "food": d * 0.35 + Vector3(0, 0.47, 0)})
+				out.append({"pos": d * 1.1, "dir": -d, "floor": true, "food": d * 0.35 + Vector3(0, 0.47, 0), "seat_h": 0.14, "seat_c": 0.0})
 		"oldstyle_banquet_table":
 			for x in [-1.25, 0.0, 1.25]:
 				for sz in [1.0, -1.0]:
-					out.append({"pos": Vector3(x, 0, sz * 1.4), "dir": Vector3(0, 0, -sz), "floor": false, "food": Vector3(x, 1.02, sz * 0.45)})
+					out.append({"pos": Vector3(x, 0, sz * 1.4), "dir": Vector3(0, 0, -sz), "floor": false, "food": Vector3(x, 1.02, sz * 0.45), "seat_h": 0.55, "seat_c": 0.08})
 		"shared_parasol_table":
 			for d in four:
-				out.append({"pos": d * 1.21, "dir": -d, "floor": false, "food": d * 0.55 + Vector3(0, 1.0, 0)})
+				out.append({"pos": d * 1.21, "dir": -d, "floor": false, "food": d * 0.55 + Vector3(0, 1.0, 0), "seat_h": 0.78, "seat_c": 0.0})
 	return out
 
 

@@ -32,8 +32,12 @@ func register_blocker(c: Control) -> void:
 
 
 ## True while the current touch belongs to the UI (the camera should ignore it).
+## Set by other systems (build mode dragging furniture) to keep the camera still.
+static var capture := false
+
+
 static func owns_touch() -> bool:
-	return instance != null and (instance._active != null or instance._on_panel)
+	return capture or (instance != null and (instance._active != null or instance._on_panel))
 
 
 static func _shown(c: Control) -> bool:

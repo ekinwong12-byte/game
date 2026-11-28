@@ -49,6 +49,7 @@ func set_pose(anim_name: String, loop := true) -> void:
 
 
 func walk(points: Array) -> void:
+	position.y = 0.0   # standing up from a seat
 	path.clear()
 	for p in points:
 		path.append(Vector3(p.x, 0.0, p.z))

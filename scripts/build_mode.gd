@@ -221,6 +221,7 @@ func open() -> void:
 	set_tab(tab)
 	_update_info()
 	(func(): Visuals.slide_up(panel)).call_deferred()
+	_build_grid()
 
 
 func close() -> void:
@@ -229,6 +230,7 @@ func close() -> void:
 	cancel_ghost()
 	_select({})
 	active = false
+	_free_grid()
 	Visuals.pop_out(panel)
 	game.shop_bar.visible = true
 	Visuals.pop_in(game.shop_bar, game.shop_bar.scale)
@@ -326,6 +328,7 @@ func cancel_ghost(put_back := true) -> void:
 	moving = {}
 	ghost_id = ""
 	hint.text = ""
+	_grid_footprint(Rect2(), true)
 
 
 func rotate() -> void:
@@ -386,9 +389,135 @@ func _set_ghost(p: Vector3, force := true) -> void:
 	else:
 		hint.text = res.reason
 	var m := _ok_mat if res.ok else _bad_mat
+	_grid_footprint(_footprint_rect(pos, yaw), res.ok)
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+# ====================================================================== grid
+var _grids: Array = []
+var _grid_mat: ShaderMaterial
+
+
+## A soft half-metre grid over every buildable floor area, shown while building.
+func _build_grid() -> void:
+	_free_grid()
+	if _grid_mat == null:
+		_grid_mat = ShaderMaterial.new()
+		_grid_mat.shader = load("res://shaders/build_grid.gdshader")
+	var areas: Array = [Rect2(game.min_x + 0.3, game.DINING_Z.x, 11.7 - (game.min_x + 0.3), game.DINING_Z.y - game.DINING_Z.x)]
+	if game.terrace_owned():
+		areas.append(Rect2(game.TERRACE_MIN_X + 0.3, game.DINING_Z.x - 1.0, game.min_x - 0.4 - (game.TERRACE_MIN_X + 0.3), game.DINING_Z.y - game.DINING_Z.x + 1.0))
+	for r in areas:
+		var mi := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = r.size
+		mi.mesh = pm
+		mi.material_override = _grid_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		game.add_child(mi)
+		mi.position = Vector3(r.get_center().x, 0.035, r.get_center().y)
+		_grids.append(mi)
+	_grid_footprint(Rect2(), true)
+
+
+func _free_grid() -> void:
+	for g in _grids:
+		if is_instance_valid(g):
+			g.queue_free()
+	_grids.clear()
+
+
+func _footprint_rect(pos: Vector3, yaw: float) -> Rect2:
+	var it := Catalog.item(ghost_id)
+	if it.kind == "wall":
+		var d := Vector3(sin(yaw), 0, cos(yaw))
+		var c: Vector3 = pos + d * float(it.size.y) * 0.5
+		var sz: Vector2 = Vector2(absf(d.x) * it.size.y + absf(d.z) * it.size.x, absf(d.z) * it.size.y + absf(d.x) * it.size.x)
+		return Rect2(c.x - sz.x * 0.5, c.z - sz.y * 0.5, sz.x, sz.y)
+	var fp := Catalog.footprint(ghost_id, ghost_rot)
+	return Rect2(pos.x - fp.x * 0.5, pos.z - fp.y * 0.5, fp.x, fp.y)
+
+
+func _grid_footprint(r: Rect2, ok: bool) -> void:
+	if _grid_mat == null:
+		return
+	_grid_mat.set_shader_parameter("fp_min", r.position)
+	_grid_mat.set_shader_parameter("fp_max", r.end)
+	_grid_mat.set_shader_parameter("fp_color", Color(0.3, 0.95, 0.45, 0.3) if ok else Color(1.0, 0.3, 0.25, 0.32))
+
+
+# ===================================================================== dragging
+## Swipe to move: drag the item being placed, or drag a selected item to move it.
+var _drag_on := false        # a drag gesture that belongs to build mode
+var _drag_item: Dictionary = {}
+var _drag_start := Vector2.ZERO
+var _drag_dist := 0.0
+var _drag_moving_existing := false
+
+
+func _input(event: InputEvent) -> void:
+	if not active:
+		return
+	var press := false
+	var release := false
+	var pos := Vector2.ZERO
+	var rel := Vector2.ZERO
+	if event is InputEventScreenTouch and event.index == 0:
+		press = event.pressed
+		release = not event.pressed
+		pos = event.position
+	elif event is InputEventScreenDrag and event.index == 0:
+		pos = event.position
+		rel = event.relative
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION:
+		press = event.pressed
+		release = not event.pressed
+		pos = event.position
+	elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and _drag_on:
+		pos = event.position
+		rel = event.relative
+	else:
+		return
+	if press:
+		_drag_on = false
+		_drag_item = {}
+		_drag_dist = 0.0
+		_drag_start = pos
+		if panel.get_global_rect().has_point(pos):
+			return
+		var g := _ground_point(pos)
+		if ghost and _footprint_rect(ghost_pos, ghost.rotation.y).grow(0.6).has_point(Vector2(g.x, g.z)):
+			_drag_on = true
+		elif ghost == null and not selected.is_empty() and game.item_at(g) == selected:
+			_drag_on = true
+			_drag_item = selected
+		TouchScroll.capture = _drag_on
+	elif release:
+		if _drag_on and _drag_dist > 10.0:
+			get_viewport().set_input_as_handled()
+			if _drag_moving_existing and ghost:
+				# let go of a dragged piece of furniture: drop it there (or the nearest spot that fits)
+				_nudge()
+				if ghost_ok:
+					_place()
+			elif ghost and not ghost_ok:
+				_nudge()
+		_drag_on = false
+		_drag_moving_existing = false
+		TouchScroll.capture = false
+	elif _drag_on and rel != Vector2.ZERO:
+		_drag_dist += rel.length()
+		if _drag_dist < 10.0:
+			return
+		if ghost == null and not _drag_item.is_empty():
+			move_selected()
+			_drag_moving_existing = ghost != null
+			_drag_item = {}
+		if ghost:
+			_update_ghost(pos)
+		get_viewport().set_input_as_handled()
 
 
 ## The tapped spot doesn't quite fit: hop to the nearest spot (within ~2 m) that does.

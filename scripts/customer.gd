@@ -89,10 +89,23 @@ func go_to_seat(s: Dictionary) -> void:
 	walk(pts)
 
 
+## Where the sitting animations put the hips, relative to the character's origin
+## (back = behind it, up = above it), measured on the shared rig at scale 1.
+const SIT_CHAIR_HIPS := Vector2(-0.40, 0.48)
+const SIT_FLOOR_HIPS := Vector2(0.12, 0.08)
+
+
 func _sit() -> void:
-	position = seat.pos
 	rotation.y = seat.facing
-	set_pose("Sit_Floor_Idle" if seat.get("floor", false) else "Sit_Chair_Idle")
+	var floor_seat: bool = seat.get("floor", false)
+	set_pose("Sit_Floor_Idle" if floor_seat else "Sit_Chair_Idle")
+	# place the character so their hips land on the middle of this seat
+	var k: float = model.scale.x if model else 1.0
+	var hips: Vector2 = SIT_FLOOR_HIPS if floor_seat else SIT_CHAIR_HIPS
+	var fwd := Vector3(sin(seat.facing), 0, cos(seat.facing))   # towards the table
+	var target: Vector3 = seat.pos + fwd * float(seat.get("seat_c", 0.05))
+	position = target - fwd * hips.x * k
+	position.y = float(seat.get("seat_h", 0.5)) + 0.04 - hips.y * k
 	state = "ordering"
 	_timer = randf_range(0.8, 1.8)
 

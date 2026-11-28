@@ -607,6 +607,7 @@ func _world_seats(r: Dictionary) -> Array:
 		var dir: Vector3 = basis * s.dir
 		var approach := _approach_point(pos, -dir)
 		out.append({"pos": pos, "facing": atan2(dir.x, dir.z), "food_pos": r.pos + basis * s.food, "floor": s.floor,
+			"seat_h": float(s.get("seat_h", 0.5)), "seat_c": float(s.get("seat_c", 0.05)),
 			"stand_waiter": approach, "approach": approach, "table": r.table})
 	return out
 
