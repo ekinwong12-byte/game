@@ -67,15 +67,23 @@ func _build_ui() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 5)
 	vb.add_child(top)
+	# the style tabs swipe sideways so the action buttons always stay on screen
+	var tab_scroll := ScrollContainer.new()
+	tab_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	tab_scroll.custom_minimum_size = Vector2(120, 40)
+	top.add_child(tab_scroll)
+	TouchScroll.instance.register(tab_scroll)
+	var tabs_row := HBoxContainer.new()
+	tabs_row.add_theme_constant_override("separation", 5)
+	tab_scroll.add_child(tabs_row)
 	for t in Catalog.TABS:
 		var b: Button = game._button(t[1], Vector2(0, 38))
 		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(set_tab.bind(t[0]))
-		top.add_child(b)
+		tabs_row.add_child(b)
 		tab_buttons[t[0]] = b
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
 	btn_rotate = game._button("Rotate (R)", Vector2(0, 38))
 	btn_rotate.pressed.connect(rotate)
 	top.add_child(btn_rotate)
@@ -100,6 +108,7 @@ func _build_ui() -> void:
 	scroll.custom_minimum_size = Vector2(0, 112)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
+	TouchScroll.instance.register(scroll)
 	cards = HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 6)
 	scroll.add_child(cards)

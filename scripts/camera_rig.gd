@@ -65,6 +65,8 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventScreenDrag:
 		_touches[event.index] = event.position
 		drag_distance += event.relative.length()
+		if TouchScroll.owns_touch():
+			return
 		if _touches.size() == 1:
 			_pan_pixels(event.relative)
 		elif _touches.size() >= 2:

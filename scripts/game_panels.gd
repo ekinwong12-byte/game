@@ -52,6 +52,7 @@ func _scroll_panel(title: String, width: float) -> PanelContainer:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6)
 	scroll.add_child(list)
+	TouchScroll.instance.register(scroll)
 	p.set_meta("list", list)
 	return p
 

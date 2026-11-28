@@ -180,6 +180,7 @@ func _ready() -> void:
 		money = 400
 		spawn_timer = 0.5
 	_build_hud()
+	add_child(TouchScroll.new())
 	ui = UIPanels.new()
 	add_child(ui)
 	ui.setup(self)
@@ -2070,8 +2071,10 @@ func _button(text: String, min_size := Vector2.ZERO) -> Button:
 
 
 func _setup_mobile_ui() -> void:
-	if is_mobile() or (DisplayServer.is_touchscreen_available() and DisplayServer.screen_get_size().y < 900):
-		get_window().content_scale_size = Vector2i(960, 540)
+	# every device uses the 1280x720 layout; Settings > UI size scales it further
+	ui.apply_ui_scale()
+	for p in [build.panel, summary]:
+		TouchScroll.instance.register_blocker(p)
 	get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud.call_deferred()
 

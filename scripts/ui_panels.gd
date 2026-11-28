@@ -44,6 +44,8 @@ var _hint_timer := 0.0
 var _game_time := 0.0
 var rotate_hint: Label
 var low_gfx_box: CheckBox
+var ui_size_slider: HSlider
+var _refit: Array = []
 
 
 func setup(g) -> void:
@@ -218,6 +220,10 @@ func _build_settings() -> void:
 		game.set_low_graphics(on)
 		_save_settings())
 	vb.add_child(low_gfx_box)
+	ui_size_slider = _slider(vb, "UI size", float(settings.get_value("video", "ui_size", 0.5)))
+	ui_size_slider.drag_ended.connect(func(_changed):
+		apply_ui_scale()
+		_save_settings())
 	var name_row := HBoxContainer.new()
 	name_row.add_child(game._label("Restaurant name", 15, Color("f3e6d3")))
 	name_edit = LineEdit.new()
@@ -276,6 +282,20 @@ func _slider(parent: Container, text: String, value: float) -> HSlider:
 	return s
 
 
+## UI size slider 0..1 maps to 75%..125% of the normal layout (0.5 = 100%).
+func apply_ui_scale() -> void:
+	var v: float = ui_size_slider.value if ui_size_slider else 0.5
+	game.get_window().content_scale_factor = lerpf(0.75, 1.25, v)
+	for p in [settings_panel, book, card]:
+		if p and p.visible:
+			_center(p)
+	if game.panels:
+		for p in [game.panels.menu_panel, game.panels.upgrades_panel, game.panels.ach_panel]:
+			if p.visible:
+				_center(p)
+	game._fit_hud.call_deferred()
+
+
 func _apply_audio_settings() -> void:
 	for bus in ["Music", "SFX"]:
 		if AudioServer.get_bus_index(bus) == -1:
@@ -292,6 +312,7 @@ func _save_settings() -> void:
 	settings.set_value("audio", "sfx", sfx_slider.value)
 	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
 	settings.set_value("video", "low_graphics", low_gfx_box.button_pressed)
+	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
 	if not game.demo:
 		settings.save(SETTINGS_PATH)
@@ -396,11 +417,14 @@ func _build_book() -> void:
 		tabs.add_child(b)
 		book_tabs[t[0]] = b
 	book_count = game._label("", 15, Color("f3e6d3"))
+	book_count.autowrap_mode = TextServer.AUTOWRAP_WORD
+	book_count.custom_minimum_size = Vector2(740, 0)
 	vb.add_child(book_count)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(760, 330)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
+	TouchScroll.instance.register(scroll)
 	book_grid = GridContainer.new()
 	book_grid.columns = 4
 	book_grid.add_theme_constant_override("h_separation", 6)
@@ -573,6 +597,7 @@ func _panel(title_text: String) -> PanelContainer:
 	p.set_anchors_preset(Control.PRESET_CENTER)
 	p.visible = false
 	game.hud.add_child(p)
+	TouchScroll.instance.register_blocker(p)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	p.add_child(vb)
@@ -587,11 +612,20 @@ func _panel(title_text: String) -> PanelContainer:
 	return p
 
 
-func _center(p: Control) -> void:
+## Centres a panel on screen, shrinking it if it is bigger than the screen, and brings it to
+## the front. Runs again next frame, once the panel's contents have been laid out.
+func _center(p: Control, again := true) -> void:
 	if not p.visible:
 		return
 	p.reset_size()
+	var vp: Vector2 = game.get_viewport().get_visible_rect().size
+	var k := minf(1.0, minf((vp.x - 24.0) / maxf(p.size.x, 1.0), (vp.y - 24.0) / maxf(p.size.y, 1.0)))
+	p.scale = Vector2.ONE * k
+	p.pivot_offset = p.size * 0.5
 	p.offset_left = -p.size.x * 0.5
 	p.offset_right = p.size.x * 0.5
-	p.offset_top = -p.size.y * 0.5 - 30
-	p.offset_bottom = p.size.y * 0.5 - 30
+	p.offset_top = -p.size.y * 0.5
+	p.offset_bottom = p.size.y * 0.5
+	p.move_to_front()
+	if again:
+		_center.bind(p, false).call_deferred()
