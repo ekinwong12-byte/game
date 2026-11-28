@@ -30,6 +30,7 @@ var card_target: Node3D
 var card_title: Label
 var card_body: Label
 var card_train: Button
+var card_pic: TextureRect
 var book: PanelContainer
 var book_tab := "customers"
 var book_grid: GridContainer
@@ -343,8 +344,15 @@ func _build_card() -> void:
 	vb.add_theme_constant_override("separation", 6)
 	card.add_child(vb)
 	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 10)
 	vb.add_child(head)
+	card_pic = TextureRect.new()
+	card_pic.custom_minimum_size = Vector2(64, 64)
+	card_pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	card_pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	head.add_child(card_pic)
 	card_title = game._label("", 20, Color("ffd34d"))
+	card_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	card_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card_title.autowrap_mode = TextServer.AUTOWRAP_WORD
 	head.add_child(card_title)
@@ -362,6 +370,7 @@ func _build_card() -> void:
 
 func open_card(who: Node3D) -> void:
 	card_target = who
+	card_pic.texture = portrait(str(who.data.get("id", ""))) if "data" in who else null
 	card.visible = true
 	update_card()
 	game.sfx("click")
@@ -452,6 +461,17 @@ func toggle_book() -> void:
 	_center(book)
 
 
+var _portraits := {}
+
+
+## The character's Guestbook portrait (tools/make_portraits.gd).
+func portrait(id: String) -> Texture2D:
+	if not _portraits.has(id):
+		var p := "res://assets/portraits/%s.png" % id
+		_portraits[id] = load(p) if ResourceLoader.exists(p) else null
+	return _portraits[id]
+
+
 func refresh_book() -> void:
 	for c in book_grid.get_children():
 		book_grid.remove_child(c)
@@ -466,20 +486,27 @@ func refresh_book() -> void:
 		if seen:
 			found += 1
 		var cell := PanelContainer.new()
-		cell.custom_minimum_size = Vector2(182, 46)
+		cell.custom_minimum_size = Vector2(182, 56)
 		var col := Color(e.palette.get("top", "#888888")) if seen else Color(0.25, 0.22, 0.2)
 		cell.add_theme_stylebox_override("panel", game._style(Color(0.2, 0.15, 0.12, 0.9) if seen else Color(0.14, 0.11, 0.09, 0.9), 8,
 			col.lightened(0.1)))
 		var row := HBoxContainer.new()
 		cell.add_child(row)
-		var swatch := ColorRect.new()
-		swatch.color = col
-		swatch.custom_minimum_size = Vector2(14, 14)
-		swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(swatch)
+		# a portrait of the character; people you haven't met yet are a silhouette
+		var pic := TextureRect.new()
+		pic.texture = portrait(e.id)
+		pic.custom_minimum_size = Vector2(44, 44)
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not seen:
+			pic.modulate = Color(0.0, 0.0, 0.0, 0.55)
+		row.add_child(pic)
 		var name_l: Label = game._label(e.name if seen else "? ? ?", 13, Color("fff3df") if seen else Color(0.55, 0.5, 0.45))
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
-		name_l.custom_minimum_size = Vector2(150, 0)
+		name_l.custom_minimum_size = Vector2(124, 0)
+		name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(name_l)
 		book_grid.add_child(cell)
 	var reward := ""

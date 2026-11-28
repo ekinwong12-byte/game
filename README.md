@@ -115,6 +115,7 @@ hints, and New Game.
   servers walk 6% faster. Click a staff member to **Train** them for cash.
 - **Guestbook:** every catalog guest and VIP you serve is recorded. Every 10 new guests
   pays $100, completing all 52 guests pays $1,000, and all 24 VIPs pays $1,500.
+  Each entry shows the character's portrait (a silhouette until you meet them).
   Characters you haven't met yet show up more often. The book also tracks every chef
   and server you've ever hired.
 - **Restaurant level:** guests, goals, achievements, upgrades and placing new kinds of
@@ -272,6 +273,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/chibi.gd` and `scripts/chibi_kit.gd`: build the chibi character models
 - `tools/build_chibi.gd`: exports all 120 characters to GLB
 - `tools/make_thumbnails.gd`: renders the build menu thumbnails
+- `tools/make_portraits.gd`: renders the character portraits shown in the Guestbook and on character cards
 - `scripts/actor.gd`: shared character base for outfits, path walking, animation and carrying
 - `scripts/character_factory.gd`: `BistroCharacterFactory`, which reads the character catalog, picks characters by weight, builds them and animates walking and idling
 - `scripts/outfits.gd`: per-character sizing from the catalog (and the shape helpers used by decorations)
