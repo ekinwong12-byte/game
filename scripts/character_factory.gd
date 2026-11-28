@@ -4,10 +4,11 @@ extends Node
 ## godot_integration/character_factory.gd.
 ##
 ## It reads assets/characters/models_catalog.json (120 chefs, waitstaff, customers and VIPs)
-## and builds each character in the game's own style: a rigged KayKit character recoloured
-## with the entry's palette and dressed with its hat, face accessory, outfit details and prop
-## (see Outfits.from_catalog). The API matches the original factory, and every spawned model
-## carries its catalog entry as the "character_data" meta, including gameplay_stats.
+## and spawns each one's premium chibi model from assets/characters/chibi/<id>.glb (built by
+## tools/build_chibi.gd from scripts/chibi.gd: a sculpted, skinned mesh on the shared humanoid
+## rig with its hat, face accessory and prop as separate meshes). If a GLB is missing the model
+## is built on the fly. The API matches the original factory, and every spawned model carries
+## its catalog entry as the "character_data" meta, including gameplay_stats.
 
 @export var base_assets_dir: String = "res://assets/characters"
 
@@ -112,17 +113,36 @@ func spawn_vip() -> Node3D:
 	return spawn_random_from_category("vips", true)
 
 
+const CHIBI_DIR := "res://assets/characters/chibi/"
+
+
 func instantiate_entry(entry: Dictionary) -> Node3D:
 	var look := Outfits.from_catalog(entry)
-	var path: String = CH + look.base + ".glb"
-	if not _scene_cache.has(path):
-		_scene_cache[path] = load(path)
-	var instance: Node3D = _scene_cache[path].instantiate()
+	var path: String = CHIBI_DIR + str(entry.get("id", "")) + ".glb"
+	var instance: Node3D
+	if ResourceLoader.exists(path):
+		if not _scene_cache.has(path):
+			var scene: PackedScene = load(path)
+			_scene_cache[path] = scene
+			_crisp_palette(scene.instantiate())
+		instance = _scene_cache[path].instantiate()
+	else:
+		instance = Chibi.create(entry)
 	instance.scale = Vector3.ONE * look.scale
-	Outfits.apply(instance, look)
 	instance.set_meta("character_data", entry)
 	instance.set_meta("look", look)
 	return instance
+
+
+## The chibi materials sample a small colour palette: nearest filtering keeps colours exact at
+## any distance. Materials are shared by every instance, so this runs once per model.
+static func _crisp_palette(probe: Node) -> void:
+	for mi in probe.find_children("*", "MeshInstance3D", true, false):
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s) as BaseMaterial3D
+			if m:
+				m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	probe.free()
 
 
 ## Call every frame for a character's movement and idle states. The original pack swung

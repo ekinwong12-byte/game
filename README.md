@@ -5,16 +5,34 @@ A cozy 3D restaurant tycoon made with **Godot 4.7** (Compatibility renderer).
 Guests arrive alone or in groups of up to four, wait for a table, order, and pay
 with a tip based on how quickly they were served. Chefs cook at their stoves and
 put plates on the pass, and waiters carry the food out and clear the tables. You
-spend what you earn to grow the restaurant, and you pay rent and wages at the end
-of every day.
+spend what you earn to grow **one restaurant** bigger and prettier: place furniture
+freely in five styles (Bistro, Japanese, Old Style, Italian, French), knock through
+walls into new wings and a garden terrace, and level the restaurant up. You pay rent
+and wages at the end of every day.
 
 ## Who's who: 120 characters
 
 Every chef, server and guest comes from `assets/characters/models_catalog.json`, a
 catalog of **120 characters**: 20 chefs, 24 waitstaff, 52 customers and 24 VIPs. Each
-one is built in the game's style from its catalog entry: palette colors, outfit
-(chef coat, aprons, tuxedo, suit, dress, gown, kimono, royal robe and more), hairstyle,
-hat, face accessory and the prop in their hand.
+one is a **premium chibi model** (`assets/characters/chibi/<id>.glb`), sculpted from its
+catalog entry following the chibi concept art:
+
+- an oversized rounded head, layered glossy eyes with highlights (open, happy or winking),
+  brows, blush, nose and mouth, and lashes for some characters
+- sculpted hair in 15 styles (side part, fringe, bob, bun, ponytail, twin tails, spiky,
+  curly, pompadour, glam waves, mohawk, afro and more)
+- a layered outfit: chef coats with double buttons and neckerchiefs, bib and waist aprons,
+  vests, tuxedos with tails, suits with lapels and ties, hoodies, overalls, long coats,
+  uniforms, kimono with obi, dresses, gowns, royal robes with capes and ermine, thobes
+- body shapes (slim, broad, chubby, kid, elder) and chunky shoes
+- **separate accessory meshes**: the hat (23 kinds), the face accessory (glasses,
+  sunglasses, star shades, monocle, beard, mustache, visor, earpiece) and the hand prop
+  (34 kinds, from whisks and cloche trays to guitars and trophies)
+
+All 120 share one humanoid rig, so every animation works on every character: idle,
+walking, sitting on chairs and floor cushions, cooking (Interact) and serving (PickUp).
+`scripts/chibi.gd` builds a character and `tools/build_chibi.gd` exports them all to GLB
+(`godot --headless -s tools/build_chibi.gd`, then `godot --headless --import`).
 
 - **Hire Chef** brings in one of the 20 chefs (Head Chef Classic, Sushi Master,
   BBQ Pitmaster, Dessert Stylist and others). **Hire Waiter** brings in one of the
@@ -33,8 +51,8 @@ hat, face accessory and the prop in their hand.
 `scripts/character_factory.gd` (`BistroCharacterFactory`) is adapted from the pack's
 `godot_integration/character_factory.gd`. It keeps the same API (`spawn_chef()`,
 `spawn_waitstaff()`, `spawn_customer()`, `spawn_vip()`, `spawn_by_id()`,
-`animate_character()`) but builds rigged characters, so `animate_character()` drives
-their skeletal walk and idle cycles every frame.
+`animate_character()`) and spawns the chibi GLBs, so `animate_character()` drives their
+skeletal walk and idle cycles every frame.
 
 ## Day, night, seasons and weather
 
@@ -99,12 +117,17 @@ hints, and New Game.
   pays $100, completing all 52 guests pays $1,000, and all 24 VIPs pays $1,500.
   Characters you haven't met yet show up more often. The book also tracks every chef
   and server you've ever hired.
-- **Branches (prestige):** once you own all 6 tables and reach day 4, you can open a new
-  branch. You start small again, but earn **stars** (1 per $3,000 earned in the branch,
-  at least 1). Each star permanently adds +10% to prices, makes guests more patient and
-  adds $100 to your starting cash. Stars, Guestbook, goals and the staff collection carry over.
+- **Restaurant level:** guests, goals, achievements, upgrades and placing new kinds of
+  items earn XP. Each level pays a cash bonus and unlocks more furniture, finishes,
+  upgrades and expansions.
+- **Expansions** (Upgrades panel): the **West Wing** (level 4) and **Grand Hall** (level 8)
+  push the west wall out by 8 m each, adding dining space, stoves and server spots; the
+  **Garden Terrace** (level 12) opens an outdoor deck through a side door.
+- **Achievements & reviews:** 24 achievements with cash rewards, and review scores for
+  Food, Service, Ambience and Style.
 - **Debt:** ending a day below $0 starts a warning. **Three days in a row** and the bank
-  closes the bistro, and you start over (keeping stars, Guestbook and goals).
+  takes over: you start again in a small dining room, keeping your level, Guestbook and
+  achievements.
 
 ## Random events (from day 2)
 
@@ -119,31 +142,42 @@ hints, and New Game.
 ## Menu
 
 Burger ($12), Garden Mash ($10, quick to cook), Hearty Stew ($18), Veggie Burger ($16),
-Steak Dinner ($30) and Glazed Ham ($38). Each one is unlocked in the shop.
+Steak Dinner ($30) and Glazed Ham ($38), plus **themed dishes** that need style points:
+Croissant & Cafe and Crepes (French), Pasta and Margherita Pizza (Italian), Ramen and
+Sushi (Japanese), and Afternoon Tea (Old Style). Add them in the **Menu** panel. Guests
+order themed dishes more often when the restaurant leans into that style.
 
-## Decor Shop
+## Build mode and styles
 
-Open **Decor Shop** in the bottom bar to buy decorations. Each one appears in the
-restaurant and adds **ambience**. Higher ambience makes guests more patient, makes
-them tip more and brings more of them in.
+Press **Build** (or **B**) to decorate. Pick an item from the tabs (Tables, Bistro,
+Japanese, Old Style, Italian, French, Extras, Walls & Floors) and click to place it: the
+green or red ghost shows whether it fits. **R** rotates, **Move** picks an item up,
+**Sell** refunds 75%, and **Esc** or right-click cancels. The game pauses while you build.
 
-| Decoration       | Ambience | Bonus                                  |
-| ---------------- | -------- | -------------------------------------- |
-| Potted Cacti     | +1       | plants in the corners and on counters  |
-| Table Flowers    | +1       | a vase on every table                  |
-| Table Rugs       | +1       | a rug under every table                |
-| Bookshelf Nook   | +1       | bookcase and wall shelf                |
-| Flower Planters  | +2       | flower boxes along the front           |
-| Gallery Wall     | +2       | framed paintings                       |
-| Floor Lamps      | +2       | lamps that glow in the evening         |
-| Awning & Sign    | +1       | 15% more guests stop in                |
-| Waiting Lounge   | +1       | guests in the queue wait 40% longer    |
-| Fairy Lights     | +3       | string lights that twinkle at night    |
+- **Tables** set the seats: bistro rounds (4), French cafe tables (2), Italian trattoria
+  tables (4), Japanese low tables with floor cushions (4), Old Style banquet tables (6)
+  and parasol tables (4).
+- **Decorations** add ambience (guests wait longer, tip more and visit more often):
+  lanterns, bonsai, koi pond, stone lanterns, fireplace, chandeliers, piano, grandfather
+  clock, olive trees, wine barrels, fountain, Eiffel model, flower cart, wall art,
+  mirrors, rugs, pendant lights and more. Fireplaces flicker, ponds and fountains ripple,
+  lamps glow at night.
+- **Walls & Floors:** each style has a wall finish and a floor finish.
+- **Style points:** every item counts toward its style, and each finish counts 3. A style
+  with 6+ points adds +5% tips (12+ adds +10%), unlocks themed dishes and changes the
+  awning and sign out front. Mix styles freely.
+- Placement keeps the door, service strip, host stand and every seat reachable.
+
+## Upgrades
+
+Table Flowers, Flower Planters, Awning & Sign (shows your restaurant's name), Waiting
+Lounge, Host Stand, Fairy Lights, Jukebox, Dishwasher (tables cleared twice as fast),
+Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 
 ## Goals, rushes and specials
 
 - **Goals:** a ladder of 20 goals with cash rewards appears in the top-right corner,
-  for example "Serve 10 guests: $50" or "Buy every decoration: $800".
+  for example "Serve 10 guests: $50" or "Open the West Wing: $400".
 - **Lunch rush (11:30–13:30) and dinner rush (18:00–20:00):** more guests arrive,
   and they pay +20%.
 - **Dish of the Day:** a random dish each day costs 30% more and is ordered twice as often.
@@ -154,13 +188,16 @@ them tip more and brings more of them in.
 
 | Upgrade        | Effect                                                     |
 | -------------- | ---------------------------------------------------------- |
-| New Table      | +4 seats (up to 6 tables), adds $12/day rent               |
-| Hire Chef      | adds a stove and a cook (up to 4), $20/day wages           |
-| Hire Waiter    | faster delivery and table clearing (up to 4), $15/day      |
+| Build          | place, move and sell furniture; walls and floors           |
+| Hire Chef      | adds a stove and a cook (more with each expansion)         |
+| Hire Waiter    | faster delivery and table clearing, $15/day                |
 | Better Stoves  | 20% faster cooking per level                               |
-| Add dish       | unlocks Hearty Stew ($18) and then Steak Dinner ($30)      |
-| Decor Shop     | opens the decoration catalog (see below)                   |
+| Menu           | add classic and themed dishes                              |
+| Upgrades       | expansions, exterior, service and kitchen upgrades         |
 | Marketing      | more guests arrive                                         |
+
+The corner buttons open the **Guestbook**, **Achievements**, **Photo** mode (hides the
+HUD) and **Settings** (where you can also rename your restaurant).
 
 - Each **party shares one table**. If any guest in the group runs out of patience,
   the whole group walks out.
@@ -211,18 +248,26 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 
 ## Code
 
-- `scripts/main.gd`: builds the restaurant and runs the economy, parties, days, saving, routing, shop and HUD
+- `scripts/main.gd`: builds the restaurant for its size, keeps the placed furniture, and runs the economy, parties, days, level, achievements, saving, routing, shop and HUD
+- `scripts/catalog.gd`: every buildable item, finish, upgrade, expansion, themed dish and achievement
+- `scripts/art.gd`: spawns the style models with seats, lights, fire, water and steam effects
+- `scripts/build_mode.gd`: the build panel, placement ghost, move, rotate and sell
+- `scripts/nav_grid.gd`: pathfinding around furniture
+- `scripts/game_panels.gd`: Menu, Upgrades, Achievements and photo mode
+- `scripts/chibi.gd` and `scripts/chibi_kit.gd`: build the chibi character models
+- `tools/build_chibi.gd`: exports all 120 characters to GLB
+- `tools/make_thumbnails.gd`: renders the build menu thumbnails
 - `scripts/actor.gd`: shared character base for outfits, path walking, animation and carrying
 - `scripts/character_factory.gd`: `BistroCharacterFactory`, which reads the character catalog, picks characters by weight, builds them and animates walking and idling
-- `scripts/outfits.gd`: turns a catalog entry into a look (recolored clothes plus outfit details, hats, face accessories and props)
+- `scripts/outfits.gd`: per-character sizing from the catalog (and the shape helpers used by decorations)
 - `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/staff.gd`: chef and waiter behaviour
-- `scripts/decor.gd`: the Decor Shop catalog and the builders that place each decoration
+- `scripts/decor.gd`: builders for the exterior upgrades (awning and sign, planters, lounge, fairy lights, table flowers)
 - `scripts/goals.gd`: the goal ladder
 - `shaders/outfit.gdshader`: recolors KayKit clothing while keeping skin, eyes and shading
 - `shaders/wood_floor.gdshader`: procedural wooden planks for the dining room
-- `scripts/ui_panels.gd`: title screen, speed controls, settings, character cards, Guestbook, Branches and tutorial hints
+- `scripts/ui_panels.gd`: title screen, speed controls, settings, character cards, Guestbook and tutorial hints
 - `scripts/events.gd`: the random daily events
 - `scripts/camera_rig.gd`: camera zoom and pan
 - `scripts/neighborhood.gd`: the street, traffic, houses, garden, trees and seasonal props
@@ -240,5 +285,9 @@ The 3D art comes from the Godot Asset Library and is CC0, made by
 - **KayKit Restaurant Bits** (`addons/kaykit_restaurant_bits`)
 - **KayKit Furniture Bits** (`addons/kaykit_furniture_bits`), used for the decorations
 - **KayKit City Builder Bits** (`addons/kaykit_city_builder_bits`), used for the street, cars, lamps and houses
-- **KayKit Character Pack: Adventurers** (`addons/kaykit_character_pack_adventures`).
-  The game restyles these characters into chefs, waiters and guests.
+- **KayKit Character Pack: Adventurers** (`addons/kaykit_character_pack_adventures`):
+  its humanoid rig and animations drive the chibi characters.
+
+The style furniture, finishes, signs and themed food (`assets/styles`) come from the
+Bistro Tycoon style asset pack supplied for this game; the chibi characters were modelled
+for the game from the supplied chibi concept sheets.
