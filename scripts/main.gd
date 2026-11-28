@@ -28,7 +28,8 @@ const DISHES := {
 	"stew": {"name": "Hearty Stew", "model": "food_stew", "price": 18, "cook": 5.5, "unlock": 150},
 	"dinner": {"name": "Steak Dinner", "model": "food_dinner", "price": 30, "cook": 7.0, "unlock": 400},
 }
-const DAY_LENGTH := 120.0
+const DAY_LENGTH := 300.0  # five real minutes from 09:00 to 21:00
+const AUTOSAVE_EVERY := 10.0
 const VIP_MULT := 2.2
 
 # ------------------------------------------------------------------- state
@@ -55,6 +56,7 @@ var spawn_timer := 2.0
 var demo := false
 var factory: BistroCharacterFactory
 var _auto_timer := 3.0
+var _autosave_timer := AUTOSAVE_EVERY
 var _scenes := {}
 
 var camera: Camera3D
@@ -97,7 +99,7 @@ func _ready() -> void:
 	_build_hud()
 	_build_audio()
 	_refresh_hud()
-	show_toast("Welcome back! Day %d" % day if loaded else "Day 1 - Bistro is open!")
+	show_toast(("Welcome back! Day %d, %s" % [day, clock_text()]) if loaded else "Day 1 - Bistro is open!")
 
 
 func _reset_today() -> void:
@@ -379,6 +381,10 @@ func _process(delta: float) -> void:
 			_spawn_party()
 	if demo:
 		_autopilot(delta)
+	_autosave_timer -= delta
+	if _autosave_timer <= 0.0:
+		_autosave_timer = AUTOSAVE_EVERY
+		_save_game()
 	var cooking := chefs.any(func(c): return c.is_cooking())
 	sizzle.volume_db = move_toward(sizzle.volume_db, -17.0 if cooking else -60.0, delta * 60.0)
 	_refresh_hud()
@@ -629,6 +635,7 @@ func _end_day() -> void:
 	sfx("register")
 	_show_summary(costs, net)
 	day += 1
+	_reset_today()  # the summary has already been built from today's numbers
 	_save_game()
 
 
@@ -691,7 +698,6 @@ func _close_summary() -> void:
 		return
 	summary.visible = false
 	get_tree().paused = false
-	_reset_today()
 	show_toast("Day %d - Bistro is open!" % day)
 
 
@@ -701,10 +707,16 @@ func _save_game() -> void:
 		return
 	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
 		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
-		"decor_level": decor_level, "tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters)}
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "  "))
+		"decor_level": decor_level, "tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters),
+		"day_clock": day_clock, "today": today}
+	# write to a temp file first so a crash mid-write can't corrupt the save
+	var tmp := SAVE_PATH + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(data, "  "))
+	f.close()
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH))
 
 
 func _load_game() -> bool:
@@ -730,7 +742,13 @@ func _load_game() -> bool:
 		add_table()
 	_load_staff(data.get("chefs", 1), hire_chef, STOVE_SLOTS.size())
 	_load_staff(data.get("waiters", 1), hire_waiter, WAITER_HOMES.size())
+	day_clock = clampf(float(data.get("day_clock", 0.0)), 0.0, DAY_LENGTH - 1.0)
 	today.rating_start = rating
+	var saved_today = data.get("today", {})
+	if saved_today is Dictionary:
+		for k in today:
+			if saved_today.has(k):
+				today[k] = float(saved_today[k]) if k == "rating_start" else int(saved_today[k])
 	return true
 
 
@@ -743,7 +761,8 @@ func _load_staff(saved, hire: Callable, limit: int) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT,
+			NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_GO_BACK_REQUEST]:
 		_save_game()
 
 
@@ -814,6 +833,7 @@ func buy(id: String) -> void:
 		if id != "chef" and id != "waiter":
 			show_toast("Bought: " + d.title)
 		sfx("coin")
+		_save_game()
 		_refresh_hud()
 		return
 
@@ -965,15 +985,19 @@ func _build_hud() -> void:
 	hud.add_child(summary)
 
 
+func clock_text() -> String:
+	var hour := 9 + int(day_clock / DAY_LENGTH * 12.0)
+	var minute := int(fmod(day_clock / DAY_LENGTH * 12.0, 1.0) * 60.0) / 15 * 15
+	return "%02d:%02d" % [hour, minute]
+
+
 func _refresh_hud() -> void:
 	if money_label == null:
 		return
 	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
 	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
-	var hour := 9 + int(day_clock / DAY_LENGTH * 12.0)
-	var minute := int(fmod(day_clock / DAY_LENGTH * 12.0, 1.0) * 60.0) / 15 * 15
-	info_label.text = "Day %d   %02d:%02d\nServed %d   Lost %d   Today +$%d\nRent & wages at close: $%d" % [
-		day, hour, minute, today.served, today.lost, today.revenue + today.tips, rent() + wages()]
+	info_label.text = "Day %d   %s\nServed %d   Lost %d   Today +$%d\nRent & wages at close: $%d" % [
+		day, clock_text(), today.served, today.lost, today.revenue + today.tips, rent() + wages()]
 	stars.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]

@@ -52,7 +52,7 @@ their skeletal walk and idle cycles every frame.
   the whole group walks out.
 - The **star rating** goes up when guests are served quickly and down when they
   leave angry. A higher rating brings more guests.
-- Each day runs from 09:00 to 21:00 (two minutes). At closing time you pay
+- Each day runs from 09:00 to 21:00 (five minutes). At closing time you pay
   **rent and staff wages**, and an **end-of-day summary** shows guests served and
   lost, VIPs, sales, tips, costs, your rating change and the day's profit.
 - **Click a table with dirty plates** to clear it yourself when the waiters are busy.
@@ -60,9 +60,13 @@ their skeletal walk and idle cycles every frame.
 
 ## Saving
 
-The game **saves automatically** at the end of every day and when you close the
-window, and it picks up where you left off next time. Use **New Game** in the
-top-right corner to start over.
+The game **autosaves every 10 seconds**, after every purchase, at closing time, and
+when the window loses focus or closes. So even stopping the game from the Godot
+editor keeps your progress. Next time it continues from the same day and time,
+with your money, staff, upgrades and today's stats. Use **New Game** in the top-right
+corner to start over.
+
+The save file is `bistro_save.json` in Godot's user data folder (`user://`).
 
 ## Running
 
