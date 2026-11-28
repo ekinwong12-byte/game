@@ -147,11 +147,26 @@ Croissant & Cafe and Crepes (French), Pasta and Margherita Pizza (Italian), Rame
 Sushi (Japanese), and Afternoon Tea (Old Style). Add them in the **Menu** panel. Guests
 order themed dishes more often when the restaurant leans into that style.
 
+## Look and sound
+
+- **Lighting and post-processing:** ACES filmic tonemapping, bloom on lamps, fire and
+  string lights, colour grading, a soft vignette, soft high-resolution sun shadows,
+  contact shadows under every character and piece of furniture, ambient occlusion where
+  the floor meets walls and counters, and dust drifting through the dining room. Warm
+  sconces light the front door at night. Low graphics (Settings) turns the heavier parts off.
+- **Transitions:** the game fades in, panels pop open and fade closed, Build mode slides up,
+  the end-of-day summary dims the restaurant, and expansions fade while the wall comes down.
+- **Music:** five seamless loops that crossfade by time of day: a music-box waltz on the
+  title screen, a bright cafe morning, the lo-fi afternoon, bossa nova in the evening and
+  late-night jazz (`python3 tools/make_music.py`).
+
 ## Build mode and styles
 
 Press **Build** (or **B**) to decorate. Pick an item from the tabs (Tables, Bistro,
 Japanese, Old Style, Italian, French, Extras, Walls & Floors) and click to place it: the
-green or red ghost shows whether it fits. **R** rotates, **Move** picks an item up,
+green or red ghost shows whether it fits. A new item appears straight away on the nearest
+free spot, and a spot that doesn't quite fit hops to the nearest one that does. On touch
+screens, tap the floor to move it and tap again (or press **Place**) to build. **R** rotates, **Move** picks an item up,
 **Sell** refunds 75%, and **Esc** or right-click cancels. The game pauses while you build.
 
 - **Tables** set the seats: bistro rounds (4), French cafe tables (2), Italian trattoria

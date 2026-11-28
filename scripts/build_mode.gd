@@ -17,6 +17,8 @@ var hint: Label
 var btn_rotate: Button
 var btn_move: Button
 var btn_sell: Button
+var btn_place: Button
+var _touch := false
 var ghost: Node3D
 var ghost_id := ""
 var ghost_rot := 0
@@ -34,6 +36,7 @@ var _thumbs := {}
 func setup(g) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	_touch = DisplayServer.is_touchscreen_available() or game.is_mobile()
 	_ok_mat = _ghost_mat(Color(0.35, 0.95, 0.45, 0.55))
 	_bad_mat = _ghost_mat(Color(1.0, 0.3, 0.25, 0.55))
 	_build_ui()
@@ -93,6 +96,13 @@ func _build_ui() -> void:
 	btn_sell = game._button("Sell", Vector2(0, 38))
 	btn_sell.pressed.connect(sell_selected)
 	top.add_child(btn_sell)
+	btn_place = game._button("Place", Vector2(0, 38))
+	btn_place.add_theme_color_override("font_color", Color("ffd34d"))
+	btn_place.pressed.connect(func():
+		if ghost:
+			_place())
+	btn_place.visible = false
+	top.add_child(btn_place)
 	var done: Button = game._button("Done", Vector2(80, 38))
 	done.add_theme_color_override("font_color", Color("7be07f"))
 	done.pressed.connect(close)
@@ -105,7 +115,7 @@ func _build_ui() -> void:
 	hint = game._label("", 13, Color("ffd34d"))
 	row2.add_child(hint)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 112)
+	scroll.custom_minimum_size = Vector2(0, 128)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vb.add_child(scroll)
 	TouchScroll.instance.register(scroll)
@@ -142,15 +152,37 @@ func _fill_cards() -> void:
 		cards.add_child(_item_card(id))
 
 
+## A card: a picture filling the top, the name and price underneath.
+func _card(pic: Texture2D, text: String) -> Button:
+	var b: Button = game._button("", Vector2(150, 122))
+	b.add_theme_font_size_override("font_size", 12)
+	b.text = text
+	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sbx: StyleBox = b.get_theme_stylebox(st).duplicate()
+		sbx.content_margin_top = 78
+		sbx.content_margin_bottom = 6
+		b.add_theme_stylebox_override(st, sbx)
+	if pic:
+		var tr := TextureRect.new()
+		tr.texture = pic
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tr.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		tr.offset_left = 6
+		tr.offset_right = -6
+		tr.offset_top = 5
+		tr.offset_bottom = 77
+		b.add_child(tr)
+	return b
+
+
 func _item_card(id: String) -> Button:
 	var it := Catalog.item(id)
 	var locked: bool = game.level < it.level
-	var b: Button = game._button("", Vector2(150, 108))
-	b.add_theme_font_size_override("font_size", 12)
-	b.icon = _thumb(id)
-	b.expand_icon = true
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	var b := _card(_thumb(id), "")
 	var extra := ""
 	if it.kind == "table":
 		extra = "  %d seats" % it.seats
@@ -165,13 +197,8 @@ func _surface_card(kind: String, style: String, s: Dictionary) -> Button:
 	var owned: bool = style in game.owned_surfaces[kind]
 	var current: bool = (game.wall_style if kind == "walls" else game.floor_style) == style
 	var locked: bool = game.level < s.level
-	var b: Button = game._button("", Vector2(150, 108))
-	b.add_theme_font_size_override("font_size", 12)
-	var tex := "res://assets/styles/textures/tex_%s_%s.png" % ["wall" if kind == "walls" else "floor", style]
-	if ResourceLoader.exists(tex):
-		b.icon = load(tex)
-		b.expand_icon = true
-		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	# rendered preview of the finish in a room corner (tools/make_thumbnails.gd)
+	var b := _card(_thumb("surface_%s_%s" % [kind, style]), "")
 	var status := "In use" if current else ("Apply (owned)" if owned else (("Level %d" % s.level) if locked else "$%d" % s.cost))
 	b.text = "%s: %s\n%s" % ["Walls" if kind == "walls" else "Floor", s.name, status]
 	b.disabled = current or locked
@@ -189,10 +216,11 @@ func open() -> void:
 	game.ui.close_all()
 	_prev_speed = game.ui.speed_index
 	game.ui.set_speed(0)
-	game.shop_bar.visible = false
+	Visuals.pop_out(game.shop_bar)
 	panel.visible = true
 	set_tab(tab)
 	_update_info()
+	(func(): Visuals.slide_up(panel)).call_deferred()
 
 
 func close() -> void:
@@ -201,8 +229,9 @@ func close() -> void:
 	cancel_ghost()
 	_select({})
 	active = false
-	panel.visible = false
+	Visuals.pop_out(panel)
 	game.shop_bar.visible = true
+	Visuals.pop_in(game.shop_bar, game.shop_bar.scale)
 	game.ui.set_speed(maxi(_prev_speed, 1))
 	game._save_game()
 
@@ -219,7 +248,73 @@ func start_ghost(id: String, rot := 0) -> void:
 			n.visible = false
 	game.add_child(ghost)
 	_last_cell = Vector2i(-999, -999)
-	_update_ghost(game.get_viewport().get_mouse_position(), true)
+	# show it straight away on the nearest free spot to the middle of the view
+	var vp: Vector2 = game.get_viewport().get_visible_rect().size
+	var centre := _ground_point(Vector2(vp.x * 0.5, (vp.y - panel.size.y) * 0.5))
+	if not moving.is_empty():
+		centre = moving.pos
+	_set_ghost(_find_spot(centre))
+	_update_buttons()
+
+
+## Snaps to the half-metre grid, stepping back inward if rounding pushed it over an edge.
+func _snap_inside(p: Vector3, fp: Vector2) -> Vector3:
+	var lo := _clamp_to_room(Vector3(-INF, 0, -INF), fp)
+	var hi := _clamp_to_room(Vector3(INF, 0, INF), fp)
+	if p.x < game.min_x - 0.2 and game.terrace_owned():
+		lo = _clamp_to_room(Vector3(-INF, 0, -INF), fp)
+		hi = _clamp_to_room(Vector3(game.min_x - 1.0, 0, INF), fp)
+	var x := _snap(p.x, fp.x)
+	var z := _snap(p.z, fp.y)
+	while x > hi.x + 0.001:
+		x -= GRID
+	while x < lo.x - 0.001:
+		x += GRID
+	while z > hi.z + 0.001:
+		z -= GRID
+	while z < lo.z - 0.001:
+		z += GRID
+	return Vector3(x, 0, z)
+
+
+var _spot_found := true
+
+
+## The nearest spot (in growing rings) where the current ghost item fits.
+func _find_spot(near: Vector3, max_r := 24) -> Vector3:
+	var fp := Catalog.footprint(ghost_id, ghost_rot)
+	near = _clamp_to_room(near, fp)
+	var best := near
+	for r in range(0, max_r + 1):
+		for dx in range(-r, r + 1):
+			for dz in range(-r, r + 1):
+				if maxi(absi(dx), absi(dz)) != r:
+					continue
+				var c := _snap_inside(_clamp_to_room(near + Vector3(dx * GRID, 0, dz * GRID), fp), fp)
+				if game.check_placement(ghost_id, _wall_pos(c), ghost_rot, moving).ok:
+					_spot_found = true
+					return c
+	_spot_found = false
+	return best
+
+
+func _wall_pos(p: Vector3) -> Vector3:
+	var it := Catalog.item(ghost_id)
+	return game.wall_snap(p, it.size).pos if it.kind == "wall" else p
+
+
+## Keeps the item's footprint inside the dining room (or the terrace), so an item dropped
+## near an edge slides in rather than turning red.
+func _clamp_to_room(p: Vector3, fp: Vector2) -> Vector3:
+	var x0: float = game.min_x + 0.3 + fp.x * 0.5
+	var x1: float = 11.7 - fp.x * 0.5
+	var z0: float = game.DINING_Z.x + fp.y * 0.5
+	var z1: float = game.DINING_Z.y - fp.y * 0.5
+	if game.terrace_owned() and p.x < game.min_x - 0.2:
+		x0 = game.TERRACE_MIN_X + 0.3 + fp.x * 0.5
+		x1 = game.min_x - 0.4 - fp.x * 0.5
+		z0 = game.DINING_Z.x - 1.0 + fp.y * 0.5
+	return Vector3(clampf(p.x, x0, maxf(x0, x1)), 0, clampf(p.z, z0, maxf(z0, z1)))
 
 
 func cancel_ghost(put_back := true) -> void:
@@ -237,7 +332,7 @@ func rotate() -> void:
 	if ghost:
 		ghost_rot = (ghost_rot + 1) % 4
 		_last_cell = Vector2i(-999, -999)
-		_update_ghost(game.get_viewport().get_mouse_position(), true)
+		_set_ghost(_find_spot(ghost_pos))
 	elif not selected.is_empty():
 		if not game.rotate_item(selected):
 			hint.text = "No room to rotate it there"
@@ -260,10 +355,15 @@ func _snap(v: float, size: float) -> float:
 func _update_ghost(screen: Vector2, force := false) -> void:
 	if ghost == null:
 		return
-	var p := _ground_point(screen)
+	var p := _clamp_to_room(_ground_point(screen), Catalog.footprint(ghost_id, ghost_rot))
+	_set_ghost(p, force)
+
+
+## Moves the ghost to a ground point (snapped to the grid) and colours it green or red.
+func _set_ghost(p: Vector3, force := true) -> void:
 	var it := Catalog.item(ghost_id)
 	var fp := Catalog.footprint(ghost_id, ghost_rot)
-	var pos := Vector3(_snap(p.x, fp.x), 0, _snap(p.z, fp.y))
+	var pos := _snap_inside(p, fp)
 	var yaw := ghost_rot * PI / 2.0
 	if it.kind == "wall":
 		var snapped: Dictionary = game.wall_snap(p, it.size)
@@ -278,11 +378,27 @@ func _update_ghost(screen: Vector2, force := false) -> void:
 	ghost.rotation.y = yaw
 	var res: Dictionary = game.check_placement(ghost_id, pos, ghost_rot, moving)
 	ghost_ok = res.ok
-	hint.text = "" if res.ok else res.reason
+	if res.ok:
+		hint.text = "Tap again or press Place to build it" if _touch else ""
+	elif not _spot_found:
+		hint.text = "No free space for this. Try rotating it (R), moving furniture or expanding."
+		_spot_found = true
+	else:
+		hint.text = res.reason
 	var m := _ok_mat if res.ok else _bad_mat
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## The tapped spot doesn't quite fit: hop to the nearest spot (within ~2 m) that does.
+func _nudge() -> void:
+	if ghost_ok or ghost == null:
+		return
+	var spot := _find_spot(ghost_pos, 4)
+	if _spot_found:
+		_set_ghost(spot)
+	_spot_found = true
 
 
 func _place() -> void:
@@ -298,7 +414,8 @@ func _place() -> void:
 		cancel_ghost(false)
 	else:
 		_last_cell = Vector2i(-999, -999)
-		_update_ghost(game.get_viewport().get_mouse_position(), true)  # keep placing the same item
+		_set_ghost(_find_spot(ghost_pos))  # keep placing the same item, on the next free spot
+	_update_buttons()
 
 
 # ================================================================= selection
@@ -307,7 +424,7 @@ func _select(rec: Dictionary) -> void:
 		selected.node.scale = Vector3.ONE
 	selected = rec
 	if not rec.is_empty():
-		var tw: Tween = game.create_tween().set_loops(2)
+		var tw: Tween = Visuals.ui_tween(game).set_loops(2)
 		tw.tween_property(rec.node, "scale", Vector3.ONE * 1.06, 0.12)
 		tw.tween_property(rec.node, "scale", Vector3.ONE, 0.12)
 		hint.text = "%s  - Move, Rotate or Sell (refund $%d)" % [Catalog.item(rec.id).name, game.sell_value(rec)]
@@ -319,6 +436,8 @@ func _update_buttons() -> void:
 	btn_move.disabled = not has
 	btn_sell.disabled = not has
 	btn_rotate.disabled = not (has or ghost != null)
+	if btn_place:
+		btn_place.visible = ghost != null and _touch
 
 
 func move_selected() -> void:
@@ -358,7 +477,11 @@ func _update_info() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not active:
 		return
-	if event is InputEventMouseMotion:
+	if event is InputEventScreenTouch:
+		_touch = true
+	if event is InputEventMouseMotion and event.button_mask == 0:
+		_touch = false   # a real mouse is hovering
+	if event is InputEventMouseMotion and not _touch:
 		_update_ghost(event.position)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and ghost:
 		cancel_ghost()
@@ -368,8 +491,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			game.camera.drag_distance = 0.0
 			return
 		if ghost:
-			_update_ghost(event.position, true)
-			_place()
+			if _touch:
+				# first tap moves the item there; tapping the same spot again builds it
+				var before := ghost_pos
+				_update_ghost(event.position, true)
+				if ghost_pos.distance_to(before) < 0.01 and ghost_ok:
+					_place()
+				else:
+					_nudge()
+				_update_buttons()
+			else:
+				_update_ghost(event.position, true)
+				if ghost_ok:
+					_place()
+				else:
+					_nudge()
 		else:
 			_select(game.item_at(_ground_point(event.position)))
 		get_viewport().set_input_as_handled()

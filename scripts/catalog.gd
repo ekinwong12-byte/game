@@ -18,12 +18,12 @@ const STYLES := {
 
 const ITEMS := {
 	# ------------------------------------------------------------------ tables (table + its seats)
-	"bistro_round_table": {"name": "Bistro Round Table", "style": "bistro", "kind": "table", "cost": 80, "beauty": 1, "size": Vector2(4.6, 4.6), "level": 1, "seats": 4},
-	"french_cafe_table": {"name": "Cafe Duo", "style": "french", "kind": "table", "cost": 60, "beauty": 2, "size": Vector2(3.6, 1.8), "level": 2, "seats": 2},
-	"italian_trattoria_table": {"name": "Trattoria Table", "style": "italian", "kind": "table", "cost": 110, "beauty": 2, "size": Vector2(4.6, 4.6), "level": 3, "seats": 4},
-	"japanese_low_table": {"name": "Low Table & Cushions", "style": "japanese", "kind": "table", "cost": 130, "beauty": 3, "size": Vector2(4.4, 3.8), "level": 4, "seats": 4},
-	"oldstyle_banquet_table": {"name": "Banquet Table", "style": "oldstyle", "kind": "table", "cost": 220, "beauty": 3, "size": Vector2(5.0, 4.8), "level": 6, "seats": 6},
-	"shared_parasol_table": {"name": "Parasol Table", "style": "shared", "kind": "table", "cost": 150, "beauty": 2, "size": Vector2(3.6, 3.6), "level": 5, "seats": 4},
+	"bistro_round_table": {"name": "Bistro Round Table", "style": "bistro", "kind": "table", "cost": 80, "beauty": 1, "size": Vector2(4.3, 4.3), "level": 1, "seats": 4},
+	"french_cafe_table": {"name": "Cafe Duo", "style": "french", "kind": "table", "cost": 60, "beauty": 2, "size": Vector2(2.7, 1.3), "level": 2, "seats": 2},
+	"italian_trattoria_table": {"name": "Trattoria Table", "style": "italian", "kind": "table", "cost": 110, "beauty": 2, "size": Vector2(3.8, 3.8), "level": 3, "seats": 4},
+	"japanese_low_table": {"name": "Low Table & Cushions", "style": "japanese", "kind": "table", "cost": 130, "beauty": 3, "size": Vector2(3.6, 3.0), "level": 4, "seats": 4},
+	"oldstyle_banquet_table": {"name": "Banquet Table", "style": "oldstyle", "kind": "table", "cost": 220, "beauty": 3, "size": Vector2(3.8, 3.6), "level": 6, "seats": 6},
+	"shared_parasol_table": {"name": "Parasol Table", "style": "shared", "kind": "table", "cost": 150, "beauty": 2, "size": Vector2(3.1, 3.1), "level": 5, "seats": 4},
 	# ------------------------------------------------------------------ bistro (KayKit)
 	"bistro_cactus": {"name": "Potted Cactus", "style": "bistro", "kind": "floor", "cost": 30, "beauty": 1, "size": Vector2(1, 1), "level": 1},
 	"bistro_floor_lamp": {"name": "Floor Lamp", "style": "bistro", "kind": "floor", "cost": 70, "beauty": 2, "size": Vector2(1, 1), "level": 1, "fx": "light", "light": [0.0, 2.3, 0.0]},

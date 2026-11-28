@@ -28,6 +28,8 @@ func setup_character(entry: Dictionary) -> void:
 	stats = BistroCharacterFactory.stats_of(entry)
 	model = game.factory.instantiate_entry(entry)
 	add_child(model)
+	if game.visuals:
+		game.visuals.contact_shadow(self, Vector2(0.95, 0.95) * model.scale.x * 1.1)
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	speed = base_speed * float(stats.walk_speed_mult)
 

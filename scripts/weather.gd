@@ -134,7 +134,7 @@ func apply_atmosphere(env: Environment, sun: DirectionalLight3D) -> void:
 	sun.light_color = sun.light_color.lerp(Color(0.85, 0.88, 0.95), clouds * 0.5)
 	env.fog_enabled = weather in ["Fog", "Snow", "Rain", "Storm"]
 	env.fog_light_color = Color(0.78, 0.8, 0.84).lerp(Color(0.2, 0.22, 0.3), game.night_amount())
-	env.fog_density = {"Fog": 0.016, "Snow": 0.008, "Rain": 0.006, "Storm": 0.008}.get(weather, 0.0)
+	env.fog_density = {"Fog": 0.011, "Snow": 0.005, "Rain": 0.0028, "Storm": 0.0045}.get(weather, 0.0)
 	if flash > 0.0:
 		env.ambient_light_energy += flash * 1.2
 		env.background_color = env.background_color.lerp(Color(0.9, 0.92, 1.0), flash * 0.6)

@@ -140,7 +140,8 @@ var goal_title: Label
 var goal_text: Label
 var goal_bar: ProgressBar
 var goal_reward: Label
-var music: AudioStreamPlayer
+var music: MusicDirector
+var visuals: Visuals
 var music_button: Button
 var sizzle: AudioStreamPlayer
 var _sfx := {}
@@ -161,6 +162,9 @@ func _ready() -> void:
 	factory = BistroCharacterFactory.new()
 	add_child(factory)
 	_build_environment()
+	visuals = Visuals.new()
+	add_child(visuals)
+	visuals.setup(self)
 	neighborhood = Neighborhood.new()
 	add_child(neighborhood)
 	neighborhood.build(self)
@@ -208,6 +212,7 @@ func _ready() -> void:
 	var skip_title: bool = demo or "--new" in args or Engine.has_meta("skip_title")
 	if Engine.has_meta("skip_title"):
 		Engine.remove_meta("skip_title")
+	visuals.fade_in(1.4 if not skip_title else 0.8)
 	if not skip_title:
 		ui.show_title(loaded)
 	show_toast(("Welcome back to %s! Day %d, %s" % [restaurant_name, day, clock_text()]) if loaded else "Day 1 - %s is open!" % restaurant_name)
@@ -225,6 +230,8 @@ func _touch_scale() -> float:
 
 func set_low_graphics(on: bool) -> void:
 	sun.shadow_enabled = not on
+	if visuals:
+		visuals.set_low_graphics(on)
 	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if on else Viewport.MSAA_2X
 	for g in _glows:
 		if g.has("light") and g.get("decor", false):
@@ -460,6 +467,8 @@ func _rebuild_room() -> void:
 	_apply_styles()
 	if neighborhood:
 		neighborhood.set_plots(min_x, expansions)
+	if visuals:
+		visuals.dress_room(room_root, min_x, _glows, _room_glows)
 	camera.set_home((min_x + 12.0) * 0.5 - (5.0 if terrace_owned() else 0.0), 1.0 + (width - 24.0) / 40.0)
 
 
@@ -522,6 +531,10 @@ func _spawn_record(rec: Dictionary, animate := true) -> void:
 	rec.node.position = rec.pos
 	rec.node.rotation.y = rec.yaw
 	_glows.append_array(rec.glows)
+	var it := Catalog.item(rec.id)
+	if it.kind in ["table", "floor"]:
+		var fp: Vector2 = it.size
+		visuals.contact_shadow(rec.node, Vector2(fp.x + 0.35, fp.y + 0.35) * (0.92 if it.kind == "table" else 1.0))
 	if animate:
 		_pop_in(rec.node)
 	if Catalog.item(rec.id).kind == "table" and rec.table.is_empty():
@@ -608,7 +621,7 @@ func _approach_point(seat: Vector3, out: Vector3) -> Vector3:
 
 
 func _inside_build_area(pos: Vector3, size: Vector2) -> bool:
-	var r := Rect2(pos.x - size.x * 0.5, pos.z - size.y * 0.5, size.x, size.y)
+	var r := Rect2(pos.x - size.x * 0.5, pos.z - size.y * 0.5, size.x, size.y).grow(-0.02)
 	var indoor := Rect2(min_x + 0.3, DINING_Z.x, 11.7 - (min_x + 0.3), DINING_Z.y - DINING_Z.x)
 	if indoor.encloses(r):
 		return true
@@ -1532,6 +1545,8 @@ func _show_summary_panel() -> void:
 	summary.offset_right = summary.size.x * 0.5
 	summary.offset_top = -summary.size.y * 0.5
 	summary.offset_bottom = summary.size.y * 0.5
+	visuals.dim(true)
+	Visuals.pop_in(summary, Vector2.ONE, 0.3)
 
 
 func _show_summary(costs: int, net: int) -> void:
@@ -1606,7 +1621,8 @@ func _restart_after_bankruptcy() -> void:
 func _close_summary() -> void:
 	if not summary.visible:
 		return
-	summary.visible = false
+	Visuals.pop_out(summary)
+	visuals.dim(false)
 	get_tree().paused = false
 	if _pending_banner != "":
 		event_banner(_pending_banner)
@@ -1672,6 +1688,8 @@ func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
 	add_child(n)
 	n.position = pos
 	n.rotation.y = yaw
+	if pos.y < 0.1:
+		visuals.contact_shadow(n, Vector2(1.3, 1.3))
 	return n
 
 
@@ -1704,15 +1722,17 @@ func buy_expansion(index: int) -> void:
 	money -= e.cost
 	expansions.append(e.id)
 	min_x = minf(min_x, e.min_x)
-	_rebuild_room()
-	_refresh_layout()
-	for u in ["fairy_lights", "planters"]:
-		if u in upgrades:
-			_build_upgrade(u)
-	add_xp(100)
-	event_banner("%s is open! More room to build and decorate." % e.name)
 	sfx("register")
-	_save_game()
+	# a soft fade while the builders knock through the wall
+	visuals.transition(func():
+		_rebuild_room()
+		_refresh_layout()
+		for u in ["fairy_lights", "planters"]:
+			if u in upgrades:
+				_build_upgrade(u)
+		add_xp(100)
+		event_banner("%s is open! More room to build and decorate." % e.name)
+		_save_game())
 
 
 func buy_dish(d: String) -> void:
@@ -2067,7 +2087,18 @@ func _button(text: String, min_size := Vector2.ZERO) -> Button:
 	b.add_theme_color_override("font_hover_color", Color("ffffff"))
 	b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.5))
 	b.pressed.connect(sfx.bind("click"))
+	if not DisplayServer.is_touchscreen_available():
+		b.mouse_entered.connect(_hover.bind(b, true))
+		b.mouse_exited.connect(_hover.bind(b, false))
 	return b
+
+
+func _hover(b: Button, on: bool) -> void:
+	if b.disabled and on:
+		return
+	b.pivot_offset = b.size * 0.5
+	var tw := Visuals.ui_tween(b)
+	tw.tween_property(b, "scale", Vector2.ONE * (1.045 if on else 1.0), 0.12).set_trans(Tween.TRANS_SINE)
 
 
 func _setup_mobile_ui() -> void:
@@ -2326,7 +2357,7 @@ func show_toast(text: String, hold := 2.2) -> void:
 	toast.offset_right = toast.size.x * 0.5
 	if _toast_tween:
 		_toast_tween.kill()
-	var tw := create_tween()
+	var tw := Visuals.ui_tween(self)
 	_toast_tween = tw
 	tw.tween_property(toast, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(hold)
@@ -2339,7 +2370,7 @@ func event_banner(text: String) -> void:
 
 
 func _bounce_money() -> void:
-	var tw := create_tween()
+	var tw := Visuals.ui_tween(self)
 	tw.tween_property(money_label, "scale", Vector2(1.15, 1.15), 0.08)
 	tw.tween_property(money_label, "scale", Vector2.ONE, 0.15)
 
@@ -2364,15 +2395,10 @@ func popup_text(pos: Vector3, text: String, color: Color, size_mult := 1.0) -> v
 
 # ================================================================= audio
 func _build_audio() -> void:
-	var track: AudioStreamOggVorbis = load("res://audio/chill_bistro.ogg")
-	track.loop = true
-	music = AudioStreamPlayer.new()
-	music.stream = track
-	music.volume_db = -9.0
-	music.process_mode = Node.PROCESS_MODE_ALWAYS
-	music.bus = "Music"
+	music = MusicDirector.new()
 	add_child(music)
-	music.play()
+	music.setup(self)
+	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
 	var loop: AudioStreamOggVorbis = load("res://audio/sizzle.ogg")
 	loop.loop = true
 	sizzle = AudioStreamPlayer.new()
@@ -2402,8 +2428,8 @@ func sfx(sound: String) -> void:
 
 
 func _toggle_music() -> void:
-	music.stream_paused = not music.stream_paused
-	music_button.text = "Music: Off" if music.stream_paused else "Music: On"
+	music.set_paused(not music.paused)
+	music_button.text = "Music: Off" if music.paused else "Music: On"
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

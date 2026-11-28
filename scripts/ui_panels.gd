@@ -122,8 +122,9 @@ func _close_all() -> void:
 
 
 func close_all() -> void:
-	settings_panel.visible = false
-	book.visible = false
+	for p in [settings_panel, book]:
+		if p.visible:
+			Visuals.pop_out(p)
 	close_card()
 	if game.panels:
 		game.panels.close_all()
@@ -143,6 +144,8 @@ func show_title(has_save: bool) -> void:
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	title_layer.add_child(center)
+	center.modulate.a = 0.0
+	(func(): Visuals.pop_in(center, Vector2.ONE, 0.5)).call_deferred()
 	var panel := PanelContainer.new()
 	var sb: StyleBoxFlat = game._style(Color(0.12, 0.08, 0.06, 0.95), 22, Color("e0a84a"))
 	sb.set_content_margin_all(36)
@@ -188,8 +191,16 @@ func show_title(has_save: bool) -> void:
 
 func _start_game() -> void:
 	if title_layer:
-		title_layer.queue_free()
+		var layer := title_layer
 		title_layer = null
+		var tw := Visuals.ui_tween(layer).set_parallel()
+		for c in layer.get_children():
+			if c is Control:
+				c.pivot_offset = c.size * 0.5
+				tw.tween_property(c, "modulate:a", 0.0, 0.4).set_trans(Tween.TRANS_SINE)
+				if c is CenterContainer:
+					tw.tween_property(c, "scale", Vector2(1.06, 1.06), 0.4).set_trans(Tween.TRANS_SINE)
+		tw.chain().tween_callback(layer.queue_free)
 	set_speed(1)
 	game.sfx("click")
 
@@ -607,7 +618,7 @@ func _panel(title_text: String) -> PanelContainer:
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
 	var close: Button = game._button("Close")
-	close.pressed.connect(func(): p.visible = false)
+	close.pressed.connect(func(): Visuals.pop_out(p))
 	head.add_child(close)
 	return p
 
@@ -628,4 +639,7 @@ func _center(p: Control, again := true) -> void:
 	p.offset_bottom = p.size.y * 0.5
 	p.move_to_front()
 	if again:
+		p.modulate.a = 0.0   # revealed once laid out, so it never flashes in the wrong place
 		_center.bind(p, false).call_deferred()
+	else:
+		Visuals.pop_in(p, p.scale)

@@ -58,9 +58,8 @@ func _scroll_panel(title: String, width: float) -> PanelContainer:
 
 
 func close_all() -> void:
-	menu_panel.visible = false
-	upgrades_panel.visible = false
-	ach_panel.visible = false
+	for p in [menu_panel, upgrades_panel, ach_panel]:
+		Visuals.pop_out(p)
 
 
 func _toggle(p: PanelContainer) -> void:
@@ -222,7 +221,7 @@ func photo_mode() -> void:
 	_photo_hint.reset_size()
 	_photo_hint.offset_left = -_photo_hint.size.x * 0.5
 	_photo_hint.offset_right = _photo_hint.size.x * 0.5
-	var tw := create_tween()
+	var tw := Visuals.ui_tween(self)
 	_photo_hint.modulate.a = 1.0
 	tw.tween_interval(2.5)
 	tw.tween_property(_photo_hint, "modulate:a", 0.0, 0.8)
