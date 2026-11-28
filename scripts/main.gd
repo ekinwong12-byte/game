@@ -314,7 +314,7 @@ func make_plate(dish: String) -> Node3D:
 func _pop_in(n: Node3D) -> void:
 	var s := n.scale
 	n.scale = s * 0.01
-	create_tween().tween_property(n, "scale", s, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	Visuals.ui_tween(n).tween_property(n, "scale", s, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # ============================================================ world building
