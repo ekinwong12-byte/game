@@ -17,12 +17,12 @@ var _pan: Node3D
 var _timer := 0.0
 
 
-func begin(g, r: String, home_pos: Vector3) -> void:
+func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
 	game = g
 	role = r
 	home = home_pos
-	speed = 4.2 if role == "waiter" else 3.6
-	setup_model(Outfits.chef_look() if role == "chef" else Outfits.waiter_look())
+	base_speed = 4.2 if role == "waiter" else 3.6
+	setup_character(entry)
 	position = home
 	arrived.connect(_on_arrived)
 	rotation.y = PI if role == "chef" else 0.0
@@ -52,7 +52,7 @@ func _chef_tick(delta: float) -> void:
 			cook_total = game.cook_time(o.dish)
 			cook_left = cook_total
 			rotation.y = PI
-			play("Interact")
+			set_pose("Interact")
 			_pan = game.make_model("pan_A")
 			game.add_child(_pan)
 			_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
@@ -65,7 +65,7 @@ func _chef_tick(delta: float) -> void:
 			var slot: int = game.reserve_pass_slot()
 			if slot < 0:
 				cook_left = 0.0  # wait for space on the pass
-				play("Idle")
+				set_pose("Idle")
 				return
 			if _pan:
 				_pan.queue_free()
@@ -114,7 +114,7 @@ func _on_arrived() -> void:
 			face_toward(task.table.center)
 			state = "cleaning"
 			_timer = 1.0
-			play("PickUp", false)
+			set_pose("PickUp", false)
 		"returning":
 			state = "idle"
 			rotation.y = 0.0

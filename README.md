@@ -8,16 +8,33 @@ put plates on the pass, and waiters carry the food out and clear the tables. You
 spend what you earn to grow the restaurant, and you pay rent and wages at the end
 of every day.
 
-## Who's who
+## Who's who: 120 characters
 
-- **Chefs** wear white jackets, a tall chef's hat and a red neckerchief. Steam
-  rises from their stove while they cook.
-- **Waiters** wear a white shirt, black vest, red bow tie and a black bistro apron.
-- **Guests** are randomized: every outfit color, skin tone and hair color varies,
-  with caps, beanies, sun hats, berets, hoodies, beards and glasses mixed in.
-- **VIPs** wear a dark suit and top hat and carry a gold **VIP** tag. They pay
-  2.2x and tip more, but they're impatient, and keeping them waiting hurts your
-  rating twice as much.
+Every chef, server and guest comes from `assets/characters/models_catalog.json`, a
+catalog of **120 characters**: 20 chefs, 24 waitstaff, 52 customers and 24 VIPs. Each
+one is built in the game's style from its catalog entry: palette colors, outfit
+(chef coat, aprons, tuxedo, suit, dress, gown, kimono, royal robe and more), hairstyle,
+hat, face accessory and the prop in their hand.
+
+- **Hire Chef** brings in one of the 20 chefs (Head Chef Classic, Sushi Master,
+  BBQ Pitmaster, Dessert Stylist and others). **Hire Waiter** brings in one of the
+  24 servers. The toast tells you who you hired, and your save remembers them.
+- **Guests** are drawn from the 52 customers by `spawn_weight`, and parties never
+  contain the same person twice.
+- **VIPs** (Rich Billionaire Mogul, Hollywood Movie Star, Master Food Critic, the
+  King and Queen and others) arrive with an announcement and a gold name tag. They
+  pay 2.2x, but they're impatient, and keeping them waiting hurts your rating more.
+- Each character's `gameplay_stats` apply in play:
+  - `tip_multiplier` scales the tip they leave.
+  - `walk_speed_mult` scales how fast they walk and their walk animation.
+  - `patience_mult` scales how long they'll wait.
+  - `spawn_weight` sets how often they show up.
+
+`scripts/character_factory.gd` (`BistroCharacterFactory`) is adapted from the pack's
+`godot_integration/character_factory.gd`. It keeps the same API (`spawn_chef()`,
+`spawn_waitstaff()`, `spawn_customer()`, `spawn_vip()`, `spawn_by_id()`,
+`animate_character()`) but builds rigged characters, so `animate_character()` drives
+their skeletal walk and idle cycles every frame.
 
 ## How to play
 
@@ -68,7 +85,9 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 
 - `scripts/main.gd`: builds the restaurant and runs the economy, parties, days, saving, routing, shop and HUD
 - `scripts/actor.gd`: shared character base for outfits, path walking, animation and carrying
-- `scripts/outfits.gd`: chef, waiter, guest and VIP looks (recolored outfits plus hats and accessories)
+- `scripts/character_factory.gd`: `BistroCharacterFactory`, which reads the character catalog, picks characters by weight, builds them and animates walking and idling
+- `scripts/outfits.gd`: turns a catalog entry into a look (recolored clothes plus outfit details, hats, face accessories and props)
+- `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/staff.gd`: chef and waiter behaviour
 - `shaders/outfit.gdshader`: recolors KayKit clothing while keeping skin, eyes and shading

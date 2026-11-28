@@ -15,19 +15,20 @@ var _icon: Node3D
 var _bob := 0.0
 
 
-func begin(g, p: Party, i: int, outfit: Dictionary) -> void:
+func begin(g, p: Party, i: int, entry: Dictionary) -> void:
 	game = g
 	party = p
 	index = i
-	speed = randf_range(2.5, 2.9)
-	setup_model(outfit)
+	base_speed = randf_range(2.5, 2.9)
+	setup_character(entry)
 	arrived.connect(_on_arrived)
 	walk([game.DOOR_OUT + Vector3(1.1 * i, 0, 0.5 if i % 2 else -0.5)])
 
 
 func _process(delta: float) -> void:
 	tick_move(delta)
-	var drain: float = game.patience_mult() * (1.6 if party.vip else 1.0)
+	# catalog patience_mult < 1 means a shorter fuse; VIPs are extra demanding on top
+	var drain: float = game.patience_mult() / maxf(float(stats.patience_mult), 0.1) * (1.25 if party.vip else 1.0)
 	match state:
 		"queue":
 			patience -= delta / 42.0 * drain
@@ -89,7 +90,7 @@ func go_to_seat(s: Dictionary) -> void:
 func _sit() -> void:
 	position = seat.pos
 	rotation.y = seat.facing
-	play("Sit_Chair_Idle")
+	set_pose("Sit_Chair_Idle")
 	state = "ordering"
 	_timer = randf_range(0.8, 1.8)
 
@@ -136,7 +137,7 @@ func leave(angry: bool) -> void:
 		_food = null
 	state = "leave"
 	if angry:
-		speed = 3.3
+		speed = 3.3 * float(stats.walk_speed_mult)
 	if position.x < 11.0:  # inside the restaurant: walk out along the aisles
 		walk(game.route(position, game.ENTRY) + [game.DOOR_OUT, game.SPAWN])
 	else:

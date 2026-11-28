@@ -24,7 +24,8 @@ void fragment() {
 	float ls = luma(sref);
 	vec3 cn = c / max(l, 1e-4);
 	vec3 sn = sref / max(ls, 1e-4);
-	bool is_skin = distance(cn, sn) < 0.16 && l > ls * 0.45 && l < ls * 1.6;
+	// skin lives in the first column of the palette; this keeps light-brown hair from matching
+	bool is_skin = UV.x < 0.125 && distance(cn, sn) < 0.16 && l > ls * 0.45 && l < ls * 1.6;
 	vec3 outc = c;
 	if (is_skin) {
 		if (recolor_skin) {

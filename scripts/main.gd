@@ -53,6 +53,7 @@ var pass_used := [false, false, false, false, false, false]
 var queue: Array = []        # parties waiting at the door
 var spawn_timer := 2.0
 var demo := false
+var factory: BistroCharacterFactory
 var _auto_timer := 3.0
 var _scenes := {}
 
@@ -76,6 +77,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	demo = "--demo" in args
 	_reset_today()
+	factory = BistroCharacterFactory.new()
+	add_child(factory)
 	_build_environment()
 	_build_room()
 	_build_kitchen()
@@ -254,26 +257,36 @@ func add_table() -> bool:
 	return true
 
 
-func hire_chef() -> bool:
+func _staff_ids(list: Array) -> Array:
+	return list.map(func(s): return s.data.get("id", ""))
+
+
+func hire_chef(model_id := "") -> bool:
 	if chefs.size() >= STOVE_SLOTS.size():
 		return false
+	var entry := factory.entry_by_id(model_id)
+	if entry.is_empty():
+		entry = factory.pick_entry("chefs", false, _staff_ids(chefs))
 	var x: float = STOVE_SLOTS[chefs.size()]
 	place("stove_multi", Vector3(x, 0, STOVE_Z))
 	var chef := Staff.new()
 	add_child(chef)
 	chef.stove_x = x
-	chef.begin(self, "chef", Vector3(x, 0, STOVE_Z + 1.55))
+	chef.begin(self, "chef", Vector3(x, 0, STOVE_Z + 1.55), entry)
 	chef.steam = _make_steam(Vector3(x - 0.45, 1.35, STOVE_Z + 0.25))
 	chefs.append(chef)
 	return true
 
 
-func hire_waiter() -> bool:
+func hire_waiter(model_id := "") -> bool:
 	if waiters.size() >= WAITER_HOMES.size():
 		return false
+	var entry := factory.entry_by_id(model_id)
+	if entry.is_empty():
+		entry = factory.pick_entry("waitstaff", false, _staff_ids(waiters))
 	var w := Staff.new()
 	add_child(w)
-	w.begin(self, "waiter", WAITER_HOMES[waiters.size()])
+	w.begin(self, "waiter", WAITER_HOMES[waiters.size()], entry)
 	waiters.append(w)
 	return true
 
@@ -390,12 +403,15 @@ func _spawn_party() -> void:
 	var r := randf()
 	var n := 1 if r < 0.4 else (2 if r < 0.75 else (3 if r < 0.9 else 4))
 	var p := Party.new()
-	p.vip = n <= 2 and randf() < 0.1 and day + served_total > 3
+	p.vip = n <= 2 and randf() < 0.12 and day + served_total > 3
+	var used: Array = []
 	for i in n:
+		var entry := factory.pick_entry("vips" if p.vip else "customers", true, used)
+		used.append(entry.get("id", ""))
 		var c := Customer.new()
 		add_child(c)
 		c.position = SPAWN + Vector3(1.2 * i, 0, randf_range(-0.6, 0.6))
-		c.begin(self, p, i, Outfits.customer_look(p.vip))
+		c.begin(self, p, i, entry)
 		p.members.append(c)
 		customers.append(c)
 
@@ -409,6 +425,8 @@ func party_at_door(p: Party) -> void:
 	if p.state != "arriving":
 		return
 	sfx("bell")
+	if p.vip:
+		show_toast("VIP arriving: " + " & ".join(p.members.map(func(m): return m.display_name())))
 	var t := _free_table()
 	if not t.is_empty() and queue.is_empty():
 		_seat_party(p, t)
@@ -478,7 +496,7 @@ func member_finished(c: Customer) -> void:
 	var tips := 0
 	for m in p.members:
 		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0))
-		var tip := int(round(price * (0.9 if p.vip else 0.6) * m.patience))
+		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier)))
 		total += price + tip
 		tips += tip
 		var review: float = 3.0 + 2.0 * m.patience
@@ -683,7 +701,7 @@ func _save_game() -> void:
 		return
 	var data := {"money": money, "rating": rating, "day": day, "served_total": served_total,
 		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
-		"decor_level": decor_level, "tables": table_count, "chefs": chefs.size(), "waiters": waiters.size()}
+		"decor_level": decor_level, "tables": table_count, "chefs": _staff_ids(chefs), "waiters": _staff_ids(waiters)}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify(data, "  "))
@@ -710,12 +728,18 @@ func _load_game() -> bool:
 		_place_decor(decor_level)
 	for i in clampi(int(data.get("tables", 2)), 1, TABLE_SLOTS.size()):
 		add_table()
-	for i in clampi(int(data.get("chefs", 1)), 1, STOVE_SLOTS.size()):
-		hire_chef()
-	for i in clampi(int(data.get("waiters", 1)), 1, WAITER_HOMES.size()):
-		hire_waiter()
+	_load_staff(data.get("chefs", 1), hire_chef, STOVE_SLOTS.size())
+	_load_staff(data.get("waiters", 1), hire_waiter, WAITER_HOMES.size())
 	today.rating_start = rating
 	return true
+
+
+## Staff are saved as catalog ids (older saves stored only a count).
+func _load_staff(saved, hire: Callable, limit: int) -> void:
+	var ids: Array = saved if saved is Array else []
+	var count: int = ids.size() if saved is Array else int(saved)
+	for i in clampi(count, 1, limit):
+		hire.call(ids[i] if i < ids.size() else "")
 
 
 func _notification(what: int) -> void:
@@ -774,8 +798,10 @@ func buy(id: String) -> void:
 				_seat_queue()
 			"chef":
 				hire_chef()
+				show_toast("Hired chef: " + chefs.back().display_name())
 			"waiter":
 				hire_waiter()
+				show_toast("Hired server: " + waiters.back().display_name())
 			"cook":
 				cook_level += 1
 			"menu":
@@ -785,7 +811,8 @@ func buy(id: String) -> void:
 				_place_decor(decor_level)
 			"ads":
 				marketing_level += 1
-		show_toast("Bought: " + d.title)
+		if id != "chef" and id != "waiter":
+			show_toast("Bought: " + d.title)
 		sfx("coin")
 		_refresh_hud()
 		return
@@ -979,9 +1006,11 @@ func _draw_overlay() -> void:
 			continue
 		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
 		if c.party.vip and c.state != "enter":
-			var tag := Rect2(head.x - 17, head.y - 34, 34, 16)
+			var label: String = "VIP  " + c.display_name()
+			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
+			var tag := Rect2(head.x - tw / 2, head.y - 34, tw, 16)
 			overlay.draw_rect(tag, Color("d9b44a"))
-			overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), "VIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
+			overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
 		if c.state in ["queue", "waiting_food"]:
 			var w := 46.0
 			var r := Rect2(head.x - w / 2, head.y, w, 7)

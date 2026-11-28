@@ -1,0 +1,3341 @@
+{
+  "pack_name": "Bistro Tycoon Low-Poly 3D Character Pack",
+  "version": "1.0.0",
+  "engine_target": "Godot 4.x (glTF 2.0 .glb)",
+  "coordinate_system": {
+    "up_axis": "+Y",
+    "forward_axis": "+Z",
+    "origin": "Bottom center between feet at (0, 0, 0)",
+    "average_height_meters": 1.25
+  },
+  "node_hierarchy": [
+    "Root (<model_id>)",
+    "  \u251c\u2500\u2500 Body",
+    "  \u251c\u2500\u2500 LeftLeg",
+    "  \u251c\u2500\u2500 RightLeg",
+    "  \u251c\u2500\u2500 LeftArm",
+    "  \u251c\u2500\u2500 RightArm",
+    "  \u2502     \u2514\u2500\u2500 Prop (optional)",
+    "  \u2514\u2500\u2500 Head",
+    "        \u251c\u2500\u2500 Face",
+    "        \u251c\u2500\u2500 Hair",
+    "        \u2514\u2500\u2500 Hat"
+  ],
+  "counts": {
+    "total": 120,
+    "chefs": 20,
+    "waitstaff": 24,
+    "customers": 52,
+    "vips": 24
+  },
+  "models": [
+    {
+      "id": "chef_01_head_chef_classic",
+      "name": "Head Chef Classic",
+      "category": "chefs",
+      "subcategory": "head_chef",
+      "glb_path": "models/chefs/chef_01_head_chef_classic.glb",
+      "outfit": "chef_coat",
+      "hair": "short_part",
+      "hat": "toque_tall",
+      "face_accessory": "mustache",
+      "prop": "spatula",
+      "height_m": 1.58,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#3B281E",
+        "top": "#FFFFFF",
+        "bottom": "#262B34",
+        "accent1": "#DC2626",
+        "accent2": "#F8FAFC",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_02_line_cook_skillet",
+      "name": "Line Chef Skillet",
+      "category": "chefs",
+      "subcategory": "line_chef",
+      "glb_path": "models/chefs/chef_02_line_cook_skillet.glb",
+      "outfit": "apron_shirt",
+      "hair": "none",
+      "hat": "skullcap",
+      "face_accessory": "none",
+      "prop": "frying_pan",
+      "height_m": 1.27,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#2B1E16",
+        "top": "#94A3B8",
+        "bottom": "#1E293B",
+        "accent1": "#F8FAFC",
+        "accent2": "#CBD5E1",
+        "hat": "#E2E8F0"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_03_pastry_chef_roller",
+      "name": "Pastry Chef Roller",
+      "category": "chefs",
+      "subcategory": "pastry_chef",
+      "glb_path": "models/chefs/chef_03_pastry_chef_roller.glb",
+      "outfit": "apron_shirt",
+      "hair": "short_part",
+      "hat": "baker_puff",
+      "face_accessory": "none",
+      "prop": "rolling_pin",
+      "height_m": 1.46,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#5C3D2E",
+        "top": "#F1F5F9",
+        "bottom": "#334155",
+        "accent1": "#FEF3C7",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_04_sous_chef_whisk",
+      "name": "Sous Chef Whisk",
+      "category": "chefs",
+      "subcategory": "sous_chef",
+      "glb_path": "models/chefs/chef_04_sous_chef_whisk.glb",
+      "outfit": "chef_coat",
+      "hair": "bob",
+      "hat": "toque_med",
+      "face_accessory": "none",
+      "prop": "whisk",
+      "height_m": 1.47,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#9A3412",
+        "top": "#FFFFFF",
+        "bottom": "#1E293B",
+        "accent1": "#2563EB",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_05_sushi_master",
+      "name": "Sushi Master",
+      "category": "chefs",
+      "subcategory": "specialty_chef",
+      "glb_path": "models/chefs/chef_05_sushi_master.glb",
+      "outfit": "kimono",
+      "hair": "fringe_crop",
+      "hat": "bandana",
+      "face_accessory": "none",
+      "prop": "cleaver",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#1C1917",
+        "top": "#1E3A8A",
+        "bottom": "#0F172A",
+        "accent1": "#FFFFFF",
+        "accent2": "#DC2626",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_06_grill_master",
+      "name": "Grill Master",
+      "category": "chefs",
+      "subcategory": "line_chef",
+      "glb_path": "models/chefs/chef_06_grill_master.glb",
+      "outfit": "apron_shirt",
+      "hair": "none",
+      "hat": "cap",
+      "face_accessory": "beard",
+      "prop": "spatula",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#18181B",
+        "top": "#1F2937",
+        "bottom": "#111827",
+        "accent1": "#B91C1C",
+        "accent2": "#FCA5A5",
+        "hat": "#111827"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_07_pizza_maker",
+      "name": "Artisan Pizza Maker",
+      "category": "chefs",
+      "subcategory": "specialty_chef",
+      "glb_path": "models/chefs/chef_07_pizza_maker.glb",
+      "outfit": "chef_coat",
+      "hair": "curly",
+      "hat": "baker_puff",
+      "face_accessory": "mustache",
+      "prop": "spatula",
+      "height_m": 1.46,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#292524",
+        "top": "#FFFFFF",
+        "bottom": "#14532D",
+        "accent1": "#16A34A",
+        "accent2": "#DC2626",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_08_artisan_baker",
+      "name": "Artisan Bread Baker",
+      "category": "chefs",
+      "subcategory": "pastry_chef",
+      "glb_path": "models/chefs/chef_08_artisan_baker.glb",
+      "outfit": "striped_apron",
+      "hair": "bun",
+      "hat": "beret",
+      "face_accessory": "blush",
+      "prop": "baguette",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#B45309",
+        "top": "#FEF3C7",
+        "bottom": "#451A03",
+        "accent1": "#92400E",
+        "accent2": "#FFFBEB",
+        "hat": "#D97706"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_09_chocolatier",
+      "name": "Master Chocolatier",
+      "category": "chefs",
+      "subcategory": "pastry_chef",
+      "glb_path": "models/chefs/chef_09_chocolatier.glb",
+      "outfit": "chef_coat",
+      "hair": "ponytail",
+      "hat": "toque_med",
+      "face_accessory": "glasses_round",
+      "prop": "whisk",
+      "height_m": 1.47,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#451A03",
+        "top": "#3E2723",
+        "bottom": "#1C1917",
+        "accent1": "#F59E0B",
+        "accent2": "#FEF3C7",
+        "hat": "#4E342E"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_10_ramen_chef",
+      "name": "Ramen Noodle Chef",
+      "category": "chefs",
+      "subcategory": "specialty_chef",
+      "glb_path": "models/chefs/chef_10_ramen_chef.glb",
+      "outfit": "apron_shirt",
+      "hair": "spiky",
+      "hat": "bandana",
+      "face_accessory": "none",
+      "prop": "ladle",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#18181B",
+        "top": "#18181B",
+        "bottom": "#27272A",
+        "accent1": "#EA580C",
+        "accent2": "#FFFFFF",
+        "hat": "#DC2626"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_11_butcher_prep",
+      "name": "Butcher & Prep Chef",
+      "category": "chefs",
+      "subcategory": "prep_chef",
+      "glb_path": "models/chefs/chef_11_butcher_prep.glb",
+      "outfit": "striped_apron",
+      "hair": "none",
+      "hat": "skullcap",
+      "face_accessory": "none",
+      "prop": "cleaver",
+      "height_m": 1.27,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#27272A",
+        "top": "#E2E8F0",
+        "bottom": "#1E293B",
+        "accent1": "#1E3A8A",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_12_barista_roaster",
+      "name": "Coffee Roaster Chef",
+      "category": "chefs",
+      "subcategory": "beverage_chef",
+      "glb_path": "models/chefs/chef_12_barista_roaster.glb",
+      "outfit": "apron_shirt",
+      "hair": "bun",
+      "hat": "cap",
+      "face_accessory": "glasses_square",
+      "prop": "coffee_pot",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#3F2E21",
+        "top": "#F8FAFC",
+        "bottom": "#1E293B",
+        "accent1": "#15803D",
+        "accent2": "#DCFCE7",
+        "hat": "#14532D"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_13_saucier",
+      "name": "Saucier Specialist",
+      "category": "chefs",
+      "subcategory": "sous_chef",
+      "glb_path": "models/chefs/chef_13_saucier.glb",
+      "outfit": "chef_coat",
+      "hair": "short_part",
+      "hat": "toque_med",
+      "face_accessory": "none",
+      "prop": "ladle",
+      "height_m": 1.47,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#78350F",
+        "top": "#FFFFFF",
+        "bottom": "#334155",
+        "accent1": "#EAB308",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_14_dimsum_chef",
+      "name": "Dim Sum Master",
+      "category": "chefs",
+      "subcategory": "specialty_chef",
+      "glb_path": "models/chefs/chef_14_dimsum_chef.glb",
+      "outfit": "chef_coat",
+      "hair": "none",
+      "hat": "toque_tall",
+      "face_accessory": "none",
+      "prop": "cake_stand",
+      "height_m": 1.58,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#1F2937",
+        "top": "#F8FAFC",
+        "bottom": "#1F2937",
+        "accent1": "#0D9488",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_15_bbq_pitmaster",
+      "name": "BBQ Pitmaster",
+      "category": "chefs",
+      "subcategory": "line_chef",
+      "glb_path": "models/chefs/chef_15_bbq_pitmaster.glb",
+      "outfit": "apron_shirt",
+      "hair": "none",
+      "hat": "cowboy",
+      "face_accessory": "beard",
+      "prop": "spatula",
+      "height_m": 1.365,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#422006",
+        "top": "#DC2626",
+        "bottom": "#1E3A8A",
+        "accent1": "#78350F",
+        "accent2": "#FDE68A",
+        "hat": "#92400E"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_16_garde_manger",
+      "name": "Garde Manger Chef",
+      "category": "chefs",
+      "subcategory": "prep_chef",
+      "glb_path": "models/chefs/chef_16_garde_manger.glb",
+      "outfit": "chef_coat",
+      "hair": "twintails",
+      "hat": "bandana",
+      "face_accessory": "blush",
+      "prop": "whisk",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#0F766E",
+        "top": "#FFFFFF",
+        "bottom": "#1E293B",
+        "accent1": "#10B981",
+        "accent2": "#FFFFFF",
+        "hat": "#10B981"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_17_dessert_stylist",
+      "name": "Dessert Stylist",
+      "category": "chefs",
+      "subcategory": "pastry_chef",
+      "glb_path": "models/chefs/chef_17_dessert_stylist.glb",
+      "outfit": "apron_shirt",
+      "hair": "bob",
+      "hat": "toque_med",
+      "face_accessory": "blush",
+      "prop": "cake_stand",
+      "height_m": 1.47,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#DB2777",
+        "top": "#FCE7F3",
+        "bottom": "#4C1D95",
+        "accent1": "#F472B6",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_18_roast_chef",
+      "name": "Carving & Roast Chef",
+      "category": "chefs",
+      "subcategory": "line_chef",
+      "glb_path": "models/chefs/chef_18_roast_chef.glb",
+      "outfit": "chef_coat",
+      "hair": "short_part",
+      "hat": "toque_tall",
+      "face_accessory": "mustache",
+      "prop": "cleaver",
+      "height_m": 1.58,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#4B5563",
+        "top": "#7F1D1D",
+        "bottom": "#1F2937",
+        "accent1": "#F59E0B",
+        "accent2": "#FEF2F2",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_19_junior_prep",
+      "name": "Junior Prep Cook",
+      "category": "chefs",
+      "subcategory": "prep_chef",
+      "glb_path": "models/chefs/chef_19_junior_prep.glb",
+      "outfit": "apron_shirt",
+      "hair": "fringe_crop",
+      "hat": "bandana",
+      "face_accessory": "none",
+      "prop": "rolling_pin",
+      "height_m": 1.188,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#D97706",
+        "top": "#38BDF8",
+        "bottom": "#1E293B",
+        "accent1": "#FFFFFF",
+        "accent2": "#E0F2FE",
+        "hat": "#0284C7"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "chef_20_grand_culinarian",
+      "name": "Grand Master Culinarian",
+      "category": "chefs",
+      "subcategory": "head_chef",
+      "glb_path": "models/chefs/chef_20_grand_culinarian.glb",
+      "outfit": "chef_coat",
+      "hair": "pompadour",
+      "hat": "toque_tall",
+      "face_accessory": "glasses_round",
+      "prop": "golden_fork",
+      "height_m": 1.58,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#E5E7EB",
+        "top": "#111827",
+        "bottom": "#030712",
+        "accent1": "#FBBF24",
+        "accent2": "#FDE68A",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.05,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_01_bistro_orange",
+      "name": "Bistro Waiter (Classic Orange)",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_01_bistro_orange.glb",
+      "outfit": "apron_shirt",
+      "hair": "fringe_crop",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "notepad",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#EA580C",
+        "top": "#10B981",
+        "bottom": "#1E293B",
+        "accent1": "#F97316",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_02_formal_vest",
+      "name": "Formal Bistro Waiter",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_02_formal_vest.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "silver_tray",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#3E2723",
+        "top": "#18181B",
+        "bottom": "#18181B",
+        "accent1": "#18181B",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_03_cafe_barista",
+      "name": "Cafe Barista Waiter",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_03_cafe_barista.glb",
+      "outfit": "apron_shirt",
+      "hair": "curly",
+      "hat": "cap",
+      "face_accessory": "glasses_round",
+      "prop": "coffee_pot",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#27272A",
+        "top": "#E2E8F0",
+        "bottom": "#1E293B",
+        "accent1": "#78350F",
+        "accent2": "#FEF3C7",
+        "hat": "#78350F"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_04_retro_diner",
+      "name": "Retro Diner Server",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_04_retro_diner.glb",
+      "outfit": "striped_apron",
+      "hair": "pompadour",
+      "hat": "sailor",
+      "face_accessory": "none",
+      "prop": "burger_plate",
+      "height_m": 1.32,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#1F2937",
+        "top": "#FFFFFF",
+        "bottom": "#1E3A8A",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_05_sommelier",
+      "name": "Head Sommelier",
+      "category": "waitstaff",
+      "subcategory": "sommelier",
+      "glb_path": "models/waitstaff/waiter_05_sommelier.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "mustache",
+      "prop": "wine_bottle",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#4B5563",
+        "top": "#7F1D1D",
+        "bottom": "#111827",
+        "accent1": "#F59E0B",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_06_maitre_d",
+      "name": "Maitre D' Host",
+      "category": "waitstaff",
+      "subcategory": "host",
+      "glb_path": "models/waitstaff/waiter_06_maitre_d.glb",
+      "outfit": "tuxedo",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "menu",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#111827",
+        "top": "#111827",
+        "bottom": "#111827",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_07_casual_polo",
+      "name": "Casual Patio Waiter",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_07_casual_polo.glb",
+      "outfit": "apron_shirt",
+      "hair": "spiky",
+      "hat": "visor",
+      "face_accessory": "none",
+      "prop": "notepad",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#92400E",
+        "top": "#1D4ED8",
+        "bottom": "#334155",
+        "accent1": "#D97706",
+        "accent2": "#FEF3C7",
+        "hat": "#1D4ED8"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_08_busboy_runner",
+      "name": "Fast Food Runner",
+      "category": "waitstaff",
+      "subcategory": "runner",
+      "glb_path": "models/waitstaff/waiter_08_busboy_runner.glb",
+      "outfit": "apron_shirt",
+      "hair": "fringe_crop",
+      "hat": "cap",
+      "face_accessory": "none",
+      "prop": "cloche_tray",
+      "height_m": 1.224,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#B45309",
+        "top": "#64748B",
+        "bottom": "#1E293B",
+        "accent1": "#334155",
+        "accent2": "#F8FAFC",
+        "hat": "#334155"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_09_french_bistro",
+      "name": "Parisian Cafe Waiter",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_09_french_bistro.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "short_part",
+      "hat": "beret",
+      "face_accessory": "mustache",
+      "prop": "baguette",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#1F2937",
+        "top": "#1E293B",
+        "bottom": "#0F172A",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF",
+        "hat": "#1E293B"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_10_tropical_lounge",
+      "name": "Tropical Resort Waiter",
+      "category": "waitstaff",
+      "subcategory": "waiter",
+      "glb_path": "models/waitstaff/waiter_10_tropical_lounge.glb",
+      "outfit": "jacket_tee",
+      "hair": "curly",
+      "hat": "sunhat",
+      "face_accessory": "none",
+      "prop": "teacup",
+      "height_m": 1.34,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#292524",
+        "top": "#FBBF24",
+        "bottom": "#F8FAFC",
+        "accent1": "#0D9488",
+        "accent2": "#FFFFFF",
+        "hat": "#FDE68A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_11_patisserie",
+      "name": "Patisserie Host",
+      "category": "waitstaff",
+      "subcategory": "host",
+      "glb_path": "models/waitstaff/waiter_11_patisserie.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "cake_stand",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#D97706",
+        "top": "#FEF3C7",
+        "bottom": "#451A03",
+        "accent1": "#EC4899",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waiter_12_vip_butler",
+      "name": "VIP Lounge Butler",
+      "category": "waitstaff",
+      "subcategory": "vip_server",
+      "glb_path": "models/waitstaff/waiter_12_vip_butler.glb",
+      "outfit": "tuxedo",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "monocle",
+      "prop": "cloche_tray",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#9CA3AF",
+        "top": "#0F172A",
+        "bottom": "#0F172A",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_01_teal_apron",
+      "name": "Bistro Waitress (Teal Apron)",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_01_teal_apron.glb",
+      "outfit": "apron_shirt",
+      "hair": "bob",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "coffee_pot",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#27272A",
+        "top": "#14B8A6",
+        "bottom": "#1E293B",
+        "accent1": "#115E59",
+        "accent2": "#CCFBF1"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_02_striped_bistro",
+      "name": "Striped Bistro Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_02_striped_bistro.glb",
+      "outfit": "striped_apron",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "burger_plate",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#5C3D2E",
+        "top": "#F8FAFC",
+        "bottom": "#1E293B",
+        "accent1": "#334155",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_03_retro_diner",
+      "name": "Retro Pink Diner Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_03_retro_diner.glb",
+      "outfit": "dress",
+      "hair": "ponytail",
+      "hat": "sailor",
+      "face_accessory": "blush",
+      "prop": "teacup",
+      "height_m": 1.285,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#F59E0B",
+        "top": "#F472B6",
+        "bottom": "#F472B6",
+        "accent1": "#FFFFFF",
+        "accent2": "#FCE7F3",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_04_formal_vest",
+      "name": "Formal Cloche Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_04_formal_vest.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "cloche_tray",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#1F2937",
+        "top": "#18181B",
+        "bottom": "#18181B",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_05_cafe_olive",
+      "name": "Garden Cafe Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_05_cafe_olive.glb",
+      "outfit": "apron_shirt",
+      "hair": "ponytail",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "coffee_pot",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#78350F",
+        "top": "#FEF3C7",
+        "bottom": "#3F6212",
+        "accent1": "#4D7C0F",
+        "accent2": "#ECFCCB"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_06_hostess_menu",
+      "name": "Fine Dining Hostess",
+      "category": "waitstaff",
+      "subcategory": "hostess",
+      "glb_path": "models/waitstaff/waitress_06_hostess_menu.glb",
+      "outfit": "gown",
+      "hair": "glam_waves",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "menu",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#18181B",
+        "top": "#881337",
+        "bottom": "#881337",
+        "accent1": "#FBBF24",
+        "accent2": "#FFE4E6"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_07_bakery_server",
+      "name": "Bakery Counter Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_07_bakery_server.glb",
+      "outfit": "apron_shirt",
+      "hair": "twintails",
+      "hat": "beret",
+      "face_accessory": "blush",
+      "prop": "cake_stand",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#B45309",
+        "top": "#FDE68A",
+        "bottom": "#78350F",
+        "accent1": "#EA580C",
+        "accent2": "#FFFBEB",
+        "hat": "#EA580C"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_08_sun_terrace",
+      "name": "Sun Terrace Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_08_sun_terrace.glb",
+      "outfit": "apron_shirt",
+      "hair": "bob",
+      "hat": "visor",
+      "face_accessory": "none",
+      "prop": "silver_tray",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#1C1917",
+        "top": "#FFFFFF",
+        "bottom": "#1E3A8A",
+        "accent1": "#EAB308",
+        "accent2": "#FEF9C3",
+        "hat": "#EAB308"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_09_upscale_blazer",
+      "name": "Concierge Hostess",
+      "category": "waitstaff",
+      "subcategory": "hostess",
+      "glb_path": "models/waitstaff/waitress_09_upscale_blazer.glb",
+      "outfit": "suit",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "clipboard",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#4B5563",
+        "top": "#1E3A8A",
+        "bottom": "#1E3A8A",
+        "accent1": "#F59E0B",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_10_tea_house",
+      "name": "Tea House Server",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_10_tea_house.glb",
+      "outfit": "kimono",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "teacup",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#18181B",
+        "top": "#DB2777",
+        "bottom": "#BE185D",
+        "accent1": "#FBCFE8",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_11_brunch_server",
+      "name": "Sunday Brunch Waitress",
+      "category": "waitstaff",
+      "subcategory": "waitress",
+      "glb_path": "models/waitstaff/waitress_11_brunch_server.glb",
+      "outfit": "apron_shirt",
+      "hair": "ponytail",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "burger_plate",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#9A3412",
+        "top": "#FFF1F2",
+        "bottom": "#334155",
+        "accent1": "#FB7185",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "waitress_12_vip_captain",
+      "name": "VIP Floor Captain",
+      "category": "waitstaff",
+      "subcategory": "vip_server",
+      "glb_path": "models/waitstaff/waitress_12_vip_captain.glb",
+      "outfit": "waist_apron_vest",
+      "hair": "glam_waves",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "wine_bottle",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#1F2937",
+        "top": "#064E3B",
+        "bottom": "#022C22",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.15,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_01_green_hoodie_guy",
+      "name": "Everyday Patron (Green Hoodie)",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_01_green_hoodie_guy.glb",
+      "outfit": "hoodie",
+      "hair": "none",
+      "hat": "cap",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#3B281E",
+        "top": "#16A34A",
+        "bottom": "#1E293B",
+        "accent1": "#15803D",
+        "accent2": "#DCFCE7",
+        "hat": "#16A34A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_02_purple_teen",
+      "name": "Purple-Haired Teen",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_02_purple_teen.glb",
+      "outfit": "jacket_tee",
+      "hair": "fringe_crop",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.175,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#9333EA",
+        "top": "#2563EB",
+        "bottom": "#38BDF8",
+        "accent1": "#4338CA",
+        "accent2": "#E0E7FF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_03_yellow_sundress",
+      "name": "Yellow Sundress Diner",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_03_yellow_sundress.glb",
+      "outfit": "dress",
+      "hair": "bob",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "handbag",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#F59E0B",
+        "top": "#FACC15",
+        "bottom": "#FACC15",
+        "accent1": "#F97316",
+        "accent2": "#FEF08A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_04_denim_student",
+      "name": "College Denim Student",
+      "category": "customers",
+      "subcategory": "student",
+      "glb_path": "models/customers/cust_04_denim_student.glb",
+      "outfit": "jacket_tee",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "book_stack",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#1F2937",
+        "top": "#FFFFFF",
+        "bottom": "#1E293B",
+        "accent1": "#2563EB",
+        "accent2": "#EFF6FF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_05_flannel_worker",
+      "name": "Plaid Flannel Local",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_05_flannel_worker.glb",
+      "outfit": "jacket_tee",
+      "hair": "short_part",
+      "hat": "beanie",
+      "face_accessory": "beard",
+      "prop": "coffee_pot",
+      "height_m": 1.385,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#451A03",
+        "top": "#1F2937",
+        "bottom": "#1E3A8A",
+        "accent1": "#B91C1C",
+        "accent2": "#FEE2E2",
+        "hat": "#78350F"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_06_cozy_sweater",
+      "name": "Cozy Sweater Patron",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_06_cozy_sweater.glb",
+      "outfit": "sweater_vest",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "teacup",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#78350F",
+        "top": "#FEF3C7",
+        "bottom": "#4B5563",
+        "accent1": "#D97706",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_07_tracksuit_jogger",
+      "name": "Morning Jogger",
+      "category": "customers",
+      "subcategory": "sporty",
+      "glb_path": "models/customers/cust_07_tracksuit_jogger.glb",
+      "outfit": "jacket_tee",
+      "hair": "ponytail",
+      "hat": "visor",
+      "face_accessory": "none",
+      "prop": "smartphone",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#B45309",
+        "top": "#06B6D4",
+        "bottom": "#0E7490",
+        "accent1": "#EC4899",
+        "accent2": "#FFFFFF",
+        "hat": "#EC4899"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_08_artist_overalls",
+      "name": "Studio Artist",
+      "category": "customers",
+      "subcategory": "creative",
+      "glb_path": "models/customers/cust_08_artist_overalls.glb",
+      "outfit": "overalls",
+      "hair": "bob",
+      "hat": "beret",
+      "face_accessory": "blush",
+      "prop": "palette",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#EA580C",
+        "top": "#FFFFFF",
+        "bottom": "#1D4ED8",
+        "accent1": "#2563EB",
+        "accent2": "#DBEAFE",
+        "hat": "#DC2626"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_09_cardigan_shopper",
+      "name": "Weekend Mall Shopper",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_09_cardigan_shopper.glb",
+      "outfit": "jacket_tee",
+      "hair": "glam_waves",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "handbag",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#18181B",
+        "top": "#F43F5E",
+        "bottom": "#1F2937",
+        "accent1": "#FDA4AF",
+        "accent2": "#FFF1F2"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_10_polo_dad",
+      "name": "Suburban Polo Dad",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_10_polo_dad.glb",
+      "outfit": "sweater_vest",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "mustache",
+      "prop": "smartphone",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#5C3D2E",
+        "top": "#FFFFFF",
+        "bottom": "#D97706",
+        "accent1": "#15803D",
+        "accent2": "#DCFCE7"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_11_floral_mom",
+      "name": "Cheerful Mom",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_11_floral_mom.glb",
+      "outfit": "dress",
+      "hair": "ponytail",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "handbag",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#451A03",
+        "top": "#FB7185",
+        "bottom": "#FB7185",
+        "accent1": "#FBBF24",
+        "accent2": "#FFE4E6"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_12_skater_kid",
+      "name": "Street Skater",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_12_skater_kid.glb",
+      "outfit": "hoodie",
+      "hair": "spiky",
+      "hat": "beanie",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.316,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#18181B",
+        "top": "#F97316",
+        "bottom": "#1F2937",
+        "accent1": "#18181B",
+        "accent2": "#FFEDD5",
+        "hat": "#18181B"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_13_turtleneck_poet",
+      "name": "Cafe Poet",
+      "category": "customers",
+      "subcategory": "creative",
+      "glb_path": "models/customers/cust_13_turtleneck_poet.glb",
+      "outfit": "sweater_vest",
+      "hair": "curly",
+      "hat": "beret",
+      "face_accessory": "glasses_round",
+      "prop": "notepad",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#292524",
+        "top": "#18181B",
+        "bottom": "#27272A",
+        "accent1": "#7C3AED",
+        "accent2": "#EDE9FE",
+        "hat": "#4C1D95"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_14_trench_commuter",
+      "name": "Rainy Day Commuter",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_14_trench_commuter.glb",
+      "outfit": "coat_long",
+      "hair": "short_part",
+      "hat": "fedora",
+      "face_accessory": "none",
+      "prop": "umbrella",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#374151",
+        "top": "#D97706",
+        "bottom": "#1F2937",
+        "accent1": "#92400E",
+        "accent2": "#FEF3C7",
+        "hat": "#78350F"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_15_varsity_jock",
+      "name": "Varsity Captain",
+      "category": "customers",
+      "subcategory": "student",
+      "glb_path": "models/customers/cust_15_varsity_jock.glb",
+      "outfit": "jacket_tee",
+      "hair": "pompadour",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.32,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#111827",
+        "top": "#FFFFFF",
+        "bottom": "#1E3A8A",
+        "accent1": "#DC2626",
+        "accent2": "#FBBF24"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_16_pastel_hoodie",
+      "name": "Pastel Lavender Patron",
+      "category": "customers",
+      "subcategory": "casual",
+      "glb_path": "models/customers/cust_16_pastel_hoodie.glb",
+      "outfit": "hoodie",
+      "hair": "twintails",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "smartphone",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#C084FC",
+        "top": "#E9D5FF",
+        "bottom": "#4C1D95",
+        "accent1": "#A855F7",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_17_navy_businessman",
+      "name": "Corporate Businessman",
+      "category": "customers",
+      "subcategory": "office",
+      "glb_path": "models/customers/cust_17_navy_businessman.glb",
+      "outfit": "suit",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "briefcase",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#27272A",
+        "top": "#1E3A8A",
+        "bottom": "#1E3A8A",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_18_blazer_exec",
+      "name": "Executive Businesswoman",
+      "category": "customers",
+      "subcategory": "office",
+      "glb_path": "models/customers/cust_18_blazer_exec.glb",
+      "outfit": "suit",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "briefcase",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#18181B",
+        "top": "#334155",
+        "bottom": "#334155",
+        "accent1": "#0D9488",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_19_doctor_coat",
+      "name": "Hospital Doctor",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_19_doctor_coat.glb",
+      "outfit": "coat_long",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "clipboard",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#4B5563",
+        "top": "#FFFFFF",
+        "bottom": "#0284C7",
+        "accent1": "#0284C7",
+        "accent2": "#E0F2FE"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_20_nurse_scrubs",
+      "name": "Clinic Nurse",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_20_nurse_scrubs.glb",
+      "outfit": "uniform",
+      "hair": "ponytail",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "clipboard",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#3B281E",
+        "top": "#38BDF8",
+        "bottom": "#0284C7",
+        "accent1": "#FFFFFF",
+        "accent2": "#E0F2FE"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_21_police_officer",
+      "name": "City Police Officer",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_21_police_officer.glb",
+      "outfit": "uniform",
+      "hair": "short_part",
+      "hat": "cap",
+      "face_accessory": "mustache",
+      "prop": "none",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#111827",
+        "top": "#1E3A8A",
+        "bottom": "#172554",
+        "accent1": "#FBBF24",
+        "accent2": "#DBEAFE",
+        "hat": "#1E3A8A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_22_firefighter",
+      "name": "Off-Duty Firefighter",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_22_firefighter.glb",
+      "outfit": "uniform",
+      "hair": "fringe_crop",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#78350F",
+        "top": "#B91C1C",
+        "bottom": "#1F2937",
+        "accent1": "#FACC15",
+        "accent2": "#FEF2F2"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_23_mail_carrier",
+      "name": "Postal Mail Carrier",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_23_mail_carrier.glb",
+      "outfit": "uniform",
+      "hair": "short_part",
+      "hat": "cap",
+      "face_accessory": "none",
+      "prop": "clipboard",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#92400E",
+        "top": "#3B82F6",
+        "bottom": "#1E3A8A",
+        "accent1": "#EF4444",
+        "accent2": "#FFFFFF",
+        "hat": "#1D4ED8"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_24_builder_worker",
+      "name": "Construction Engineer",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_24_builder_worker.glb",
+      "outfit": "overalls",
+      "hair": "none",
+      "hat": "hardhat",
+      "face_accessory": "none",
+      "prop": "wrench",
+      "height_m": 1.37,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#1F2937",
+        "top": "#F97316",
+        "bottom": "#1E3A8A",
+        "accent1": "#1D4ED8",
+        "accent2": "#FFEDD5",
+        "hat": "#FACC15"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_25_architect",
+      "name": "Urban Architect",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_25_architect.glb",
+      "outfit": "suit",
+      "hair": "pompadour",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "clipboard",
+      "height_m": 1.32,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#18181B",
+        "top": "#475569",
+        "bottom": "#1E293B",
+        "accent1": "#F59E0B",
+        "accent2": "#F8FAFC"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_26_school_teacher",
+      "name": "High School Teacher",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_26_school_teacher.glb",
+      "outfit": "sweater_vest",
+      "hair": "bob",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "book_stack",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#7C2D12",
+        "top": "#FEF3C7",
+        "bottom": "#78350F",
+        "accent1": "#15803D",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_27_lab_scientist",
+      "name": "Research Scientist",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_27_lab_scientist.glb",
+      "outfit": "coat_long",
+      "hair": "spiky",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "magnifying_glass",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#E5E7EB",
+        "top": "#F8FAFC",
+        "bottom": "#334155",
+        "accent1": "#10B981",
+        "accent2": "#ECFDF5"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_28_airline_pilot",
+      "name": "Airline Captain",
+      "category": "customers",
+      "subcategory": "professional",
+      "glb_path": "models/customers/cust_28_airline_pilot.glb",
+      "outfit": "uniform",
+      "hair": "short_part",
+      "hat": "cap",
+      "face_accessory": "sunglasses",
+      "prop": "briefcase",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#374151",
+        "top": "#0F172A",
+        "bottom": "#0F172A",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF",
+        "hat": "#0F172A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_29_gamer_teen",
+      "name": "Headphone Gamer Teen",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_29_gamer_teen.glb",
+      "outfit": "hoodie",
+      "hair": "fringe_crop",
+      "hat": "headphones",
+      "face_accessory": "none",
+      "prop": "gamepad",
+      "height_m": 1.184,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#2563EB",
+        "top": "#18181B",
+        "bottom": "#334155",
+        "accent1": "#22C55E",
+        "accent2": "#DCFCE7",
+        "hat": "#22C55E"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_30_schoolgirl",
+      "name": "Academy Schoolgirl",
+      "category": "customers",
+      "subcategory": "student",
+      "glb_path": "models/customers/cust_30_schoolgirl.glb",
+      "outfit": "sweater_vest",
+      "hair": "twintails",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "book_stack",
+      "height_m": 1.15,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#3B281E",
+        "top": "#FFFFFF",
+        "bottom": "#1E3A8A",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_31_schoolboy",
+      "name": "Academy Schoolboy",
+      "category": "customers",
+      "subcategory": "student",
+      "glb_path": "models/customers/cust_31_schoolboy.glb",
+      "outfit": "suit",
+      "hair": "fringe_crop",
+      "hat": "cap",
+      "face_accessory": "none",
+      "prop": "book_stack",
+      "height_m": 1.173,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#1F2937",
+        "top": "#1E3A8A",
+        "bottom": "#334155",
+        "accent1": "#F59E0B",
+        "accent2": "#FFFFFF",
+        "hat": "#1E3A8A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_32_punk_teen",
+      "name": "Punk Rock Teen",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_32_punk_teen.glb",
+      "outfit": "jacket_tee",
+      "hair": "mohawk",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "guitar",
+      "height_m": 1.315,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#EC4899",
+        "top": "#FFFFFF",
+        "bottom": "#111827",
+        "accent1": "#18181B",
+        "accent2": "#FCE7F3"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_33_social_influencer",
+      "name": "Trendy Social Blogger",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_33_social_influencer.glb",
+      "outfit": "dress",
+      "hair": "glam_waves",
+      "hat": "beret",
+      "face_accessory": "star_shades",
+      "prop": "smartphone",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#F59E0B",
+        "top": "#F43F5E",
+        "bottom": "#F43F5E",
+        "accent1": "#FBBF24",
+        "accent2": "#FFE4E6",
+        "hat": "#F43F5E"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_34_afro_funk_teen",
+      "name": "Funky Afro Dancer",
+      "category": "customers",
+      "subcategory": "teen",
+      "glb_path": "models/customers/cust_34_afro_funk_teen.glb",
+      "outfit": "jacket_tee",
+      "hair": "afro",
+      "hat": "none",
+      "face_accessory": "sunglasses",
+      "prop": "none",
+      "height_m": 1.44,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#1C1917",
+        "top": "#FACC15",
+        "bottom": "#7C3AED",
+        "accent1": "#EA580C",
+        "accent2": "#FEF9C3"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_35_elderly_grandma",
+      "name": "Sweet Elderly Grandma",
+      "category": "customers",
+      "subcategory": "senior",
+      "glb_path": "models/customers/cust_35_elderly_grandma.glb",
+      "outfit": "dress",
+      "hair": "bun",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "cane",
+      "height_m": 1.349,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#CBD5E1",
+        "top": "#9F7AEA",
+        "bottom": "#78350F",
+        "accent1": "#D8B4FE",
+        "accent2": "#FAF5FF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_36_elderly_grandpa",
+      "name": "Retired Grandpa",
+      "category": "customers",
+      "subcategory": "senior",
+      "glb_path": "models/customers/cust_36_elderly_grandpa.glb",
+      "outfit": "sweater_vest",
+      "hair": "bald_sides",
+      "hat": "beret",
+      "face_accessory": "mustache",
+      "prop": "cane",
+      "height_m": 1.255,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#E2E8F0",
+        "top": "#FEF3C7",
+        "bottom": "#4B5563",
+        "accent1": "#92400E",
+        "accent2": "#FFFFFF",
+        "hat": "#78350F"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_37_retired_professor",
+      "name": "Retired Professor",
+      "category": "customers",
+      "subcategory": "senior",
+      "glb_path": "models/customers/cust_37_retired_professor.glb",
+      "outfit": "suit",
+      "hair": "bald_sides",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "book_stack",
+      "height_m": 1.22,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#F1F5F9",
+        "top": "#78350F",
+        "bottom": "#451A03",
+        "accent1": "#15803D",
+        "accent2": "#FEF3C7"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_38_granny_baker",
+      "name": "Cheerful Auntie Patron",
+      "category": "customers",
+      "subcategory": "senior",
+      "glb_path": "models/customers/cust_38_granny_baker.glb",
+      "outfit": "dress",
+      "hair": "curly",
+      "hat": "none",
+      "face_accessory": "blush",
+      "prop": "handbag",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#D1D5DB",
+        "top": "#0D9488",
+        "bottom": "#0F766E",
+        "accent1": "#F59E0B",
+        "accent2": "#CCFBF1"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_39_senior_tourist",
+      "name": "Senior Sightseer",
+      "category": "customers",
+      "subcategory": "senior",
+      "glb_path": "models/customers/cust_39_senior_tourist.glb",
+      "outfit": "jacket_tee",
+      "hair": "bald_sides",
+      "hat": "sunhat",
+      "face_accessory": "glasses_square",
+      "prop": "camera",
+      "height_m": 1.34,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#E5E7EB",
+        "top": "#FFFFFF",
+        "bottom": "#D97706",
+        "accent1": "#0284C7",
+        "accent2": "#E0F2FE",
+        "hat": "#FDE68A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_40_little_kid_cap",
+      "name": "Energetic Kid Patron",
+      "category": "customers",
+      "subcategory": "kid",
+      "glb_path": "models/customers/cust_40_little_kid_cap.glb",
+      "outfit": "overalls",
+      "hair": "fringe_crop",
+      "hat": "cap",
+      "face_accessory": "blush",
+      "prop": "none",
+      "height_m": 1.071,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#B45309",
+        "top": "#FACC15",
+        "bottom": "#2563EB",
+        "accent1": "#DC2626",
+        "accent2": "#FEF9C3",
+        "hat": "#DC2626"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_41_hawaiian_tourist",
+      "name": "Hawaiian Shirt Tourist",
+      "category": "customers",
+      "subcategory": "tourist",
+      "glb_path": "models/customers/cust_41_hawaiian_tourist.glb",
+      "outfit": "jacket_tee",
+      "hair": "short_part",
+      "hat": "sunhat",
+      "face_accessory": "sunglasses",
+      "prop": "camera",
+      "height_m": 1.34,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#78350F",
+        "top": "#FACC15",
+        "bottom": "#0284C7",
+        "accent1": "#F97316",
+        "accent2": "#FEF08A",
+        "hat": "#FDE68A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_42_backpacker",
+      "name": "World Backpacker",
+      "category": "customers",
+      "subcategory": "tourist",
+      "glb_path": "models/customers/cust_42_backpacker.glb",
+      "outfit": "jacket_tee",
+      "hair": "ponytail",
+      "hat": "cap",
+      "face_accessory": "none",
+      "prop": "camera",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#451A03",
+        "top": "#15803D",
+        "bottom": "#78350F",
+        "accent1": "#EA580C",
+        "accent2": "#DCFCE7",
+        "hat": "#15803D"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_43_cyclist",
+      "name": "City Road Cyclist",
+      "category": "customers",
+      "subcategory": "sporty",
+      "glb_path": "models/customers/cust_43_cyclist.glb",
+      "outfit": "uniform",
+      "hair": "none",
+      "hat": "hardhat",
+      "face_accessory": "sunglasses",
+      "prop": "none",
+      "height_m": 1.37,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#1F2937",
+        "top": "#EAB308",
+        "bottom": "#18181B",
+        "accent1": "#DC2626",
+        "accent2": "#FEF9C3",
+        "hat": "#DC2626"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_44_street_musician",
+      "name": "Acoustic Musician",
+      "category": "customers",
+      "subcategory": "creative",
+      "glb_path": "models/customers/cust_44_street_musician.glb",
+      "outfit": "jacket_tee",
+      "hair": "long_wavy",
+      "hat": "fedora",
+      "face_accessory": "none",
+      "prop": "guitar",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#292524",
+        "top": "#7C2D12",
+        "bottom": "#1E293B",
+        "accent1": "#D97706",
+        "accent2": "#FFEDD5",
+        "hat": "#451A03"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_45_painter_beret",
+      "name": "Watercolor Painter",
+      "category": "customers",
+      "subcategory": "creative",
+      "glb_path": "models/customers/cust_45_painter_beret.glb",
+      "outfit": "apron_shirt",
+      "hair": "bob",
+      "hat": "beret",
+      "face_accessory": "none",
+      "prop": "palette",
+      "height_m": 1.321,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#9333EA",
+        "top": "#F8FAFC",
+        "bottom": "#334155",
+        "accent1": "#06B6D4",
+        "accent2": "#CFFAFE",
+        "hat": "#7C3AED"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_46_photographer",
+      "name": "Street Photographer",
+      "category": "customers",
+      "subcategory": "creative",
+      "glb_path": "models/customers/cust_46_photographer.glb",
+      "outfit": "jacket_tee",
+      "hair": "short_part",
+      "hat": "beanie",
+      "face_accessory": "glasses_square",
+      "prop": "camera",
+      "height_m": 1.385,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#1F2937",
+        "top": "#334155",
+        "bottom": "#1E293B",
+        "accent1": "#10B981",
+        "accent2": "#ECFDF5",
+        "hat": "#334155"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_47_gardener",
+      "name": "Botanical Gardener",
+      "category": "customers",
+      "subcategory": "hobbyist",
+      "glb_path": "models/customers/cust_47_gardener.glb",
+      "outfit": "overalls",
+      "hair": "bun",
+      "hat": "sunhat",
+      "face_accessory": "blush",
+      "prop": "none",
+      "height_m": 1.42,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#5C3D2E",
+        "top": "#84CC16",
+        "bottom": "#365314",
+        "accent1": "#4D7C0F",
+        "accent2": "#ECFCCB",
+        "hat": "#FDE68A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_48_mariner_sailor",
+      "name": "Harbor Sailor",
+      "category": "customers",
+      "subcategory": "hobbyist",
+      "glb_path": "models/customers/cust_48_mariner_sailor.glb",
+      "outfit": "uniform",
+      "hair": "short_part",
+      "hat": "sailor",
+      "face_accessory": "beard",
+      "prop": "none",
+      "height_m": 1.285,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#374151",
+        "top": "#FFFFFF",
+        "bottom": "#1E3A8A",
+        "accent1": "#1D4ED8",
+        "accent2": "#FFFFFF",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_49_winter_scarf",
+      "name": "Winter Coat Traveler",
+      "category": "customers",
+      "subcategory": "seasonal",
+      "glb_path": "models/customers/cust_49_winter_scarf.glb",
+      "outfit": "coat_long",
+      "hair": "bob",
+      "hat": "beanie",
+      "face_accessory": "blush",
+      "prop": "teacup",
+      "height_m": 1.385,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#B45309",
+        "top": "#B91C1C",
+        "bottom": "#1F2937",
+        "accent1": "#FFFFFF",
+        "accent2": "#FEE2E2",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_50_summer_beach",
+      "name": "Summer Beachgoer",
+      "category": "customers",
+      "subcategory": "seasonal",
+      "glb_path": "models/customers/cust_50_summer_beach.glb",
+      "outfit": "jacket_tee",
+      "hair": "glam_waves",
+      "hat": "sunhat",
+      "face_accessory": "sunglasses",
+      "prop": "handbag",
+      "height_m": 1.34,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#F59E0B",
+        "top": "#06B6D4",
+        "bottom": "#FACC15",
+        "accent1": "#F43F5E",
+        "accent2": "#CFFAFE",
+        "hat": "#FDE68A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_51_bookworm",
+      "name": "Quiet Bookworm",
+      "category": "customers",
+      "subcategory": "hobbyist",
+      "glb_path": "models/customers/cust_51_bookworm.glb",
+      "outfit": "sweater_vest",
+      "hair": "ponytail",
+      "hat": "none",
+      "face_accessory": "glasses_round",
+      "prop": "book_stack",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#4C1D95",
+        "top": "#EDE9FE",
+        "bottom": "#312E81",
+        "accent1": "#6D28D9",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "cust_52_foodie_blogger",
+      "name": "Bistro Foodie Reviewer",
+      "category": "customers",
+      "subcategory": "foodie",
+      "glb_path": "models/customers/cust_52_foodie_blogger.glb",
+      "outfit": "jacket_tee",
+      "hair": "bob",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "smartphone",
+      "height_m": 1.25,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#EA580C",
+        "top": "#FFF7ED",
+        "bottom": "#1E293B",
+        "accent1": "#F97316",
+        "accent2": "#FFEDD5"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 1.0,
+        "tip_multiplier": 1.0,
+        "walk_speed_mult": 1.0,
+        "patience_mult": 1.0
+      }
+    },
+    {
+      "id": "vip_01_rich_mogul",
+      "name": "Rich Billionaire Mogul",
+      "category": "vips",
+      "subcategory": "tycoon",
+      "glb_path": "models/vips/vip_01_rich_mogul.glb",
+      "outfit": "tuxedo",
+      "hair": "none",
+      "hat": "tophat",
+      "face_accessory": "monocle",
+      "prop": "cane",
+      "height_m": 1.487,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#18181B",
+        "top": "#111827",
+        "bottom": "#111827",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF",
+        "hat": "#111827"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.0,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_02_movie_star",
+      "name": "Hollywood Movie Star",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_02_movie_star.glb",
+      "outfit": "coat_long",
+      "hair": "glam_waves",
+      "hat": "none",
+      "face_accessory": "star_shades",
+      "prop": "handbag",
+      "height_m": 1.287,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#FACC15",
+        "top": "#DC2626",
+        "bottom": "#111827",
+        "accent1": "#FBBF24",
+        "accent2": "#FEF2F2"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.8,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_03_food_critic",
+      "name": "Master Food Critic",
+      "category": "vips",
+      "subcategory": "critic",
+      "glb_path": "models/vips/vip_03_food_critic.glb",
+      "outfit": "suit",
+      "hair": "none",
+      "hat": "bowler",
+      "face_accessory": "glasses_round",
+      "prop": "clipboard",
+      "height_m": 1.428,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#451A03",
+        "top": "#78350F",
+        "bottom": "#451A03",
+        "accent1": "#D97706",
+        "accent2": "#FEF3C7",
+        "hat": "#451A03"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.5,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_04_city_mayor",
+      "name": "The City Mayor",
+      "category": "vips",
+      "subcategory": "official",
+      "glb_path": "models/vips/vip_04_city_mayor.glb",
+      "outfit": "suit",
+      "hair": "none",
+      "hat": "tophat_tall",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.57,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#374151",
+        "top": "#1E3A8A",
+        "bottom": "#172554",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF",
+        "hat": "#1E3A8A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.6,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_05_royal_queen",
+      "name": "Her Majesty The Queen",
+      "category": "vips",
+      "subcategory": "royalty",
+      "glb_path": "models/vips/vip_05_royal_queen.glb",
+      "outfit": "royal_robe",
+      "hair": "glam_waves",
+      "hat": "crown",
+      "face_accessory": "none",
+      "prop": "wand",
+      "height_m": 1.414,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#F59E0B",
+        "top": "#6B21A8",
+        "bottom": "#581C87",
+        "accent1": "#FBBF24",
+        "accent2": "#F3E8FF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.5,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_06_royal_king",
+      "name": "His Majesty The King",
+      "category": "vips",
+      "subcategory": "royalty",
+      "glb_path": "models/vips/vip_06_royal_king.glb",
+      "outfit": "royal_robe",
+      "hair": "curly",
+      "hat": "crown",
+      "face_accessory": "beard",
+      "prop": "wand",
+      "height_m": 1.428,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#E5E7EB",
+        "top": "#991B1B",
+        "bottom": "#7F1D1D",
+        "accent1": "#FBBF24",
+        "accent2": "#FEF2F2"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.5,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_07_pop_idol",
+      "name": "Superstar Pop Idol",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_07_pop_idol.glb",
+      "outfit": "dress",
+      "hair": "twintails",
+      "hat": "tiara",
+      "face_accessory": "blush",
+      "prop": "microphone",
+      "height_m": 1.33,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#F472B6",
+        "top": "#EC4899",
+        "bottom": "#DB2777",
+        "accent1": "#38BDF8",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.7,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_08_tech_founder",
+      "name": "Tech Visionary Founder",
+      "category": "vips",
+      "subcategory": "tycoon",
+      "glb_path": "models/vips/vip_08_tech_founder.glb",
+      "outfit": "sweater_vest",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "glasses_square",
+      "prop": "smartphone",
+      "height_m": 1.275,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#4B5563",
+        "top": "#18181B",
+        "bottom": "#1E3A8A",
+        "accent1": "#18181B",
+        "accent2": "#F8FAFC"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.9,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_09_michelin_inspector",
+      "name": "Golden Star Inspector",
+      "category": "vips",
+      "subcategory": "critic",
+      "glb_path": "models/vips/vip_09_michelin_inspector.glb",
+      "outfit": "suit",
+      "hair": "short_part",
+      "hat": "fedora",
+      "face_accessory": "glasses_round",
+      "prop": "golden_fork",
+      "height_m": 1.387,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#1F2937",
+        "top": "#334155",
+        "bottom": "#1E293B",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF",
+        "hat": "#334155"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.2,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_10_opera_diva",
+      "name": "Grand Opera Diva",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_10_opera_diva.glb",
+      "outfit": "gown",
+      "hair": "bun",
+      "hat": "tiara",
+      "face_accessory": "none",
+      "prop": "none",
+      "height_m": 1.463,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#18181B",
+        "top": "#047857",
+        "bottom": "#065F46",
+        "accent1": "#FBBF24",
+        "accent2": "#ECFDF5"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.6,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_11_world_champion",
+      "name": "World Champion Athlete",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_11_world_champion.glb",
+      "outfit": "uniform",
+      "hair": "spiky",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "trophy",
+      "height_m": 1.428,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#111827",
+        "top": "#1D4ED8",
+        "bottom": "#1E3A8A",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.5,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_12_fashion_icon",
+      "name": "Haute Couture Designer",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_12_fashion_icon.glb",
+      "outfit": "coat_long",
+      "hair": "bob",
+      "hat": "beret",
+      "face_accessory": "star_shades",
+      "prop": "handbag",
+      "height_m": 1.361,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#F8FAFC",
+        "top": "#FFFFFF",
+        "bottom": "#111827",
+        "accent1": "#111827",
+        "accent2": "#F43F5E",
+        "hat": "#111827"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.7,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_13_master_detective",
+      "name": "Famous Master Detective",
+      "category": "vips",
+      "subcategory": "special",
+      "glb_path": "models/vips/vip_13_master_detective.glb",
+      "outfit": "coat_long",
+      "hair": "short_part",
+      "hat": "fedora",
+      "face_accessory": "none",
+      "prop": "magnifying_glass",
+      "height_m": 1.387,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#5C3D2E",
+        "top": "#92400E",
+        "bottom": "#451A03",
+        "accent1": "#78350F",
+        "accent2": "#FEF3C7",
+        "hat": "#78350F"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.4,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_14_rockstar_legend",
+      "name": "Stadium Rockstar Legend",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_14_rockstar_legend.glb",
+      "outfit": "jacket_tee",
+      "hair": "spiky",
+      "hat": "none",
+      "face_accessory": "star_shades",
+      "prop": "guitar",
+      "height_m": 1.414,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#DC2626",
+        "top": "#18181B",
+        "bottom": "#111827",
+        "accent1": "#DC2626",
+        "accent2": "#FBBF24"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.8,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_15_duke_aristocrat",
+      "name": "Duke Aristocrat",
+      "category": "vips",
+      "subcategory": "royalty",
+      "glb_path": "models/vips/vip_15_duke_aristocrat.glb",
+      "outfit": "tuxedo",
+      "hair": "pompadour",
+      "hat": "tophat",
+      "face_accessory": "mustache",
+      "prop": "cane",
+      "height_m": 1.487,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#D1D5DB",
+        "top": "#4C1D95",
+        "bottom": "#1E1B4B",
+        "accent1": "#FBBF24",
+        "accent2": "#FFFFFF",
+        "hat": "#4C1D95"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.0,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_16_countess",
+      "name": "High Society Countess",
+      "category": "vips",
+      "subcategory": "royalty",
+      "glb_path": "models/vips/vip_16_countess.glb",
+      "outfit": "gown",
+      "hair": "glam_waves",
+      "hat": "sunhat",
+      "face_accessory": "none",
+      "prop": "handbag",
+      "height_m": 1.367,
+      "palette": {
+        "skin": "#FFDFC4",
+        "hair": "#B45309",
+        "top": "#BE185D",
+        "bottom": "#9D174D",
+        "accent1": "#FBBF24",
+        "accent2": "#FCE7F3",
+        "hat": "#FCE7F3"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.9,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_17_space_commander",
+      "name": "Lunar Space Commander",
+      "category": "vips",
+      "subcategory": "special",
+      "glb_path": "models/vips/vip_17_space_commander.glb",
+      "outfit": "uniform",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "none",
+      "prop": "trophy",
+      "height_m": 1.3,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#1F2937",
+        "top": "#F8FAFC",
+        "bottom": "#E2E8F0",
+        "accent1": "#EA580C",
+        "accent2": "#1D4ED8"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.0,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_18_stage_magician",
+      "name": "Grand Illusionist",
+      "category": "vips",
+      "subcategory": "special",
+      "glb_path": "models/vips/vip_18_stage_magician.glb",
+      "outfit": "royal_robe",
+      "hair": "short_part",
+      "hat": "tophat",
+      "face_accessory": "mustache",
+      "prop": "wand",
+      "height_m": 1.473,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#18181B",
+        "top": "#111827",
+        "bottom": "#111827",
+        "accent1": "#DC2626",
+        "accent2": "#FFFFFF",
+        "hat": "#111827"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.5,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_19_esports_champ",
+      "name": "Esports World Champ",
+      "category": "vips",
+      "subcategory": "celebrity",
+      "glb_path": "models/vips/vip_19_esports_champ.glb",
+      "outfit": "uniform",
+      "hair": "fringe_crop",
+      "hat": "cat_headset",
+      "face_accessory": "none",
+      "prop": "gamepad",
+      "height_m": 1.338,
+      "palette": {
+        "skin": "#F4C29F",
+        "hair": "#38BDF8",
+        "top": "#0F172A",
+        "bottom": "#1E293B",
+        "accent1": "#06B6D4",
+        "accent2": "#FBBF24",
+        "hat": "#0F172A"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.6,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_20_art_collector",
+      "name": "Gallery Art Patron",
+      "category": "vips",
+      "subcategory": "tycoon",
+      "glb_path": "models/vips/vip_20_art_collector.glb",
+      "outfit": "suit",
+      "hair": "curly",
+      "hat": "beret",
+      "face_accessory": "glasses_round",
+      "prop": "palette",
+      "height_m": 1.347,
+      "palette": {
+        "skin": "#8D5524",
+        "hair": "#1C1917",
+        "top": "#065F46",
+        "bottom": "#064E3B",
+        "accent1": "#F59E0B",
+        "accent2": "#ECFDF5",
+        "hat": "#065F46"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.7,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_21_sheikh_magnate",
+      "name": "Royal Magnate",
+      "category": "vips",
+      "subcategory": "tycoon",
+      "glb_path": "models/vips/vip_21_sheikh_magnate.glb",
+      "outfit": "thobe",
+      "hair": "none",
+      "hat": "ghutra",
+      "face_accessory": "beard",
+      "prop": "cane",
+      "height_m": 1.323,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#1C1917",
+        "top": "#FFFFFF",
+        "bottom": "#FFFFFF",
+        "accent1": "#FBBF24",
+        "accent2": "#FEF9C3",
+        "hat": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.4,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_22_cyber_inventor",
+      "name": "Future Tech Inventor",
+      "category": "vips",
+      "subcategory": "special",
+      "glb_path": "models/vips/vip_22_cyber_inventor.glb",
+      "outfit": "coat_long",
+      "hair": "spiky",
+      "hat": "none",
+      "face_accessory": "cyber_visor",
+      "prop": "wrench",
+      "height_m": 1.387,
+      "palette": {
+        "skin": "#FAD7BE",
+        "hair": "#E2E8F0",
+        "top": "#1E293B",
+        "bottom": "#0F172A",
+        "accent1": "#06B6D4",
+        "accent2": "#CFFAFE"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 2.8,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_23_gourmet_star",
+      "name": "Celebrity Chef & Host",
+      "category": "vips",
+      "subcategory": "critic",
+      "glb_path": "models/vips/vip_23_gourmet_star.glb",
+      "outfit": "chef_coat",
+      "hair": "pompadour",
+      "hat": "none",
+      "face_accessory": "sunglasses",
+      "prop": "golden_fork",
+      "height_m": 1.36,
+      "palette": {
+        "skin": "#E6AC84",
+        "hair": "#FACC15",
+        "top": "#18181B",
+        "bottom": "#111827",
+        "accent1": "#F97316",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.1,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    },
+    {
+      "id": "vip_24_secret_agent",
+      "name": "00-VIP Secret Agent",
+      "category": "vips",
+      "subcategory": "special",
+      "glb_path": "models/vips/vip_24_secret_agent.glb",
+      "outfit": "tuxedo",
+      "hair": "short_part",
+      "hat": "none",
+      "face_accessory": "earpiece",
+      "prop": "briefcase",
+      "height_m": 1.3,
+      "palette": {
+        "skin": "#C68658",
+        "hair": "#111827",
+        "top": "#09090B",
+        "bottom": "#09090B",
+        "accent1": "#38BDF8",
+        "accent2": "#FFFFFF"
+      },
+      "gameplay_stats": {
+        "spawn_weight": 0.25,
+        "tip_multiplier": 3.0,
+        "walk_speed_mult": 0.95,
+        "patience_mult": 0.85
+      }
+    }
+  ]
+}
