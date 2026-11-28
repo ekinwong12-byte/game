@@ -448,6 +448,65 @@ func _grid_footprint(r: Rect2, ok: bool) -> void:
 	_grid_mat.set_shader_parameter("fp_color", Color(0.3, 0.95, 0.45, 0.3) if ok else Color(1.0, 0.3, 0.25, 0.32))
 
 
+# ================================================================== picking
+## The placed item under a screen point, judged by what you see: each item's on-screen
+## outline (its 3D bounds projected to the screen) plus a finger-sized margin. Smaller items
+## win over bigger ones underneath them, and rugs only win when nothing else is there.
+func pick_item(screen: Vector2) -> Dictionary:
+	var cam: Camera3D = game.camera
+	var pad := 18.0 * (1.8 if _touch else 1.0)
+	var best: Dictionary = {}
+	var best_score := INF
+	for r in game.placed:
+		var n: Node3D = r.get("node")
+		if not is_instance_valid(n):
+			continue
+		var box := _screen_box(n, cam)
+		if box.size == Vector2.ZERO or not box.grow(pad).has_point(screen):
+			continue
+		var score := box.get_area()
+		if Catalog.item(r.id).kind == "rug":
+			score = score * 20.0 + 1e6
+		if not box.has_point(screen):
+			score += 2e5   # only inside the finger margin
+		if score < best_score:
+			best_score = score
+			best = r
+	if best.is_empty():
+		return game.item_at(_ground_point(screen))
+	return best
+
+
+func _screen_box(n: Node3D, cam: Camera3D) -> Rect2:
+	var aabb: AABB
+	if n.has_meta("pick_aabb"):
+		aabb = n.get_meta("pick_aabb")
+	else:
+		var first := true
+		var inv := n.global_transform.affine_inverse()
+		for mi in n.find_children("*", "MeshInstance3D", true, false):
+			if not mi.visible or mi.mesh == null or mi.mesh is PlaneMesh:
+				continue   # skip contact shadows and other flat helpers
+			var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+			aabb = b if first else aabb.merge(b)
+			first = false
+		if first:
+			return Rect2()
+		n.set_meta("pick_aabb", aabb)
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for i in 8:
+		var w: Vector3 = n.global_transform * aabb.get_endpoint(i)
+		if cam.is_position_behind(w):
+			continue
+		var sp := cam.unproject_position(w)
+		lo = lo.min(sp)
+		hi = hi.max(sp)
+	if lo.x == INF:
+		return Rect2()
+	return Rect2(lo, hi - lo)
+
+
 # ===================================================================== dragging
 ## Swipe to move: drag the item being placed, or drag a selected item to move it.
 var _drag_on := false        # a drag gesture that belongs to build mode
@@ -490,7 +549,7 @@ func _input(event: InputEvent) -> void:
 		var g := _ground_point(pos)
 		if ghost and _footprint_rect(ghost_pos, ghost.rotation.y).grow(0.6).has_point(Vector2(g.x, g.z)):
 			_drag_on = true
-		elif ghost == null and not selected.is_empty() and game.item_at(g) == selected:
+		elif ghost == null and not selected.is_empty() and pick_item(pos) == selected:
 			_drag_on = true
 			_drag_item = selected
 		TouchScroll.capture = _drag_on
@@ -636,7 +695,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				else:
 					_nudge()
 		else:
-			_select(game.item_at(_ground_point(event.position)))
+			_select(pick_item(event.position))
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
