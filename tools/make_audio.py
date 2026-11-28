@@ -265,4 +265,55 @@ pops = highpass(pops, 3000)  # FFT filtering is circular, so the loop stays seam
 wobble = 1 + 0.25 * np.sin(2 * np.pi * 0.5 * np.arange(n) / SR)
 mono((base + pops * 0.6) * wobble, "sizzle", 0.5)
 
+# ------------------------------------------------------------ ambience loops
+def loop_ogg(sig, name, peak=0.6):
+    mono(sig, name, peak)
+
+
+# rain: dense filtered noise with soft droplet ticks (circular filtering keeps it seamless)
+n = 6 * SR
+rain = lowpass(highpass(rng.standard_normal(n), 400), 6000) * 0.6
+drops = np.zeros(n)
+di = rng.integers(0, n, size=2500)
+drops[di] = rng.uniform(-1, 1, size=len(di))
+rain += highpass(drops, 2500) * 0.5
+loop_ogg(rain * (1 + 0.15 * np.sin(2 * np.pi * np.arange(n) / n * 3)), "rain", 0.55)
+
+# thunder: low rumbling noise with a crack at the start
+n = int(4.5 * SR)
+t = np.arange(n) / SR
+rumble = lowpass(rng.standard_normal(n), 160) * (np.exp(-t * 0.9) * (1 + 0.6 * np.sin(t * 7)))
+crack = highpass(rng.standard_normal(n), 900) * np.exp(-t * 14) * 0.5
+mono(rumble * 2.5 + crack, "thunder", 0.8)
+
+# birdsong: chirps made of quick frequency sweeps, scattered over an 8 s loop
+n = 8 * SR
+birds = np.zeros(n)
+for _ in range(26):
+    start = rng.integers(0, n - SR)
+    f0 = rng.uniform(2600, 4200)
+    for k in range(rng.integers(2, 5)):
+        ln = int(rng.uniform(0.05, 0.11) * SR)
+        tt = np.arange(ln) / SR
+        sweep = f0 * (1 + rng.uniform(-0.35, 0.35) * tt / tt[-1])
+        ph = 2 * np.pi * np.cumsum(sweep) / SR
+        chirp = np.sin(ph) * np.sin(np.pi * tt / tt[-1]) ** 2
+        o = start + int(k * 0.13 * SR)
+        birds[o:o + ln] += chirp * rng.uniform(0.3, 1.0)
+loop_ogg(birds, "birds", 0.4)
+
+# crickets: pulsed high tones, two insects slightly out of step
+n = 6 * SR
+t = np.arange(n) / SR
+crickets = np.zeros(n)
+for f, rate, ph0 in [(4400, 2.1, 0.0), (4900, 2.6, 1.3)]:
+    pulse = (np.sin(2 * np.pi * rate * t + ph0) > 0.3) * (np.sin(2 * np.pi * 30 * t) > 0)
+    crickets += np.sin(2 * np.pi * f * t) * lowpass(pulse.astype(float), 400)
+loop_ogg(crickets, "crickets", 0.3)
+
+# wind: slowly swelling filtered noise
+n = 8 * SR
+wind = lowpass(rng.standard_normal(n), 500) * (0.6 + 0.4 * np.sin(2 * np.pi * np.arange(n) / n * 2))
+loop_ogg(wind, "wind", 0.5)
+
 print(f"music loop: {LENGTH:.1f}s, {N_BARS} bars at {BPM:.0f} BPM; sound effects written")

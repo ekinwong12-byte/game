@@ -36,6 +36,36 @@ hat, face accessory and the prop in their hand.
 `animate_character()`) but builds rigged characters, so `animate_character()` drives
 their skeletal walk and idle cycles every frame.
 
+## Day, night, seasons and weather
+
+- **Day and night:** the sun rises in the east, crosses the sky (shadows move with it)
+  and sets in the west. Mornings are pink, evenings golden, then the night turns
+  moonlit blue. Ceiling lights, street lamps, car headlights, floor lamps and fairy lights
+  switch on after dark.
+- **Seasons:** each season lasts 3 days, cycling Spring, Summer, Autumn, Winter.
+  - **Spring:** blossoming trees, flower beds and drifting petals.
+  - **Summer:** lush green, an ice-cream cart on the sidewalk, and crickets at night.
+  - **Autumn:** orange and red trees, falling leaves and pumpkins.
+  - **Winter:** snow-covered ground, bare trees, snow-capped pines and a snowman.
+- **Weather:** each day rolls a weather from its season: sunny, cloudy, rain,
+  thunderstorm (with lightning and thunder), fog or snow. Each comes with its own
+  sounds: rain, wind, birdsong and crickets.
+
+| Weather | Effect |
+| --- | --- |
+| Sunny | +15% guests |
+| Cloudy | normal day |
+| Rain | -15% guests, but they're more patient and tip a little more |
+| Thunderstorm | -30% guests, patient guests, +10% tips |
+| Fog | -10% guests |
+| Snow | -20% guests, patient guests, +15% tips |
+
+- The end-of-day summary shows **tomorrow's forecast**. In winter and autumn the Dish of
+  the Day leans toward hot dishes, and in spring and summer toward lighter ones.
+- **Neighborhood:** a street with traffic, a sidewalk with lamps and benches, houses,
+  a garden patio with parasols, and a service alley behind the kitchen. Guests walk in
+  along the sidewalk. Zoom out with the mouse wheel to see it all.
+
 ## Controls
 
 | Input | Action |
@@ -128,7 +158,7 @@ them tip more and brings more of them in.
   the whole group walks out.
 - The **star rating** goes up when guests are served quickly and down when they
   leave angry. A higher rating brings more guests.
-- Each day runs from 09:00 to 21:00 (five minutes). At closing time you pay
+- Each day runs from 07:00 to 23:00 (six minutes). At closing time you pay
   **rent and staff wages**, and an **end-of-day summary** shows guests served and
   lost, VIPs, sales, tips, costs, your rating change and the day's profit.
 - **Click a table with dirty plates** to clear it yourself when the waiters are busy.
@@ -187,6 +217,8 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/ui_panels.gd`: title screen, speed controls, settings, character cards, Guestbook, Branches and tutorial hints
 - `scripts/events.gd`: the random daily events
 - `scripts/camera_rig.gd`: camera zoom and pan
+- `scripts/neighborhood.gd`: the street, traffic, houses, garden, trees and seasonal props
+- `scripts/weather.gd`: seasons, daily weather, rain, snow, leaf and petal particles, lightning, fog and ambient sounds
 - `tools/make_audio.py`: synthesizes the music and all sound effects (`python3 tools/make_audio.py`, needs numpy and ffmpeg)
 
 ## Credits
@@ -199,5 +231,6 @@ The 3D art comes from the Godot Asset Library and is CC0, made by
 
 - **KayKit Restaurant Bits** (`addons/kaykit_restaurant_bits`)
 - **KayKit Furniture Bits** (`addons/kaykit_furniture_bits`), used for the decorations
+- **KayKit City Builder Bits** (`addons/kaykit_city_builder_bits`), used for the street, cars, lamps and houses
 - **KayKit Character Pack: Adventurers** (`addons/kaykit_character_pack_adventures`).
   The game restyles these characters into chefs, waiters and guests.

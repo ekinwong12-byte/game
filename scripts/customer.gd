@@ -13,6 +13,7 @@ var _timer := 0.0
 var _food: Node3D
 var _icon: Node3D
 var _bob := 0.0
+var from_x := 34.0        # where on the sidewalk this guest came from (and will leave to)
 
 
 func begin(g, p: Party, i: int, entry: Dictionary) -> void:
@@ -22,7 +23,7 @@ func begin(g, p: Party, i: int, entry: Dictionary) -> void:
 	base_speed = randf_range(2.5, 2.9)
 	setup_character(entry)
 	arrived.connect(_on_arrived)
-	walk([game.DOOR_OUT + Vector3(1.1 * i, 0, 0.5 if i % 2 else -0.5)])
+	walk(game.arrival_path(i, from_x))
 
 
 func _process(delta: float) -> void:
@@ -142,6 +143,8 @@ func leave(angry: bool) -> void:
 		speed = 3.3 * float(stats.walk_speed_mult)
 		react("storm")
 	if position.x < 11.0:  # inside the restaurant: walk out along the aisles
-		walk(game.route(position, game.ENTRY) + [game.DOOR_OUT, game.SPAWN])
+		walk(game.route(position, game.ENTRY) + game.exit_path(self))
+	elif position.z > 9.0:  # still on the sidewalk: just carry on
+		walk([Vector3(from_x, 0, position.z)])
 	else:
-		walk([game.SPAWN + Vector3(0, 0, randf_range(-0.8, 0.8))])
+		walk(game.exit_path(self))

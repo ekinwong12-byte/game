@@ -11,7 +11,7 @@ const HINTS := [
 	{"when": "queue", "text": "A queue is forming outside! Buy a New Table from the bar below to seat more guests."},
 	{"when": "decor_money", "text": "Open the Decor Shop: decorations add ambience, so guests wait longer, tip more and visit more often."},
 	{"when": "controls", "text": "Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!"},
-	{"when": "evening", "text": "At 21:00 you pay rent and wages, then see the day's results. The game autosaves all the time."},
+	{"when": "evening", "text": "At 23:00 you pay rent and wages, then see the day's results and tomorrow's weather. The game autosaves all the time."},
 ]
 
 var game
@@ -275,7 +275,7 @@ func _build_card() -> void:
 	var sb: StyleBoxFlat = game._style(Color(0.13, 0.09, 0.07, 0.94), 14, Color("e0a84a"))
 	sb.set_content_margin_all(14)
 	card.add_theme_stylebox_override("panel", sb)
-	card.position = Vector2(16, 250)
+	card.position = Vector2(16, 285)
 	card.custom_minimum_size = Vector2(280, 0)
 	card.visible = false
 	game.hud.add_child(card)

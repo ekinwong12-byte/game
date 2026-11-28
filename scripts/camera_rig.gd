@@ -6,7 +6,7 @@ extends Camera3D
 const HOME_FOCUS := Vector3(0.6, 0, 1.6)
 const HOME_OFFSET := Vector3(3.4, 26, 23.4)   # from the focus point to the camera
 const ZOOM_MIN := 0.38
-const ZOOM_MAX := 1.15
+const ZOOM_MAX := 1.9
 const PAN_LIMIT := Vector2(16, 12)
 
 var focus := HOME_FOCUS

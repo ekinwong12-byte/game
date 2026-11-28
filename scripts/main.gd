@@ -19,7 +19,9 @@ const AISLES := [-2.8, 3.6, 9.7]
 const LANES := [-10.6, -3.5, 3.5, 10.6]
 const ENTRY := Vector3(10.6, 0, 4)
 const DOOR_OUT := Vector3(13.6, 0, 4)
-const SPAWN := Vector3(23, 0, 4)
+const SPAWN := Vector3(34, 0, 12.3)
+const SIDEWALK_Z := 12.3
+const PATH_X := 24.5
 const WAITER_HOMES := [Vector3(-1.2, 0, -2.9), Vector3(1.2, 0, -2.9), Vector3(-5.5, 0, -2.9), Vector3(5.5, 0, -2.9)]
 const MAX_QUEUE := 3
 
@@ -31,7 +33,9 @@ const DISHES := {
 	"dinner": {"name": "Steak Dinner", "model": "food_dinner", "price": 30, "cook": 7.0, "unlock": 400},
 	"ham": {"name": "Glazed Ham", "model": "food_ingredient_ham_cooked", "price": 38, "cook": 8.5, "unlock": 700},
 }
-const DAY_LENGTH := 300.0  # five real minutes from 09:00 to 21:00
+const DAY_LENGTH := 360.0  # six real minutes from 07:00 to 23:00
+const OPEN_HOUR := 7.0
+const CLOSE_HOUR := 23.0
 const AUTOSAVE_EVERY := 10.0
 const VIP_MULT := 2.2
 const TRAIN_COST := [0, 100, 200, 350, 550]   # cost to train from level N to N+1
@@ -90,6 +94,11 @@ var power_out := false
 var events: EventDirector
 var ui: UIPanels
 var corner_row: HBoxContainer
+var neighborhood: Neighborhood
+var weather: WeatherSystem
+var ground_mat: StandardMaterial3D
+var _saved_weather := ["", ""]
+var _ceiling_lights: Array = []
 
 var camera: CameraRig
 var hud: CanvasLayer
@@ -116,6 +125,10 @@ func _ready() -> void:
 	_build_environment()
 	_build_room()
 	_build_kitchen()
+	neighborhood = Neighborhood.new()
+	add_child(neighborhood)
+	neighborhood.build(self)
+	_build_ceiling_lights()
 	var loaded := false
 	if not demo and not "--new" in args:
 		loaded = _load_game()
@@ -133,6 +146,12 @@ func _ready() -> void:
 	add_child(ui)
 	ui.setup(self)
 	_build_audio()
+	weather = WeatherSystem.new()
+	add_child(weather)
+	weather.setup(self)
+	weather.begin_day(_saved_weather[0], _saved_weather[1])
+	if not loaded:
+		special_dish = _pick_special()
 	events = EventDirector.new()
 	events.game = self
 	add_child(events)
@@ -159,7 +178,28 @@ func all_actors() -> Array:
 
 func _reset_today() -> void:
 	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
-	special_dish = unlocked.pick_random()
+	special_dish = _pick_special()
+
+
+## Seasonal comfort food: hot dishes in winter and autumn, lighter ones in spring and summer.
+func _pick_special() -> String:
+	if weather == null:
+		return unlocked.pick_random()
+	var likes: Array = {"Winter": ["stew", "ham", "dinner"], "Autumn": ["stew", "dinner", "ham"],
+		"Spring": ["veggie", "mash", "burger"], "Summer": ["veggie", "burger", "mash"]}[weather.season()]
+	var pool: Array = unlocked.filter(func(d): return d in likes)
+	return (pool if not pool.is_empty() and randf() < 0.75 else unlocked).pick_random()
+
+
+func _build_ceiling_lights() -> void:
+	for p in [Vector3(-6, 4.6, 0.5), Vector3(6, 4.6, 0.5), Vector3(-6, 4.6, 7), Vector3(6, 4.6, 7), Vector3(0, 4.6, -7)]:
+		var l := OmniLight3D.new()
+		l.light_color = Color("ffd9a8")
+		l.omni_range = 10.0
+		l.light_energy = 0.0
+		add_child(l)
+		l.position = p
+		_glows.append({"light": l, "max": 1.1})
 
 
 # ============================================================ asset helpers
@@ -228,9 +268,9 @@ func _build_environment() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(120, 120)
 	ground.mesh = pm
-	var gm := StandardMaterial3D.new()
-	gm.albedo_color = Color("7fae62")
-	ground.material_override = gm
+	ground_mat = StandardMaterial3D.new()
+	ground_mat.albedo_color = Color("7fae62")
+	ground.material_override = ground_mat
 	ground.position.y = -0.05
 	add_child(ground)
 
@@ -423,6 +463,19 @@ func route(from: Vector3, to: Vector3) -> Array:
 	return pts
 
 
+## Sidewalk -> garden path -> front door.
+func arrival_path(i: int, from_x: float) -> Array:
+	var off := 0.45 * (i % 2) - 0.2
+	return [Vector3(PATH_X + off, 0, SIDEWALK_Z + off), Vector3(PATH_X + off, 0, 4.6 + off),
+		DOOR_OUT + Vector3(1.1 * i, 0, 0.5 if i % 2 else -0.5)]
+
+
+## Front door -> garden path -> along the sidewalk and away.
+func exit_path(c: Node3D) -> Array:
+	var away: float = c.from_x if absf(c.from_x) > 1.0 else 36.0
+	return [DOOR_OUT, Vector3(PATH_X, 0, 4.4), Vector3(PATH_X, 0, SIDEWALK_Z), Vector3(away, 0, SIDEWALK_Z + randf_range(-0.4, 0.4))]
+
+
 func _queue_spot(party_i: int, member_i: int) -> Vector3:
 	return DOOR_OUT + Vector3(1.4 + party_i * 3.2 + (member_i % 2) * 1.1, 0, -0.55 + (member_i / 2) * 1.1)
 
@@ -471,6 +524,11 @@ func _spawn_interval() -> float:
 	if is_rush():
 		base *= 0.7
 	base *= event_spawn_mult
+	if weather:
+		base /= weather.effect("guests")
+	var h := hour()
+	if h < 8.0 or h > 22.0:
+		base *= 1.8  # quiet early mornings and late nights
 	return base * randf_range(0.7, 1.3)
 
 
@@ -485,13 +543,15 @@ func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 	var p := Party.new()
 	p.vip = vip
 	var used: Array = []
+	var side := 1.0 if randf() < 0.7 else -1.0   # most guests come along the sidewalk from the right
 	for i in n:
 		var entry: Dictionary = forced[i] if i < forced.size() else \
 			factory.pick_entry("vips" if p.vip else "customers", true, used, guestbook)
 		used.append(entry.get("id", ""))
 		var c := Customer.new()
 		add_child(c)
-		c.position = SPAWN + Vector3(1.2 * i, 0, randf_range(-0.6, 0.6))
+		c.position = Vector3(side * (34.0 + 1.3 * i) if side > 0 else -30.0 - 1.3 * i, 0, SIDEWALK_Z + randf_range(-0.5, 0.5))
+		c.from_x = c.position.x
 		c.begin(self, p, i, entry)
 		p.members.append(c)
 		customers.append(c)
@@ -582,7 +642,7 @@ func member_finished(c: Customer) -> void:
 	for m in p.members:
 		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0)
 			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0) * (1.0 + 0.1 * prestige_stars))
-		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * (1.0 + 0.03 * ambience())))
+		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * (1.0 + 0.03 * ambience()) * weather.effect("tips")))
 		total += price + tip
 		tips += tip
 		var review: float = 3.0 + 2.0 * m.patience
@@ -724,15 +784,26 @@ func ambience() -> int:
 
 ## How fast patience drains (lower is better): ambience calms guests down.
 func patience_mult() -> float:
-	return 1.0 / ((1.0 + 0.05 * ambience()) * (1.0 + 0.04 * prestige_stars))
+	var w: float = weather.effect("patience") if weather else 1.0
+	return w / ((1.0 + 0.05 * ambience()) * (1.0 + 0.04 * prestige_stars))
 
 
 func queue_mult() -> float:
 	return patience_mult() * (0.6 if "lounge" in decor_owned else 1.0)
 
 
+func hour() -> float:
+	return OPEN_HOUR + day_clock / DAY_LENGTH * (CLOSE_HOUR - OPEN_HOUR)
+
+
+## 0 in daylight, 1 at night (early dawn is a little dark too).
+func night_amount() -> float:
+	var h := hour()
+	return clampf(smoothstep(19.3, 21.0, h) + (1.0 - smoothstep(6.5, 8.0, h)) * 0.6, 0.0, 1.0)
+
+
 func rush_name() -> String:
-	var h := 9.0 + day_clock / DAY_LENGTH * 12.0
+	var h := hour()
 	if h >= 11.5 and h < 13.5:
 		return "Lunch rush"
 	if h >= 18.0 and h < 20.0:
@@ -752,21 +823,36 @@ func _update_rush() -> void:
 	_was_rush = rush
 
 
-## Golden hour and dusk as the day goes on; lamps and fairy lights come on in the evening.
+## A full day: pink sunrise, bright noon with moving shadows, golden hour, dusk and moonlit night.
+## The weather then tints it (clouds, fog, lightning). Lamps and lights glow after dark.
 func _update_daylight() -> void:
-	var f := day_clock / DAY_LENGTH
-	var eve := smoothstep(0.55, 0.85, f)
-	var dusk := smoothstep(0.82, 1.0, f)
-	env.background_color = Color("9ccbe6").lerp(Color("f2b48c"), eve).lerp(Color("4a5688"), dusk)
-	env.ambient_light_energy = lerpf(lerpf(0.45, 0.4, eve), 0.32, dusk)
-	sun.light_color = Color("fff4e2").lerp(Color("ffb878"), eve).lerp(Color("c9a0d8"), dusk)
-	sun.light_energy = lerpf(lerpf(0.85, 0.7, eve), 0.4, dusk)
-	var glow := 0.15 + 0.85 * smoothstep(0.45, 0.8, f)
+	var h := hour()
+	var night := night_amount()
+	var golden := maxf(1.0 - absf(h - 7.3) / 1.4, 0.0) + maxf(1.0 - absf(h - 19.2) / 1.8, 0.0)
+	golden = clampf(golden, 0.0, 1.0) * (1.0 - night * 0.6)
+	# the sun travels from east (morning) to west (evening); at night a moon takes over
+	var t := clampf((h - 6.0) / 14.0, 0.0, 1.0)
+	var elev := maxf(sin(t * PI) * 62.0, 12.0)
+	var yaw := lerpf(105.0, -75.0, t)
+	if night > 0.55:
+		elev = 48.0
+		yaw = 25.0
+	sun.rotation_degrees = Vector3(-elev, yaw, 0)
+	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
+	env.background_color = day_sky.lerp(Color("1b2440"), night)
+	env.ambient_light_color = Color("fff1dc").lerp(Color("8fa0d0"), night)
+	env.ambient_light_energy = lerpf(0.45, 0.2, night)
+	sun.light_color = Color("fff4e2").lerp(Color("ffb070"), golden).lerp(Color("9db4ff"), night)
+	sun.light_energy = lerpf(lerpf(0.85, 0.65, golden), 0.28, night)
+	weather.apply_atmosphere(env, sun)
+	var glow := clampf(night * 1.15 + golden * 0.25 + weather.effect("clouds") * 0.2, 0.0, 1.0)
 	for g in _glows:
 		if g.has("light"):
 			g.light.light_energy = g.max * glow
+		elif g.get("steady", false):
+			g.material.emission_energy_multiplier = g.max * glow
 		else:
-			g.material.emission_energy_multiplier = g.max * glow * (0.7 + 0.3 * sin(_time * 2.5 + g.phase))
+			g.material.emission_energy_multiplier = g.max * (0.1 + 0.9 * glow) * (0.7 + 0.3 * sin(_time * 2.5 + g.phase))
 
 
 # ================================================================= goals
@@ -818,10 +904,16 @@ func _end_day() -> void:
 	if debt_days >= BANKRUPT_DAYS and not demo:
 		_show_bankrupt()
 		return
+	var old_season := weather.season()
 	_show_summary(costs, net)
 	day += 1
+	weather.begin_day()
 	_reset_today()  # the summary has already been built from today's numbers
 	_save_game()
+	if weather.season() != old_season:
+		_pending_banner = "%s has arrived! %s" % [weather.season(), {"Spring": "Blossoms and spring showers.",
+			"Summer": "Long sunny days and the odd thunderstorm.", "Autumn": "Falling leaves, rain and misty mornings.",
+			"Winter": "Snow is falling. Guests crave hot dishes."}[weather.season()]]
 
 
 func _show_summary(costs: int, net: int) -> void:
@@ -849,12 +941,17 @@ func _show_summary(costs: int, net: int) -> void:
 		["Rent", "-$%d" % rent()],
 		["Staff wages", "-$%d" % wages()],
 		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]],
+		["Weather", weather.icon_text()],
 	]
 	for r in rows:
 		grid.add_child(_label(r[0], 18, Color("f3e6d3")))
 		var v := _label(r[1], 18, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
+	var fc := weather.season_for_day(day + 1)
+	var forecast := _label("Tomorrow: %s, %s (%s)" % [fc, weather.tomorrow.to_lower(), weather.EFFECTS[weather.tomorrow].text], 15, Color("bfe3ff"))
+	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(forecast)
 	var net_l := _label("Profit today:  %s$%d" % ["-" if net < 0 else "+", absi(net)], 24,
 		Color("7be07f") if net >= 0 else Color("ff6a5a"))
 	net_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -906,11 +1003,18 @@ func _show_bankrupt() -> void:
 	summary.offset_bottom = summary.size.y * 0.5
 
 
+var _pending_banner := ""
+
+
 func _close_summary() -> void:
 	if not summary.visible:
 		return
 	summary.visible = false
 	get_tree().paused = false
+	if _pending_banner != "":
+		event_banner(_pending_banner)
+		_pending_banner = ""
+		return
 	show_toast("Day %d - Bistro is open!" % day)
 
 
@@ -922,7 +1026,8 @@ func _save_game() -> void:
 		"unlocked": unlocked, "cook_level": cook_level, "marketing_level": marketing_level,
 		"decor": decor_owned, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
 		"tables": table_count, "chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters),
-		"day_clock": day_clock, "today": today, "debt_days": debt_days}
+		"day_clock": day_clock, "today": today, "debt_days": debt_days,
+		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else ""}
 	data.merge(_persistent_data())
 	# write to a temp file first so a crash mid-write can't corrupt the save
 	var tmp := SAVE_PATH + ".tmp"
@@ -969,6 +1074,7 @@ func _load_game() -> bool:
 	_load_staff(data.get("waiters", 1), hire_waiter, WAITER_HOMES.size())
 	day_clock = clampf(float(data.get("day_clock", 0.0)), 0.0, DAY_LENGTH - 1.0)
 	_was_rush = is_rush()
+	_saved_weather = [str(data.get("weather", "")), str(data.get("tomorrow", ""))]
 	if data.get("special", "") in unlocked:
 		special_dish = data.special
 	else:
@@ -1438,9 +1544,8 @@ func _refresh_decor_panel() -> void:
 
 
 func clock_text() -> String:
-	var hour := 9 + int(day_clock / DAY_LENGTH * 12.0)
-	var minute := int(fmod(day_clock / DAY_LENGTH * 12.0, 1.0) * 60.0) / 15 * 15
-	return "%02d:%02d" % [hour, minute]
+	var h := hour()
+	return "%02d:%02d" % [int(h), int(fmod(h, 1.0) * 60.0) / 15 * 15]
 
 
 func _refresh_hud() -> void:
@@ -1451,8 +1556,9 @@ func _refresh_hud() -> void:
 	var rush := rush_name()
 	var summary_open := summary != null and summary.visible
 	var shown_day := day - 1 if summary_open else day
-	info_label.text = "Day %d   %s%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
-		shown_day, "21:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "", today.served, today.lost,
+	info_label.text = "Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
+		shown_day, "23:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "",
+		weather.icon_text() if weather else "", today.served, today.lost,
 		today.revenue + today.tips, DISHES[special_dish].name, ambience(), rent() + wages()]
 	if goal_title:
 		_refresh_goal_widget()
