@@ -1,7 +1,8 @@
 class_name CameraRig
 extends Camera3D
 ## Zoom with the mouse wheel, pan with right/middle-drag or WASD/arrow keys, R resets.
-## Works while the game is paused (speed 0) so you can look around.
+## On touch screens: drag with one finger to pan, pinch with two to zoom.
+## Trackpad pinch/pan gestures work too. Works while the game is paused.
 
 const HOME_FOCUS := Vector3(0.6, 0, 1.6)
 const HOME_OFFSET := Vector3(3.4, 26, 23.4)   # from the focus point to the camera
@@ -14,6 +15,10 @@ var zoom := 1.0
 var _target_focus := HOME_FOCUS
 var _target_zoom := 1.0
 var _dragging := false
+var _touches := {}           # finger index -> screen position
+var _pinch_dist := 0.0
+## How far (in pixels) the current touch has moved; taps that moved further are pans, not clicks.
+var drag_distance := 0.0
 
 
 func _ready() -> void:
@@ -27,8 +32,52 @@ func reset_view() -> void:
 	_target_zoom = 1.0
 
 
+func zoom_by(factor: float) -> void:
+	_target_zoom = clampf(_target_zoom * factor, ZOOM_MIN, ZOOM_MAX)
+
+
+func _pan_pixels(rel: Vector2) -> void:
+	var k := 0.045 * zoom * (720.0 / maxf(get_viewport().get_visible_rect().size.y, 1.0))
+	_target_focus += Vector3(-rel.x * k, 0, -rel.y * k)
+	_clamp()
+
+
+func _input(event: InputEvent) -> void:
+	# touch gestures are read before the GUI so a drag that starts on the HUD still pans
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+			if _touches.size() == 1:
+				drag_distance = 0.0
+			if _touches.size() == 2:
+				_pinch_dist = _finger_spread()
+		else:
+			_touches.erase(event.index)
+	elif event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		drag_distance += event.relative.length()
+		if _touches.size() == 1:
+			_pan_pixels(event.relative)
+		elif _touches.size() >= 2:
+			var d := _finger_spread()
+			if _pinch_dist > 10.0 and d > 10.0:
+				zoom_by(_pinch_dist / d)
+			_pinch_dist = d
+			_pan_pixels(event.relative * 0.5)
+			drag_distance += 100.0  # a pinch is never a tap
+
+
+func _finger_spread() -> float:
+	var pts := _touches.values()
+	return pts[0].distance_to(pts[1]) if pts.size() >= 2 else 0.0
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
+	if event is InputEventMagnifyGesture:
+		zoom_by(1.0 / maxf(event.factor, 0.01))
+	elif event is InputEventPanGesture:
+		_pan_pixels(-event.delta * 12.0)
+	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
 			_target_zoom = clampf(_target_zoom * 0.9, ZOOM_MIN, ZOOM_MAX)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
@@ -36,9 +85,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
-		var k := 0.045 * zoom
-		_target_focus += Vector3(-event.relative.x * k, 0, -event.relative.y * k)
-		_clamp()
+		_pan_pixels(event.relative)
 	elif event is InputEventKey and event.pressed and event.keycode == KEY_R:
 		reset_view()
 

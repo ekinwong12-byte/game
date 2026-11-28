@@ -94,6 +94,8 @@ var power_out := false
 var events: EventDirector
 var ui: UIPanels
 var corner_row: HBoxContainer
+var shop_bar: HBoxContainer
+var top_panel: PanelContainer
 var neighborhood: Neighborhood
 var weather: WeatherSystem
 var ground_mat: StandardMaterial3D
@@ -145,10 +147,12 @@ func _ready() -> void:
 	ui = UIPanels.new()
 	add_child(ui)
 	ui.setup(self)
+	_setup_mobile_ui()
 	_build_audio()
 	weather = WeatherSystem.new()
 	add_child(weather)
 	weather.setup(self)
+	set_low_graphics(ui.low_gfx_box.button_pressed)
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
@@ -166,6 +170,24 @@ func _ready() -> void:
 		Engine.remove_meta("branch_toast")
 	else:
 		show_toast(("Welcome back! Day %d, %s" % [day, clock_text()]) if loaded else "Day 1 - Bistro is open!")
+
+
+## Fingers are less precise than a mouse, so taps get a bigger target.
+func _touch_scale() -> float:
+	return 1.6 if DisplayServer.is_touchscreen_available() else 1.0
+
+
+## Low graphics: no shadows or anti-aliasing and lighter weather particles, for phones.
+func set_low_graphics(on: bool) -> void:
+	sun.shadow_enabled = not on
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if on else Viewport.MSAA_2X
+	if weather:
+		weather.rain.amount = 500 if on else 1400
+		weather.snow.amount = 350 if on else 900
+
+
+func is_mobile() -> bool:
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 func demo_title_hold() -> bool:
@@ -1356,6 +1378,27 @@ func _button(text: String, min_size := Vector2.ZERO) -> Button:
 	return b
 
 
+## Phones: lay the HUD out at 960x540 instead of 1280x720 so text and buttons are bigger,
+## then shrink the wide bars if a narrow screen still can't fit them.
+func _setup_mobile_ui() -> void:
+	if is_mobile() or (DisplayServer.is_touchscreen_available() and DisplayServer.screen_get_size().y < 900):
+		get_window().content_scale_size = Vector2i(960, 540)
+	get_viewport().size_changed.connect(_fit_hud)
+	_fit_hud.call_deferred()
+
+
+func _fit_hud() -> void:
+	if shop_bar == null:
+		return
+	var vw: float = get_viewport().get_visible_rect().size.x
+	shop_bar.pivot_offset = Vector2(shop_bar.size.x * 0.5, shop_bar.size.y)
+	var bar_scale := minf(1.0, (vw - 24.0) / maxf(shop_bar.size.x, 1.0))
+	shop_bar.scale = Vector2.ONE * bar_scale
+	var left := (top_panel.size.x + 32.0) if top_panel else 300.0
+	corner_row.pivot_offset = Vector2(corner_row.size.x, 0)
+	corner_row.scale = Vector2.ONE * minf(1.0, (vw - left - 16.0) / maxf(corner_row.size.x, 1.0))
+
+
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -1368,6 +1411,7 @@ func _build_hud() -> void:
 	hud.add_child(overlay)
 
 	var top := PanelContainer.new()
+	top_panel = top
 	top.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.88), 14, Color("e0a84a")))
 	top.position = Vector2(16, 14)
 	hud.add_child(top)
@@ -1386,6 +1430,7 @@ func _build_hud() -> void:
 	vb.add_child(info_label)
 
 	var bar := HBoxContainer.new()
+	shop_bar = bar
 	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -1411,12 +1456,12 @@ func _build_hud() -> void:
 	corner.offset_right = -16
 	corner.add_theme_constant_override("separation", 8)
 	hud.add_child(corner)
-	music_button = _button("Music: On")
+	music_button = _button("Music: On", Vector2(0, 44))
 	music_button.pressed.connect(_toggle_music)
 	corner.add_child(music_button)
 	corner_row = corner
 	for b in [["Guestbook", func(): ui.toggle_book()], ["Branches", func(): ui.toggle_branch()], ["Settings", func(): ui.toggle_settings()]]:
-		var btn := _button(b[0])
+		var btn := _button(b[0], Vector2(0, 44))
 		btn.pressed.connect(b[1])
 		corner.add_child(btn)
 
@@ -1724,10 +1769,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 # ================================================================= input
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		# click a character to see their card
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if camera.drag_distance > 14.0:  # the finger was panning or pinching, not tapping
+			camera.drag_distance = 0.0
+			return
+		# click (or tap) a character to see their card
 		var best: Node3D = null
-		var best_d := 42.0
+		var best_d := 42.0 * _touch_scale()
 		for a in all_actors():
 			if not is_instance_valid(a) or (a is Customer and a.state == "leave"):
 				continue
@@ -1743,7 +1791,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		for t in tables:
 			if t.dirty.is_empty() or t.claimed:
 				continue
-			if camera.unproject_position(t.center + Vector3(0, 1, 0)).distance_to(event.position) < 60.0:
+			if camera.unproject_position(t.center + Vector3(0, 1, 0)).distance_to(event.position) < 60.0 * _touch_scale():
 				popup_text(t.center + Vector3(0, 1.5, 0), "Clean!", Color("9be7ff"), 0.7)
 				sfx("plate")
 				clean_table(t)

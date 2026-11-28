@@ -79,6 +79,14 @@ their skeletal walk and idle cycles every frame.
 | M | music on or off |
 | Esc | close panels |
 
+**On phones and tablets**, play the web build in the browser (best in landscape):
+drag with one finger to pan, pinch to zoom, and tap buttons, characters or dirty tables.
+The **-  +  Center** buttons above the shop bar also control the camera. On phones the
+HUD is laid out larger, wide bars shrink to fit narrow screens, a "turn your phone
+sideways" hint appears in portrait, and **Low graphics** (no shadows, lighter rain and
+snow) is switched on automatically. You can toggle it in Settings. Trackpad pinch and
+two-finger scroll work on laptops too.
+
 **Settings** has music and effects volume, fullscreen, a button to replay the tutorial
 hints, and New Game.
 

@@ -43,6 +43,8 @@ var hints_done := 0
 var _hint_shown := false
 var _hint_timer := 0.0
 var _game_time := 0.0
+var rotate_hint: Label
+var low_gfx_box: CheckBox
 
 
 func setup(g) -> void:
@@ -56,7 +58,9 @@ func setup(g) -> void:
 	_build_book()
 	_build_branch()
 	_build_hints()
+	_build_touch_controls()
 	_apply_audio_settings()
+	game.set_low_graphics(low_gfx_box.button_pressed)
 
 
 # ================================================================ speed
@@ -64,7 +68,7 @@ func _build_speed_bar() -> void:
 	var row: HBoxContainer = game.corner_row
 	var i := 0
 	for label in ["II", "1x", "2x", "3x"]:
-		var b: Button = game._button(label, Vector2(42, 0))
+		var b: Button = game._button(label, Vector2(46, 44))
 		b.pressed.connect(set_speed.bind(i))
 		row.add_child(b)
 		row.move_child(b, i)
@@ -203,7 +207,15 @@ func _build_settings() -> void:
 	if fullscreen_box.button_pressed and not game.demo:
 		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	vb.add_child(fullscreen_box)
-	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, M music, R reset camera, Esc close panels", 13, Color(0.9, 0.85, 0.78))
+	low_gfx_box = CheckBox.new()
+	low_gfx_box.text = "Low graphics (smoother on phones)"
+	low_gfx_box.add_theme_color_override("font_color", Color("f3e6d3"))
+	low_gfx_box.button_pressed = bool(settings.get_value("video", "low_graphics", game.is_mobile()))
+	low_gfx_box.toggled.connect(func(on):
+		game.set_low_graphics(on)
+		_save_settings())
+	vb.add_child(low_gfx_box)
+	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them", 13, Color(0.9, 0.85, 0.78))
 	vb.add_child(keys)
 	var replay: Button = game._button("Replay tutorial hints")
 	replay.pressed.connect(func():
@@ -264,6 +276,7 @@ func _save_settings() -> void:
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
 	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
+	settings.set_value("video", "low_graphics", low_gfx_box.button_pressed)
 	settings.set_value("tutorial", "hints_done", hints_done)
 	if not game.demo:
 		settings.save(SETTINGS_PATH)
@@ -471,6 +484,46 @@ func refresh_branch() -> void:
 	branch_button.disabled = not ready
 
 
+# ======================================================== touch screens
+func _build_touch_controls() -> void:
+	rotate_hint = game._label("Turn your phone sideways for the best view", 26, Color("fff3df"))
+	rotate_hint.set_anchors_preset(Control.PRESET_CENTER)
+	rotate_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	rotate_hint.grow_vertical = Control.GROW_DIRECTION_BOTH
+	rotate_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rotate_hint.add_theme_stylebox_override("normal", game._style(Color(0.13, 0.09, 0.07, 0.9), 16, Color("e0a84a")))
+	rotate_hint.visible = false
+	var top_layer := CanvasLayer.new()
+	top_layer.layer = 20
+	game.add_child(top_layer)
+	top_layer.add_child(rotate_hint)
+	if not (DisplayServer.is_touchscreen_available() or game.is_mobile()):
+		return
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	row.offset_right = -16
+	row.offset_bottom = -104
+	row.add_theme_constant_override("separation", 8)
+	game.hud.add_child(row)
+	for b in [["-", func(): game.camera.zoom_by(1.25)], ["+", func(): game.camera.zoom_by(0.8)], ["Center", func(): game.camera.reset_view()]]:
+		var btn: Button = game._button(b[0], Vector2(60, 52))
+		btn.add_theme_font_size_override("font_size", 22)
+		btn.pressed.connect(b[1])
+		row.add_child(btn)
+
+
+func _update_rotate_hint() -> void:
+	var size: Vector2 = game.get_viewport().get_visible_rect().size
+	var portrait: bool = size.y > size.x * 1.05
+	if rotate_hint.visible != portrait:
+		rotate_hint.visible = portrait
+		rotate_hint.reset_size()
+		rotate_hint.offset_left = -rotate_hint.size.x * 0.5
+		rotate_hint.offset_right = rotate_hint.size.x * 0.5
+
+
 # ================================================================ hints
 func _build_hints() -> void:
 	hint_box = PanelContainer.new()
@@ -514,6 +567,7 @@ func _dismiss_hint() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_rotate_hint()
 	if title_layer or game.demo:
 		return
 	_game_time += delta * Engine.time_scale
