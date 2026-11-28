@@ -101,7 +101,7 @@ skeletal walk and idle cycles every frame.
 drag with one finger to pan, pinch to zoom, and tap buttons, characters or dirty tables.
 The **-  +  Center** buttons above the shop bar also control the camera. On phones the
 HUD is laid out larger, wide bars shrink to fit narrow screens, a "turn your phone
-sideways" hint appears in portrait, and **Low graphics** (no shadows, lighter rain and
+sideways" hint appears in portrait, and **Graphics: Battery saver** (no sun shadows, lighter rain and
 snow) is switched on automatically. You can toggle it in Settings. Trackpad pinch and
 two-finger scroll work on laptops too.
 
