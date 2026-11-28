@@ -44,7 +44,7 @@ var _hint_shown := false
 var _hint_timer := 0.0
 var _game_time := 0.0
 var rotate_hint: Label
-var low_gfx_box: CheckBox
+var quality_box: OptionButton
 var ui_size_slider: HSlider
 var _refit: Array = []
 
@@ -61,7 +61,7 @@ func setup(g) -> void:
 	_build_hints()
 	_build_touch_controls()
 	_apply_audio_settings()
-	game.set_low_graphics(low_gfx_box.button_pressed)
+	game.set_quality(quality_box.selected)
 
 
 # ================================================================ speed
@@ -224,14 +224,22 @@ func _build_settings() -> void:
 	if fullscreen_box.button_pressed and not game.demo:
 		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	vb.add_child(fullscreen_box)
-	low_gfx_box = CheckBox.new()
-	low_gfx_box.text = "Low graphics (smoother on phones)"
-	low_gfx_box.add_theme_color_override("font_color", Color("f3e6d3"))
-	low_gfx_box.button_pressed = bool(settings.get_value("video", "low_graphics", game.is_mobile()))
-	low_gfx_box.toggled.connect(func(on):
-		game.set_low_graphics(on)
+	var q_row := HBoxContainer.new()
+	var q_label: Label = game._label("Graphics", 16, Color("f3e6d3"))
+	q_label.custom_minimum_size = Vector2(150, 0)
+	q_row.add_child(q_label)
+	quality_box = OptionButton.new()
+	for t in ["Battery saver (coolest)", "Balanced (phones)", "High"]:
+		quality_box.add_item(t)
+	var default_q := 1 if game.is_mobile() or DisplayServer.is_touchscreen_available() else 2
+	if settings.has_section_key("video", "low_graphics") and bool(settings.get_value("video", "low_graphics")):
+		default_q = 0
+	quality_box.selected = int(settings.get_value("video", "quality", default_q))
+	quality_box.item_selected.connect(func(i):
+		game.set_quality(i)
 		_save_settings())
-	vb.add_child(low_gfx_box)
+	q_row.add_child(quality_box)
+	vb.add_child(q_row)
 	ui_size_slider = _slider(vb, "UI size", float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
@@ -323,7 +331,7 @@ func _save_settings() -> void:
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
 	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
-	settings.set_value("video", "low_graphics", low_gfx_box.button_pressed)
+	settings.set_value("video", "quality", quality_box.selected)
 	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
 	if not game.demo:

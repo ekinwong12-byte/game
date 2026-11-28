@@ -67,18 +67,51 @@ func _post() -> void:
 	game.sun.directional_shadow_max_distance = 70.0
 
 
-func set_low_graphics(on: bool) -> void:
-	low = on
-	env.glow_enabled = not on
+var quality := 2
+
+
+func set_quality(q: int) -> void:
+	quality = q
+	low = q == 0
+	env.glow_enabled = q > 0
+	for i in 7:
+		env.set_glow_level(i, i in ([2, 3] if q == 1 else [1, 2, 3, 4]))
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		RenderingServer.SHADOW_QUALITY_SOFT_LOW if on else RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-	RenderingServer.directional_shadow_atlas_set_size(2048 if on else 4096, true)
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
 	for d in _dust:
 		if is_instance_valid(d):
-			d.emitting = not on
-			d.visible = not on
+			d.emitting = not low
+			d.visible = not low
 	if _vignette:
-		_vignette.visible = not on
+		_vignette.visible = not low
+
+
+func set_low_graphics(on: bool) -> void:
+	set_quality(0 if on else 2)
+
+
+# ------------------------------------------------------------ idle throttle
+## While the game is paused (or a summary is open) and nobody is touching the screen,
+## drop to a low frame rate: the picture hardly changes, so the phone can rest.
+static var last_input_ms := 0
+var _idle := false
+
+
+func _input(_event: InputEvent) -> void:
+	last_input_ms = Time.get_ticks_msec()
+
+
+func _process(_delta: float) -> void:
+	var paused: bool = Engine.time_scale == 0.0 or game.get_tree().paused
+	var idle := paused and Time.get_ticks_msec() - last_input_ms > 2500 and _fade_idle()
+	if idle != _idle:
+		_idle = idle
+		Engine.max_fps = 12 if idle else game.target_fps()
+
+
+func _fade_idle() -> bool:
+	return _fade == null or not _fade.visible
 
 
 func _overlays() -> void:

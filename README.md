@@ -154,7 +154,12 @@ order themed dishes more often when the restaurant leans into that style.
   string lights, colour grading, a soft vignette, soft high-resolution sun shadows,
   contact shadows under every character and piece of furniture, ambient occlusion where
   the floor meets walls and counters, and dust drifting through the dining room. Warm
-  sconces light the front door at night. Low graphics (Settings) turns the heavier parts off.
+  sconces light the front door at night.
+- **Graphics setting** (Settings): **High** (desktop default), **Balanced** (phone default:
+  30 fps, 85% 3D resolution, lighter shadows and bloom; about a quarter of the work per
+  second of the old phone setup) and **Battery saver** (30 fps, 70% resolution, no sun
+  shadows or bloom, fewer particles). While the game is paused and the screen isn't
+  touched it drops to 12 fps so the phone can cool down.
 - **Transitions:** the game fades in, panels pop open and fade closed, Build mode slides up,
   the end-of-day summary dims the restaurant, and expansions fade while the wall comes down.
 - **Music:** five seamless loops that crossfade by time of day: a music-box waltz on the

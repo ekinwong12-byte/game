@@ -199,7 +199,7 @@ func _ready() -> void:
 	weather = WeatherSystem.new()
 	add_child(weather)
 	weather.setup(self)
-	set_low_graphics(ui.low_gfx_box.button_pressed)
+	set_quality(ui.quality_box.selected)
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
@@ -228,17 +228,37 @@ func _touch_scale() -> float:
 	return 1.6 if DisplayServer.is_touchscreen_available() else 1.0
 
 
-func set_low_graphics(on: bool) -> void:
-	sun.shadow_enabled = not on
+var quality := 2
+
+
+## 0 = battery saver, 1 = balanced (phones), 2 = high. Trades looks for heat and battery.
+func set_quality(q: int) -> void:
+	quality = clampi(q, 0, 2)
+	var vp := get_viewport()
+	# 30 fps is plenty for a tycoon game and halves the work a phone does every second
+	Engine.max_fps = target_fps()
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = [0.7, 0.85, 1.0][quality]
+	vp.msaa_3d = Viewport.MSAA_2X if quality == 2 else Viewport.MSAA_DISABLED
+	sun.shadow_enabled = quality > 0
 	if visuals:
-		visuals.set_low_graphics(on)
-	get_viewport().msaa_3d = Viewport.MSAA_DISABLED if on else Viewport.MSAA_2X
+		visuals.set_quality(quality)
 	for g in _glows:
 		if g.has("light") and g.get("decor", false):
 			g.light.shadow_enabled = false
+			g.light.visible = quality > 0   # battery saver: lamps still glow, but don't light the room
 	if weather:
-		weather.rain.amount = 500 if on else 1400
-		weather.snow.amount = 350 if on else 900
+		weather.rain.amount = [300, 650, 1400][quality]
+		weather.snow.amount = [220, 450, 900][quality]
+
+
+func target_fps() -> int:
+	var phone := is_mobile() or DisplayServer.is_touchscreen_available()
+	return ([30, 30, 60] if phone else [30, 60, 0])[quality]
+
+
+func set_low_graphics(on: bool) -> void:
+	set_quality(0 if on else 2)
 
 
 func is_mobile() -> bool:
@@ -249,8 +269,17 @@ func demo_title_hold() -> bool:
 	return ui != null and ui.title_layer != null
 
 
+var _actors: Array = []
+var _actors_frame := -1
+
+
+## Everyone walking around (rebuilt at most once per frame; actors ask for it constantly).
 func all_actors() -> Array:
-	return customers + chefs + waiters
+	var fr := Engine.get_process_frames()
+	if fr != _actors_frame:
+		_actors_frame = fr
+		_actors = customers + chefs + waiters
+	return _actors
 
 
 func _reset_today() -> void:
@@ -1009,8 +1038,15 @@ func _process(delta: float) -> void:
 		_autopilot(delta)
 	_time += delta
 	_update_rush()
-	_update_daylight()
-	_check_goals()
+	# lighting, goals and the HUD don't need updating every frame (real time, so they keep
+	# working while paused)
+	var now := Time.get_ticks_msec()
+	if now - _light_ms >= 66:
+		_light_ms = now
+		_update_daylight()
+	if now - _goal_ms >= 500:
+		_goal_ms = now
+		_check_goals()
 	_ach_timer -= delta
 	if _ach_timer <= 0.0:
 		_ach_timer = 1.0
@@ -1021,8 +1057,15 @@ func _process(delta: float) -> void:
 		_save_game()
 	var cooking := chefs.any(func(c): return c.is_cooking())
 	sizzle.volume_db = move_toward(sizzle.volume_db, -17.0 if cooking else -60.0, delta * 60.0)
-	_refresh_hud()
+	if now - _hud_ms >= 200:
+		_hud_ms = now
+		_refresh_hud()
 	overlay.queue_redraw()
+
+
+var _light_ms := 0
+var _goal_ms := 0
+var _hud_ms := 0
 
 
 func _parties_present() -> int:
