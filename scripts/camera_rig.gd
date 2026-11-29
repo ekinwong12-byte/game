@@ -19,8 +19,10 @@ var _target_zoom := 1.0
 var _dragging := false
 var _touches := {}           # finger index -> screen position
 var _pinch_dist := 0.0
+var _pinch_mid := Vector2.ZERO
 ## How far (in pixels) the current touch has moved; taps that moved further are pans, not clicks.
 var drag_distance := 0.0
+var _last_us := 0
 
 
 func _ready() -> void:
@@ -41,8 +43,32 @@ func reset_view() -> void:
 	_target_zoom = 1.0
 
 
-func zoom_by(factor: float) -> void:
+## Zooms by a factor (<1 zooms in). With a screen point, the ground under that point stays put,
+## so you zoom towards your fingers or the mouse cursor.
+func zoom_by(factor: float, at := Vector2(-1, -1)) -> void:
+	var old := _target_zoom
 	_target_zoom = clampf(_target_zoom * factor, ZOOM_MIN, ZOOM_MAX)
+	if at.x < 0.0 or is_equal_approx(old, _target_zoom):
+		return
+	var g = _ground_at(at)
+	if g == null:
+		return
+	# the camera looks at `focus`; zooming scales the view around focus, so move focus towards
+	# the point by the same proportion to keep that point under the finger/cursor
+	var ratio := _target_zoom / old
+	var p: Vector3 = g
+	_target_focus = p + (_target_focus - p) * ratio
+	_target_focus.y = 0.0
+	_clamp()
+
+
+func _ground_at(screen: Vector2):
+	var o := project_ray_origin(screen)
+	var d := project_ray_normal(screen)
+	if absf(d.y) < 0.0001:
+		return null
+	var t := -o.y / d.y
+	return o + d * t if t > 0.0 else null
 
 
 func _pan_pixels(rel: Vector2) -> void:
@@ -60,6 +86,7 @@ func _input(event: InputEvent) -> void:
 				drag_distance = 0.0
 			if _touches.size() == 2:
 				_pinch_dist = _finger_spread()
+				_pinch_mid = _finger_mid()
 		else:
 			_touches.erase(event.index)
 	elif event is InputEventScreenDrag:
@@ -70,12 +97,21 @@ func _input(event: InputEvent) -> void:
 		if _touches.size() == 1:
 			_pan_pixels(event.relative)
 		elif _touches.size() >= 2:
+			# pinch: zoom by the change in finger spread, towards the point between the fingers,
+			# and pan only by how far that midpoint moves (not by each finger's own movement)
 			var d := _finger_spread()
+			var mid := _finger_mid()
 			if _pinch_dist > 10.0 and d > 10.0:
-				zoom_by(_pinch_dist / d)
+				zoom_by(_pinch_dist / d, mid)
+			_pan_pixels(mid - _pinch_mid)
 			_pinch_dist = d
-			_pan_pixels(event.relative * 0.5)
+			_pinch_mid = mid
 			drag_distance += 100.0  # a pinch is never a tap
+
+
+func _finger_mid() -> Vector2:
+	var pts := _touches.values()
+	return (pts[0] + pts[1]) * 0.5 if pts.size() >= 2 else Vector2.ZERO
 
 
 func _finger_spread() -> float:
@@ -89,10 +125,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventPanGesture:
 		_pan_pixels(-event.delta * 12.0)
 	elif event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			_target_zoom = clampf(_target_zoom * 0.9, ZOOM_MIN, ZOOM_MAX)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			_target_zoom = clampf(_target_zoom * 1.1, ZOOM_MIN, ZOOM_MAX)
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and event.pressed:
+			# trackpads send many tiny scroll events: scale by how much was actually scrolled
+			# (factor), so a small swipe zooms a little instead of one full notch per event
+			var amount: float = event.factor if event.factor > 0.0 else 1.0
+			if OS.has_feature("web"):
+				amount /= 3.0   # browsers report one wheel notch (deltaY 100) as a factor of ~3
+			var step := pow(1.1, clampf(amount, 0.02, 3.0))
+			zoom_by(1.0 / step if event.button_index == MOUSE_BUTTON_WHEEL_UP else step, event.position)
 		elif event.button_index in [MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
@@ -101,9 +141,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		reset_view()
 
 
-func _process(delta: float) -> void:
-	var real_delta := delta / maxf(Engine.time_scale, 0.001) if Engine.time_scale > 0.0 else 1.0 / 60.0
-	real_delta = minf(real_delta, 0.1)
+func _process(_delta: float) -> void:
+	# real elapsed time, so the camera feels the same at any game speed, paused or at 30 fps
+	var now := Time.get_ticks_usec()
+	var real_delta := clampf((now - _last_us) / 1000000.0, 0.0, 0.1) if _last_us > 0 else 1.0 / 60.0
+	_last_us = now
 	var move := Vector3.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		move.x -= 1

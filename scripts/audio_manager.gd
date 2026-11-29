@@ -243,6 +243,11 @@ func _on_js(args: Array) -> void:
 		for pl in _sfx[pr[0]].players:
 			pl.bus = pr[1]
 		play_sfx(pr[0], 0.0)
+	elif cmd == "cam":
+		var cam = get_viewport().get_camera_3d()
+		if cam and "zoom" in cam:
+			print("[cam] zoom=%.3f target=%.3f focus=%s fps=%d" % [cam.zoom, cam._target_zoom, cam.focus.snapped(Vector3.ONE * 0.01), Engine.get_frames_per_second()])
+		return
 	elif cmd.begins_with("vol:"):
 		var parts := cmd.substr(4).split("=")
 		set_volume(parts[0], float(parts[1]))
