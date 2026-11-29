@@ -9,6 +9,7 @@ var state := "enter"      # enter, queue, to_seat, ordering, waiting_food, eatin
 var seat: Dictionary = {}
 var dish := ""
 var patience := 1.0
+var _warned := false    # shown the "running out of patience" bubble already
 var _timer := 0.0
 var _food: Node3D
 var _icon: Node3D
@@ -33,6 +34,9 @@ func _process(delta: float) -> void:
 	match state:
 		"queue":
 			patience -= delta / 42.0 * drain * game.queue_mult() / game.patience_mult()
+			if patience < 0.3 and not _warned:
+				_warned = true
+				react("dizzy")
 			if patience <= 0.0:
 				game.party_storm_out(party)
 		"ordering":
@@ -44,6 +48,9 @@ func _process(delta: float) -> void:
 				game.place_order(self)
 		"waiting_food":
 			patience -= delta / 50.0 * drain
+			if patience < 0.25 and not _warned:
+				_warned = true
+				react("alert")
 			if patience <= 0.0:
 				game.party_storm_out(party)
 		"eating":
@@ -108,6 +115,8 @@ func _sit() -> void:
 	position.y = float(seat.get("seat_h", 0.5)) + 0.04 - hips.y * k
 	state = "ordering"
 	_timer = randf_range(0.8, 1.8)
+	if randf() < 0.35:
+		react("question")   # reading the menu
 
 
 func _show_icon() -> void:

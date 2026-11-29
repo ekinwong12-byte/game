@@ -178,15 +178,57 @@ const engine = new Engine(GODOT_CONFIG);
 	const tip = document.getElementById('tip');
 	const statusNotice = document.getElementById('status-notice');
 
+	// language: the one chosen in the game (saved by the game), else the browser's
+	let lang = 'en';
+	try { lang = localStorage.getItem('bistro_lang') || ''; } catch (e) { lang = ''; }
+	if (!lang) {
+		const nav = (navigator.language || 'en').toLowerCase();
+		lang = nav.startsWith('zh') ? (/tw|hk|mo|hant/.test(nav) ? 'zh_TW' : 'zh_CN') : 'en';
+	}
+	const TEXT = {
+		en: {
+			title: 'BISTRO TYCOON', tagline: 'Build it. Decorate it. Serve with style.',
+			loading: 'Loading', starting: 'Setting the tables…', wait: 'Loading…',
+			tips: [
+				'Tip: decorate in one style to unlock its themed dishes.',
+				'Tip: tap a preview (or press Buy) to build it. Undo fixes mistakes.',
+				'Tip: VIPs pay double, but they hate waiting.',
+				'Tip: train your staff: they cook and serve faster each level.',
+				'Tip: expand into the West Wing, the Grand Hall and a garden terrace.',
+				'Tip: rainy days bring fewer guests, but they tip more.',
+			],
+		},
+		zh_CN: {
+			title: '小餐馆大亨', tagline: '建造、装修，用心服务每一位客人。',
+			loading: '加载中', starting: '正在摆放餐桌…', wait: '加载中…',
+			tips: [
+				'提示：用同一种风格装修，可以解锁该风格的特色菜。',
+				'提示：点一下预览（或按「购买」）即可建造，按「撤销」可以反悔。',
+				'提示：贵宾付双倍的钱，但最讨厌等待。',
+				'提示：培训员工，每升一级做菜和上菜都会更快。',
+				'提示：可以扩建西翼、大厅和花园露台。',
+				'提示：下雨天客人少一些，但小费更多。',
+			],
+		},
+		zh_TW: {
+			title: '小餐館大亨', tagline: '建造、裝修，用心服務每一位客人。',
+			loading: '載入中', starting: '正在擺放餐桌…', wait: '載入中…',
+			tips: [
+				'提示：用同一種風格裝修，可以解鎖該風格的特色菜。',
+				'提示：點一下預覽（或按「購買」）即可建造，按「撤銷」可以反悔。',
+				'提示：貴賓付雙倍的錢，但最討厭等待。',
+				'提示：培訓員工，每升一級做菜和上菜都會更快。',
+				'提示：可以擴建西翼、大廳和花園露台。',
+				'提示：下雨天客人少一些，但小費更多。',
+			],
+		},
+	};
+	const T = TEXT[lang] || TEXT.en;
+	document.getElementById('title').textContent = T.title;
+	document.getElementById('tagline').textContent = T.tagline;
+	if (lang !== 'en') document.documentElement.lang = lang === 'zh_TW' ? 'zh-Hant' : 'zh-Hans';
 	// rotating tips while loading
-	const tips = [
-		'Tip: decorate in one style to unlock its themed dishes.',
-		'Tip: tap a preview (or press Buy) to build it. Undo fixes mistakes.',
-		'Tip: VIPs pay double, but they hate waiting.',
-		'Tip: train your staff: they cook and serve faster each level.',
-		'Tip: expand into the West Wing, the Grand Hall and a garden terrace.',
-		'Tip: rainy days bring fewer guests, but they tip more.',
-	];
+	const tips = T.tips;
 	let tipIndex = Math.floor(Math.random() * tips.length);
 	function nextTip() {
 		tip.style.opacity = 0;
@@ -278,14 +320,14 @@ const engine = new Engine(GODOT_CONFIG);
 					bar.classList.remove('busy');
 					const p = Math.min(100, Math.floor((current / total) * 100));
 					barFill.style.width = p + '%';
-					percent.textContent = 'Loading ' + p + '%';
+					percent.textContent = T.loading + ' ' + p + '%';
 				} else if (current > 0 && current >= total) {
 					// downloaded: the engine is starting up
 					bar.classList.add('busy');
-					percent.textContent = 'Setting the tables…';
+					percent.textContent = T.starting;
 				} else {
 					bar.classList.add('busy');
-					percent.textContent = 'Loading…';
+					percent.textContent = T.wait;
 				}
 			},
 		}).then(() => {

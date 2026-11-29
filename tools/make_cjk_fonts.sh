@@ -14,7 +14,7 @@ chars = set()
 for f in ('zh_CN', 'zh_TW'):
     for v in json.load(open('assets/i18n/%s.json' % f, encoding='utf-8')).values():
         chars.update(v)
-chars.update('，。！？：；、（）「」『』《》“”‘’…—·～％＋－＝０１２３４５６７８９')
+chars.update('，。！？：；、（）「」『』《》“”‘’…—·～％＋－＝０１２３４５６７８９★☆')
 open('/tmp/cjk_chars.txt', 'w', encoding='utf-8').write(''.join(sorted(c for c in chars if ord(c) > 127)))
 PY
 for r in SC TC; do

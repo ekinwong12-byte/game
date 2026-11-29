@@ -126,12 +126,37 @@ func instantiate_entry(entry: Dictionary) -> Node3D:
 			_scene_cache[path] = scene
 			_crisp_palette(scene.instantiate())
 		instance = _scene_cache[path].instantiate()
+		_ensure_animations(instance)
 	else:
 		instance = Chibi.create(entry)
 	instance.scale = Vector3.ONE * look.scale
 	instance.set_meta("character_data", entry)
 	instance.set_meta("look", look)
 	return instance
+
+
+## All 120 characters share one rig and identical animations, so only the reference model keeps
+## them in its file (the others are imported without animations, which makes the game download
+## about 15 MB smaller); each character gets an AnimationPlayer playing the shared set.
+const ANIM_SOURCE := "res://assets/characters/chibi/chef_01_head_chef_classic.glb"
+static var _shared_anims: AnimationLibrary
+
+
+static func _ensure_animations(instance: Node) -> void:
+	if instance.find_child("AnimationPlayer", true, false):
+		return
+	if _shared_anims == null:
+		var ref: Node = load(ANIM_SOURCE).instantiate()
+		var rap: AnimationPlayer = ref.find_child("AnimationPlayer", true, false)
+		_shared_anims = rap.get_animation_library("") if rap else null
+		ref.free()
+	if _shared_anims == null:
+		return
+	var ap := AnimationPlayer.new()
+	ap.name = "AnimationPlayer"
+	instance.add_child(ap)
+	ap.root_node = NodePath("..")
+	ap.add_animation_library("", _shared_anims)
 
 
 ## The chibi materials sample a small colour palette: nearest filtering keeps colours exact at

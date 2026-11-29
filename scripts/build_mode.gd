@@ -206,7 +206,7 @@ func _surface_card(kind: String, style: String, s: Dictionary) -> Button:
 	# rendered preview of the finish in a room corner (tools/make_thumbnails.gd)
 	var b := _card(_thumb("surface_%s_%s" % [kind, style]), "")
 	var status := tr("In use") if current else (tr("Apply (owned)") if owned else ((tr("Level %d") % s.level) if locked else "$%d" % s.cost))
-	b.text = "%s: %s\n%s" % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name), status]
+	b.text = (tr("%s: %s") + "\n%s") % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name), status]
 	b.disabled = current or locked
 	b.pressed.connect(func():
 		game.apply_surface(kind, style)

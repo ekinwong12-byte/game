@@ -136,49 +136,54 @@ func _sidestep(dir: Vector3) -> Vector3:
 	return side * side.dot(push) * 6.0
 
 
-## Pops a small icon above the head: heart, star, storm or levelup.
 static var _active_reactions := 0
 const MAX_REACTIONS := 6
+## Which drawn bubble each reaction shows (assets/ui/reactions, cut by tools/cut_reactions.py).
+const REACTION_ICONS := {"heart": "heart", "star": "star", "storm": "storm", "levelup": "music",
+	"question": "question", "alert": "alert", "dizzy": "dizzy"}
+static var _reaction_tex := {}
 
 
-## Pops a small icon above the head. At most a few are on screen at once (and one per
-## character); they run in real time so they never freeze in the air while the game is paused.
+## Pops a speech bubble above the head: heart, star, storm, levelup, question, alert or dizzy.
+## At most a few are on screen at once (and one per character); they run in real time so they
+## never freeze in the air while the game is paused.
 func react(kind: String) -> void:
-	if _active_reactions >= MAX_REACTIONS or has_meta("reacting"):
+	if _active_reactions >= MAX_REACTIONS or has_meta("reacting") or not REACTION_ICONS.has(kind):
+		return
+	var file: String = REACTION_ICONS[kind]
+	if not _reaction_tex.has(file):
+		var path := "res://assets/ui/reactions/%s.png" % file
+		_reaction_tex[file] = load(path) if ResourceLoader.exists(path) else null
+	var tex: Texture2D = _reaction_tex[file]
+	if tex == null:
 		return
 	_active_reactions += 1
 	set_meta("reacting", true)
-	var icon := Node3D.new()
+	var icon := Sprite3D.new()
+	icon.texture = tex
+	icon.pixel_size = 1.0 / float(tex.get_height())   # 1 m bubble: readable when zoomed out
+	icon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	icon.shaded = false
+	icon.no_depth_test = true          # always readable, even behind a wall or counter
+	icon.render_priority = 10
+	icon.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+	icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	icon.tree_exiting.connect(func(): _active_reactions -= 1)   # also when the guest leaves early
 	add_child(icon)
-	icon.position = Vector3(0, 2.3, 0)
-	match kind:
-		"heart":
-			var red := Color("ff4d6d")
-			icon.add_child(Outfits._part(Outfits._sphere(0.16), red, Vector3(-0.11, 0.08, 0)))
-			icon.add_child(Outfits._part(Outfits._sphere(0.16), red, Vector3(0.11, 0.08, 0)))
-			icon.add_child(Outfits._part(Outfits._box(0.26, 0.26, 0.2), red, Vector3(0, -0.06, 0), Vector3(0, 0, PI / 4)))
-		"star":
-			var gold := Color("ffd23f")
-			for i in 5:
-				icon.add_child(Outfits._part(Outfits._box(0.09, 0.38, 0.09), gold, Vector3.ZERO, Vector3(0, 0, i * TAU / 5.0)))
-			icon.add_child(Outfits._part(Outfits._sphere(0.12), gold, Vector3.ZERO))
-		"storm":
-			var grey := Color("6b7280")
-			for p in [Vector3(-0.16, 0, 0), Vector3(0.16, 0, 0), Vector3(0, 0.1, 0)]:
-				icon.add_child(Outfits._part(Outfits._sphere(0.17), grey, p))
-			icon.add_child(Outfits._part(Outfits._box(0.07, 0.3, 0.07), Color("ffd23f"), Vector3(0.02, -0.25, 0), Vector3(0, 0, 0.4)))
-		"levelup":
-			var c := Color("7be07f")
-			icon.add_child(Outfits._part(Outfits._box(0.12, 0.3, 0.12), c, Vector3(0, -0.06, 0)))
-			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(-0.09, 0.12, 0), Vector3(0, 0, -PI / 4)))
-			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(0.09, 0.12, 0), Vector3(0, 0, PI / 4)))
-	icon.scale = Vector3.ONE * 0.1
+	var k := 1.0 / maxf(scale.x, 0.01)
+	icon.position = Vector3(0.3, 2.95, 0) * k   # above the patience bar
+	icon.scale = Vector3.ONE * 0.05
+	icon.modulate.a = 0.0
+	# pop in (overshoot), bob up a little, hold, then shrink and fade
 	var tw := Visuals.ui_tween(icon)
-	tw.tween_property(icon, "scale", Vector3.ONE * 0.85, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(icon, "position:y", 2.8, 1.0)
-	tw.parallel().tween_property(icon, "rotation:y", TAU, 1.0)
-	tw.tween_property(icon, "scale", Vector3.ONE * 0.01, 0.18)
+	tw.tween_property(icon, "scale", Vector3.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(icon, "modulate:a", 1.0, 0.12)
+	tw.tween_property(icon, "scale", Vector3.ONE, 0.1)
+	tw.parallel().tween_property(icon, "position:y", icon.position.y + 0.18 * k, 1.1).set_trans(Tween.TRANS_SINE)
+	tw.tween_interval(0.35)
+	tw.tween_property(icon, "scale", Vector3.ONE * 0.6, 0.25).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(icon, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func():
 		remove_meta("reacting")
 		icon.queue_free())

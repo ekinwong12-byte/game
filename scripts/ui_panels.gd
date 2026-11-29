@@ -153,12 +153,41 @@ func show_title(has_save: bool) -> void:
 	sb.set_content_margin_all(36)
 	panel.add_theme_stylebox_override("panel", sb)
 	center.add_child(panel)
+	# the head chef (the game icon's art) beside the logo and buttons
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 18)
+	panel.add_child(row)
+	var chef_tex: Texture2D = load("res://assets/ui/title_chef.png") if ResourceLoader.exists("res://assets/ui/title_chef.png") else null
+	if chef_tex:
+		var chef := TextureRect.new()
+		chef.texture = chef_tex
+		chef.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		chef.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		chef.custom_minimum_size = Vector2(190, 300)
+		chef.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(chef)
+		# a gentle idle bob
+		chef.pivot_offset = Vector2(95, 300)
+		var bob := Visuals.ui_tween(chef).set_loops()
+		bob.tween_property(chef, "scale", Vector2(1.0, 1.03), 1.1).set_trans(Tween.TRANS_SINE)
+		bob.tween_property(chef, "scale", Vector2.ONE, 1.1).set_trans(Tween.TRANS_SINE)
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
-	panel.add_child(vb)
-	var title: Label = game._label(tr("BISTRO TYCOON"), 52, Color("ffd34d"))
+	vb.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(vb)
+	# logo: big gold letters with a chocolate outline and a soft drop shadow
+	var title: Label = game._label(tr("BISTRO TYCOON"), 58, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_outline_color", Color("5a2d1a"))
+	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.45))
+	title.add_theme_constant_override("shadow_offset_x", 0)
+	title.add_theme_constant_override("shadow_offset_y", 6)
+	title.add_theme_constant_override("shadow_outline_size", 14)
 	vb.add_child(title)
+	var ribbon: Label = game._label("★  ★  ★", 18, Color("f5a62b"))
+	ribbon.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(ribbon)
 	var sub: Label = game._label(tr("Grow one little bistro into a grand restaurant, decorated your way"), 18, Color("f3e6d3"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sub)
@@ -503,7 +532,7 @@ func update_card() -> void:
 	else:
 		var c: Customer = a
 		card_train.visible = false
-		lines.append((tr("VIP") if c.party.vip else tr("Guest")) + "  -  " + tr(String(d.get("subcategory", "")).capitalize()))
+		lines.append(tr("%s  -  %s") % [tr("VIP") if c.party.vip else tr("Guest"), tr(String(d.get("subcategory", "")).capitalize())])
 		lines.append(tr("Party of %d") % c.party.size())
 		var doing := {"enter": tr("Arriving"), "queue": tr("Waiting for a table"), "to_seat": tr("Heading to a table"),
 			"ordering": tr("Reading the menu"), "waiting_food": tr("Waiting for %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("food")),

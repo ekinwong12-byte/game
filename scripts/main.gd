@@ -883,7 +883,7 @@ func apply_surface(kind: String, style: String) -> void:
 	_apply_styles()
 	_update_awning_style()
 	sfx("coin")
-	show_toast("%s: %s" % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name)])
+	show_toast(tr("%s: %s") % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name)])
 	_save_game()
 
 
@@ -1437,10 +1437,11 @@ func _update_daylight() -> void:
 	sun.rotation_degrees = Vector3(-52, 28, 0)
 	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
 	env.background_color = day_sky.lerp(Color("1b2440"), night)
-	env.ambient_light_color = Color("fff1dc").lerp(Color("8fa0d0"), night)
-	env.ambient_light_energy = lerpf(0.45, 0.2, night)
-	sun.light_color = Color("fff4e2").lerp(Color("ffb070"), golden).lerp(Color("9db4ff"), night)
-	sun.light_energy = lerpf(lerpf(0.85, 0.65, golden), 0.28, night)
+	# night: a softer, warmer dusk (lamplight) rather than deep blue, so the room stays easy to see
+	env.ambient_light_color = Color("fff1dc").lerp(Color("c9b8c8"), night)
+	env.ambient_light_energy = lerpf(0.45, 0.34, night)
+	sun.light_color = Color("fff4e2").lerp(Color("ffb070"), golden).lerp(Color("b8c4f0"), night)
+	sun.light_energy = lerpf(lerpf(0.85, 0.65, golden), 0.42, night)
 	weather.apply_atmosphere(env, sun)
 	var glow := clampf(night * 1.15 + golden * 0.25 + weather.effect("clouds") * 0.2, 0.0, 1.0)
 	for g in _glows:
@@ -2008,7 +2009,7 @@ func _record_guests(p: Party) -> void:
 			bonus += cat[1]
 			event_banner(tr("Guestbook page complete: every %s! +$%d") % [tr("guest") if cat[0] == "customers" else tr("VIP"), cat[1]])
 	money += bonus
-	show_toast(tr("New in your Guestbook: %s%s") % [", ".join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
+	show_toast(tr("New in your Guestbook: %s%s") % [tr(", ").join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
 
 
 # ================================================================== shop

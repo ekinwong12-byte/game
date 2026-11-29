@@ -305,7 +305,13 @@ godot --headless --export-release "Windows Desktop" export/windows/BistroTycoon.
 ```
 
 The web build uses its own loading screen (`web/shell.html`): the title, a chef portrait,
-a progress bar and rotating tips while the game downloads.
+a progress bar and rotating tips while the game downloads. It shows its text in the language chosen in the game
+(or the browser's language on a first visit).
+
+**Download size:** the 120 characters share one set of animations (stored once, in the head
+chef's model) and the unused KayKit adventurer models are left out of the exports, so the web
+game data is about 26 MB. The engine file (`index.wasm`, 39 MB) shrinks to about 10 MB when the
+web host serves it compressed (gzip or Brotli), which most hosts do automatically.
 
 To record a preview video (for example on a headless machine with Xvfb):
 
@@ -341,6 +347,8 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/localization.gd`: the `Loc` autoload (language choice, translations, Chinese fonts)
 - `tools/i18n_extract.py`, `tools/i18n_zh_cn.py`, `tools/make_cjk_fonts.sh`: translation keys, Chinese text and fonts
 - `tools/make_build_sfx.py`: the build-mode sounds
+- `tools/cut_reactions.py`: cuts the reaction speech bubbles (heart, star, ?, !, storm, spiral, music) out of `art_src/reactions_sheet.png`
+- `tools/make_icon.gd` and `tools/make_icon.py`: render the head chef and build the game icon (`icon.png`, `icon.ico`); the title screen uses the same art
 - `scripts/camera_rig.gd`: camera zoom and pan
 - `scripts/neighborhood.gd`: the street, traffic, houses, garden, trees and seasonal props
 - `scripts/weather.gd`: seasons, daily weather, rain, snow, leaf and petal particles, lightning, fog and ambient sounds

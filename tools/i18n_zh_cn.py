@@ -627,6 +627,11 @@ ZH = {
     "Official": "官员",
     "Royalty": "王室",
     "Special": "特别",
+    # punctuation used when joining text (Chinese uses full-width marks)
+    "%s, %s": "%s，%s",
+    ", ": "、",
+    "%s: %s": "%s：%s",
+    "%s  -  %s": "%s · %s",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

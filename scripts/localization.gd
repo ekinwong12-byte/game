@@ -53,6 +53,9 @@ func apply(code: String) -> void:
 		code = "en"
 	language = code
 	TranslationServer.set_locale(code)
+	if OS.has_feature("web"):
+		# the web loading screen (web/shell.html) reads this to show its text in the same language
+		JavaScriptBridge.eval("try { localStorage.setItem('bistro_lang', '%s'); } catch (e) {}" % code)
 	# Chinese glyphs come from fallback fonts; the language in use goes first so shared
 	# characters get the right regional shapes
 	var base: Font = ThemeDB.fallback_font
