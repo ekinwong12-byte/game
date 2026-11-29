@@ -22,6 +22,7 @@ var speed_buttons: Array = []
 var paused_label: Label
 var title_layer: CanvasLayer
 var settings_panel: PanelContainer
+var master_slider: HSlider
 var music_slider: HSlider
 var sfx_slider: HSlider
 var fullscreen_box: CheckBox
@@ -210,6 +211,8 @@ func _start_game() -> void:
 func _build_settings() -> void:
 	settings_panel = _panel("SETTINGS")
 	var vb: VBoxContainer = settings_panel.get_child(0)
+	master_slider = _slider(vb, "Master volume", float(settings.get_value("audio", "master", 1.0)))
+	master_slider.value_changed.connect(_on_volume_changed)
 	music_slider = _slider(vb, "Music volume", float(settings.get_value("audio", "music", 0.8)))
 	sfx_slider = _slider(vb, "Effects volume", float(settings.get_value("audio", "sfx", 0.9)))
 	music_slider.value_changed.connect(_on_volume_changed)
@@ -317,17 +320,13 @@ func apply_ui_scale() -> void:
 
 
 func _apply_audio_settings() -> void:
-	for bus in ["Music", "SFX"]:
-		if AudioServer.get_bus_index(bus) == -1:
-			AudioServer.add_bus()
-			var idx := AudioServer.bus_count - 1
-			AudioServer.set_bus_name(idx, bus)
-			AudioServer.set_bus_send(idx, "Master")
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(music_slider.value, 0.0001)))
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(sfx_slider.value, 0.0001)))
+	AudioManager.set_volume("Master", master_slider.value)
+	AudioManager.set_volume("Music", music_slider.value)
+	AudioManager.set_volume("SFX", sfx_slider.value)   # ambience is routed through SFX
 
 
 func _save_settings() -> void:
+	settings.set_value("audio", "master", master_slider.value)
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
 	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)

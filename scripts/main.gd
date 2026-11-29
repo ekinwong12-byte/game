@@ -2443,32 +2443,15 @@ func _build_audio() -> void:
 	add_child(music)
 	music.setup(self)
 	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
-	var loop: AudioStreamOggVorbis = load("res://audio/sizzle.ogg")
-	loop.loop = true
-	sizzle = AudioStreamPlayer.new()
-	sizzle.stream = loop
-	sizzle.volume_db = -60.0
-	sizzle.bus = "SFX"
-	add_child(sizzle)
-	sizzle.play()
+	sizzle = AudioManager.loop("sizzle", "res://audio/sizzle.ogg", "SFX", true, -60.0)
 	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0}
 	for n in levels:
-		var p := AudioStreamPlayer.new()
-		p.stream = load("res://audio/%s.ogg" % n)
-		p.volume_db = levels[n]
-		p.max_polyphony = 4
-		p.process_mode = Node.PROCESS_MODE_ALWAYS
-		p.bus = "SFX"
-		add_child(p)
-		_sfx[n] = p
+		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])
+	music_button.text = "Music: Off" if AudioManager.music_paused else "Music: On"
 
 
 func sfx(sound: String) -> void:
-	if not _sfx.has(sound):
-		return
-	var p: AudioStreamPlayer = _sfx[sound]
-	p.pitch_scale = randf_range(0.95, 1.06)
-	p.play()
+	AudioManager.play_sfx(sound)
 
 
 func _toggle_music() -> void:

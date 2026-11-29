@@ -118,7 +118,7 @@ func _process(delta: float) -> void:
 			flash = 1.0
 			var tw := create_tween()
 			tw.tween_interval(randf_range(0.6, 1.8))
-			tw.tween_callback(_thunder_snd.play)
+			tw.tween_callback(AudioManager.play_loop_once.bind("thunder"))
 
 
 func _fade(p: AudioStreamPlayer, target_db: float, delta: float) -> void:
@@ -194,14 +194,7 @@ func _particle_mat() -> StandardMaterial3D:
 	return mat
 
 
+## Ambient loops (rain, wind, birds, crickets) and thunder live in the AudioManager autoload,
+## so a scene reload reuses them instead of stacking new copies.
 func _loop(snd: String, looping := true) -> AudioStreamPlayer:
-	var stream: AudioStreamOggVorbis = load("res://audio/%s.ogg" % snd)
-	stream.loop = looping
-	var p := AudioStreamPlayer.new()
-	p.stream = stream
-	p.bus = "SFX"
-	p.volume_db = -80.0 if looping else -6.0
-	add_child(p)
-	if looping:
-		p.play()
-	return p
+	return AudioManager.loop(snd, "res://audio/%s.ogg" % snd, "Ambience", looping, -80.0 if looping else -6.0)

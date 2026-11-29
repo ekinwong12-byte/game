@@ -166,6 +166,24 @@ order themed dishes more often when the restaurant leans into that style.
   title screen, a bright cafe morning, the lo-fi afternoon, bossa nova in the evening and
   late-night jazz (`python3 tools/make_music.py`).
 
+## Audio (desktop and web)
+
+All audio goes through the `AudioManager` autoload (`scripts/audio_manager.gd`), so it keeps
+playing across scene reloads without doubling up:
+
+- **Buses** (`default_bus_layout.tres`): Master, Music, SFX, and Ambience (which feeds into SFX).
+  Settings has Master, Music and Effects volume sliders.
+- **Music** crossfades between tracks; asking for the track that's already playing does nothing.
+- **Effects** use a small pool of players per sound, so quick repeats overlap cleanly.
+- **Ambience** (rain, wind, birds, crickets, the kitchen sizzle, thunder) are named loops that
+  are created once and reused.
+- **Web:** browsers keep sound locked until the first click, tap or key press; music and loops
+  requested before that start on the first interaction. All sounds are WAV (QOA-compressed on
+  import) so the browser plays them as samples, which never stutter at low frame rates. Godot
+  can only play WAV this way; OGG would fall back to stream playback, which goes quiet when the
+  frame rate drops. The synthesized OGG sources stay in `audio/` (excluded from exports);
+  regenerate the WAVs with `sh tools/make_web_audio.sh`.
+
 ## Build mode and styles
 
 Press **Build** (or **B**) to decorate. Pick an item from the tabs (Tables, Bistro,
