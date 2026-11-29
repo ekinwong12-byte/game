@@ -160,10 +160,12 @@ Language
 Master volume
 Music volume
 Effects volume
-Fullscreen
-Off
-On
 Graphics
+Auto
+Low
+Medium
+High
+Auto picks the best look for this device. Choose Low if your phone gets hot.
 UI size
 Restaurant name
 Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them
@@ -443,8 +445,6 @@ a hushed, misty day
 cozy guests tip more
 Auto (recommended)
 Low (older phones)
-Medium
-High
 low-end
 mid-range
 high-end

@@ -633,9 +633,10 @@ ZH = {
     "Photo": "拍照",
     "Settings": "设置",
     # settings
-    "Off": "关",
-    "On": "开",
     "Cancel": "取消",
+    "Auto": "自动",
+    "Low": "低",
+    "Auto picks the best look for this device. Choose Low if your phone gets hot.": "自动会为本设备选择最合适的画质。如果手机发烫，请选择“低”。",
     "Master volume": "总音量",
     "Music volume": "音乐音量",
     "Effects volume": "音效音量",

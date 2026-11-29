@@ -26,7 +26,6 @@ var settings_panel: PanelContainer
 var master_slider: HSlider
 var music_slider: HSlider
 var sfx_slider: HSlider
-var fullscreen_on := false
 var card: PanelContainer
 var card_target: Node3D
 var card_title: Label
@@ -211,32 +210,32 @@ func _build_settings() -> void:
 	# choices are rows of buttons, not drop-down lists: drop-downs open a separate popup window,
 	# which doesn't take taps reliably everywhere (e.g. a game running inside the Android editor)
 	_choice_row(vb, tr("Language"), ["English", "简体中文", "繁體中文"], Loc.index_of(Loc.language), _change_language)
+	_divider(vb)
 	master_slider = _slider(vb, tr("Master volume"), float(settings.get_value("audio", "master", 1.0)))
 	master_slider.value_changed.connect(_on_volume_changed)
 	music_slider = _slider(vb, tr("Music volume"), float(settings.get_value("audio", "music", 0.8)))
 	sfx_slider = _slider(vb, tr("Effects volume"), float(settings.get_value("audio", "sfx", 0.9)))
 	music_slider.value_changed.connect(_on_volume_changed)
 	sfx_slider.value_changed.connect(_on_volume_changed)
-	fullscreen_on = bool(settings.get_value("video", "fullscreen", false))
-	_choice_row(vb, tr("Fullscreen"), [tr("Off"), tr("On")], 1 if fullscreen_on else 0, func(i):
-		fullscreen_on = i == 1
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_on else DisplayServer.WINDOW_MODE_WINDOWED)
-		_save_settings())
-	if fullscreen_on and not game.demo:
-		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	_divider(vb)
 	quality_mode = clampi(int(settings.get_value("video", "graphics", 0)), 0, 3)   # Auto by default
-	_choice_row(vb, tr("Graphics"), PerfTuner.MODE_NAMES.map(func(t): return tr(t)), quality_mode, func(i):
+	_choice_row(vb, tr("Graphics"), [tr("Auto"), tr("Low"), tr("Medium"), tr("High")], quality_mode, func(i):
 		quality_mode = i
 		game.perf.set_mode(i)
 		_save_settings())
-	var detected: Label = game._label(game.perf.describe(), 12, Color(0.85, 0.8, 0.72))
-	vb.add_child(detected)
+	var hint: Label = game._label(tr("Auto picks the best look for this device. Choose Low if your phone gets hot."), 13, Color(0.85, 0.8, 0.72))
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size = Vector2(460, 0)
+	vb.add_child(hint)
 	ui_size_slider = _slider(vb, tr("UI size"), float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
 		_save_settings())
 	var name_row := HBoxContainer.new()
-	name_row.add_child(game._label(tr("Restaurant name"), 15, Color("f3e6d3")))
+	_divider(vb)
+	var name_label: Label = game._label(tr("Restaurant name"), 16, Color("f3e6d3"))
+	name_label.custom_minimum_size = Vector2(150, 0)
+	name_row.add_child(name_label)
 	name_edit = LineEdit.new()
 	name_edit.text = game.shown_name()
 	name_edit.max_length = 28
@@ -247,7 +246,13 @@ func _build_settings() -> void:
 	name_edit.focus_exited.connect(func(): game.rename_restaurant(name_edit.text))
 	name_row.add_child(name_edit)
 	vb.add_child(name_row)
-	var keys: Label = game._label(tr("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them"), 13, Color(0.9, 0.85, 0.78))
+	_divider(vb)
+	# only the help that fits this device: touch gestures on phones/tablets, keys on computers
+	var help: PackedStringArray = tr("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them").split("\n")
+	var touch: bool = game.is_mobile() or DisplayServer.is_touchscreen_available()
+	var keys: Label = game._label(help[1] if touch and help.size() > 1 else help[0], 13, Color(0.85, 0.8, 0.72))
+	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys.custom_minimum_size = Vector2(460, 0)
 	vb.add_child(keys)
 	var replay: Button = game._button(tr("Replay tutorial hints"))
 	replay.pressed.connect(func():
@@ -257,9 +262,20 @@ func _build_settings() -> void:
 		game.show_toast(tr("Tutorial hints will show again")))
 	vb.add_child(replay)
 	var new_b: Button = game._button(tr("New Game (erase everything)"))
+	# the one risky button: red, so it isn't pressed by mistake
+	new_b.add_theme_color_override("font_color", Color("ff9b8a"))
+	new_b.add_theme_stylebox_override("normal", game._style(Color("3b2a1f"), 12, Color("c0392b")))
 	new_b.pressed.connect(func(): confirm(game.hud, tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."),
 		tr("Start over"), game._new_game))
 	vb.add_child(new_b)
+
+
+## A thin line between groups of settings.
+func _divider(parent: Container) -> void:
+	var line := ColorRect.new()
+	line.color = Color(0.88, 0.66, 0.29, 0.25)
+	line.custom_minimum_size = Vector2(0, 1)
+	parent.add_child(line)
 
 
 ## A label and a row of buttons, one per option; the chosen one is highlighted. Wraps onto more
@@ -400,7 +416,6 @@ func _save_settings() -> void:
 	settings.set_value("audio", "master", master_slider.value)
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
-	settings.set_value("video", "fullscreen", fullscreen_on)
 	settings.set_value("video", "graphics", quality_mode)
 	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
