@@ -1047,7 +1047,28 @@ func _queue_spot(party_i: int, member_i: int) -> Vector3:
 
 
 # =============================================================== gameplay
+## Real-time sun: rises in the east (the street side, right), passes high over the restaurant at
+## midday and sets in the west, so shadows swing and shorten through the day and stretch long
+## in the evening. At night the light is the moon, high and still. The angle changes a tiny bit
+## every frame (never in steps) and never drops below 24 degrees, which keeps shadow edges
+## steady instead of shimmering.
+func sun_angles(h: float) -> Vector2:
+	var t := clampf((h - 6.0) / 14.0, 0.0, 1.0)          # 06:00 sunrise .. 20:00 sunset
+	var elev := 24.0 + sin(t * PI) * 40.0                  # 24 deg at the ends, 64 deg at noon
+	var yaw := lerpf(118.0, -62.0, t)                      # east -> south -> west
+	var moon := smoothstep(0.45, 0.85, night_amount())
+	return Vector2(lerpf(elev, 50.0, moon), lerp_angle(deg_to_rad(yaw), deg_to_rad(28.0), moon) * 180.0 / PI)
+
+
+func _move_sun() -> void:
+	var a := sun_angles(hour())
+	sun.rotation_degrees = Vector3(-a.x, a.y, 0)
+	if visuals and visuals.fill:
+		visuals.fill.rotation_degrees = Vector3(-28, a.y + 180.0, 0)   # sky bounce from the other side
+
+
 func _process(delta: float) -> void:
+	_move_sun()
 	day_clock += delta
 	if day_clock >= DAY_LENGTH:
 		day_clock = 0.0
@@ -1439,11 +1460,7 @@ func _update_daylight() -> void:
 	var night := night_amount()
 	var golden := maxf(1.0 - absf(h - 7.3) / 1.4, 0.0) + maxf(1.0 - absf(h - 19.2) / 1.8, 0.0)
 	golden = clampf(golden, 0.0, 1.0) * (1.0 - night * 0.6)
-	# The light keeps one direction all day: a moving light makes every shadow edge shimmer or
-	# jump, which reads as flickering (especially on phones). Morning, golden hour and night
-	# come from the light's colour and brightness instead. It comes in low and from the side
-	# (like late afternoon) so furniture, people and walls cast long, visible shadows.
-	sun.rotation_degrees = Vector3(-36, 48, 0)
+	# (the sun's direction follows the clock every frame in _move_sun)
 	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
 	env.background_color = day_sky.lerp(Color("1b2440"), night)
 	# night: a softer, warmer dusk (lamplight) rather than deep blue, so the room stays easy to see

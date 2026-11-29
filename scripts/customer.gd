@@ -29,6 +29,7 @@ func begin(g, p: Party, i: int, entry: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	tick_move(delta)
+	_update_umbrella(delta)
 	# catalog patience_mult < 1 means a shorter fuse; VIPs are extra demanding on top
 	var drain: float = game.patience_mult() / maxf(float(stats.patience_mult), 0.1) * (1.25 if party.vip else 1.0)
 	match state:
@@ -179,3 +180,90 @@ func leave(angry: bool) -> void:
 		walk([Vector3(from_x, 0, position.z)])
 	else:
 		walk(game.exit_path(self))
+
+
+# ------------------------------------------------------------------ umbrella
+## In rain, storms and snow, guests outside hold an open umbrella. It folds away as they step
+## inside (and while they sit at an open-air table it stays up), and opens again when they leave.
+const UMBRELLA_COLORS := [Color("d8343a"), Color("2f6fc9"), Color("f2b630"), Color("3d9a5b"), Color("8c4fc4"),
+	Color("e8742f"), Color("1f2a36"), Color("e85d9a")]
+var _umbrella: Node3D
+var _umb_open := 0.0
+
+
+func _wet_weather() -> bool:
+	return game.weather != null and game.weather.weather in ["Rain", "Storm", "Snow"]
+
+
+func _under_roof() -> bool:
+	var p := position
+	if seat.get("outdoor", false) or p.x < game.min_x - 0.3:
+		return false   # the garden terrace and beyond are open-air
+	return p.x < 11.2 and p.z > -12.5 and p.z < 10.4
+
+
+func _update_umbrella(delta: float) -> void:
+	var want := _wet_weather() and not _under_roof()
+	if want and _umbrella == null:
+		_umbrella = _make_umbrella()
+		add_child(_umbrella)
+		_umb_open = 0.0
+	if _umbrella == null:
+		return
+	_umb_open = move_toward(_umb_open, 1.0 if want else 0.0, delta * 3.0)
+	if _umb_open <= 0.0 and not want:
+		_umbrella.queue_free()
+		_umbrella = null
+		return
+	var k: float = model.scale.x if model else 1.0
+	# held in the right hand, canopy over the head; it bobs a little while walking
+	var bob := sin(_anim_time * 9.0) * 0.03 if is_walking() else 0.0
+	_umbrella.position = Vector3(-0.3 * k, 1.0 * k + bob, 0.1 * k)
+	_umbrella.rotation = Vector3(-0.12, 0, 0.12)
+	var canopy: Node3D = _umbrella.get_child(0)
+	var o := ease(_umb_open, -2.0)
+	canopy.scale = Vector3(0.15 + 0.85 * o, 0.6 + 0.4 * o, 0.15 + 0.85 * o) * k
+	canopy.position.y = (1.7 - 0.4 * (1.0 - o)) * k
+	_umbrella.get_child(1).scale = Vector3.ONE * k
+
+
+func _make_umbrella() -> Node3D:
+	var root := Node3D.new()
+	var col: Color = UMBRELLA_COLORS.pick_random()
+	var canopy := Node3D.new()
+	root.add_child(canopy)
+	var cloth := MeshInstance3D.new()
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.02
+	cone.bottom_radius = 0.95
+	cone.height = 0.32
+	cone.radial_segments = 8
+	cone.rings = 1
+	cloth.mesh = cone
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.6
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cloth.material_override = m
+	canopy.add_child(cloth)
+	# lighter panels on alternate segments
+	var stripe := MeshInstance3D.new()
+	var cone2 := cone.duplicate()
+	cone2.bottom_radius = 0.96
+	cone2.radial_segments = 4
+	stripe.mesh = cone2
+	var m2 := m.duplicate()
+	m2.albedo_color = col.lightened(0.35)
+	stripe.material_override = m2
+	stripe.scale = Vector3(1, 0.98, 1)
+	stripe.rotation.y = PI / 8.0
+	canopy.add_child(stripe)
+	var tip := Outfits._part(Outfits._sphere(0.04), Color("2b2b2b"), Vector3(0, 0.19, 0))
+	canopy.add_child(tip)
+	var stick := Node3D.new()
+	root.add_child(stick)
+	stick.add_child(Outfits._part(Outfits._cyl(0.018, 0.018, 1.6), Color("3a3a3a"), Vector3(0, 0.9, 0)))
+	stick.add_child(Outfits._part(Outfits._cyl(0.03, 0.03, 0.14), Color("5a3a22"), Vector3(0, 0.05, 0)))
+	for mi in root.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return root

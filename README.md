@@ -255,6 +255,10 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 - **Lunch rush (11:30–13:30) and dinner rush (18:00–20:00):** more guests arrive,
   and they pay +20%.
 - **Dish of the Day:** a random dish each day costs 30% more and is ordered twice as often.
+- **Real-time sun:** the sun rises over the street, passes high over the restaurant at noon and
+  sets in the west, so shadows swing round and stretch through the day.
+- **Umbrellas:** in rain, storms and snow, guests outside carry an open umbrella; it folds away
+  as they step inside.
 - **Sunset:** the light turns golden and then dusky through the evening, and the lamps
   and fairy lights come on.
 
