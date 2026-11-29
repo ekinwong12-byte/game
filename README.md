@@ -197,7 +197,11 @@ press **Buy** to buy it; dragging never buys anything. Pressing **Done** buys a 
 that's showing green instead of throwing it away. A soft grid
 shows the buildable floor, with the item's footprint tinted green or red. **Swipe to move:**
 drag the item you're placing, or tap a placed item and drag it to move it. **R** rotates, **Move** picks an item up,
-**Sell** refunds 75%, and **Esc** or right-click cancels. The game pauses while you build.
+**Sell** refunds 75%, and **Esc** or right-click cancels. **Undo** (or **Ctrl+Z**) takes back
+the last 20 buys, moves, turns and sales, with the money refunded or charged back. The game
+pauses while you build. Buying, selling, rotating and undoing each have their own sound, and
+the first time you open Build a short three-step card shows how it works (Settings >
+**Replay tutorial hints** brings it back).
 
 - **Tables** set the seats: bistro rounds (4), French cafe tables (2), Italian trattoria
   tables (4), Japanese low tables with floor cushions (4), Old Style banquet tables (6)
@@ -212,6 +216,18 @@ drag the item you're placing, or tap a placed item and drag it to move it. **R**
   with 6+ points adds +5% tips (12+ adds +10%), unlocks themed dishes and changes the
   awning and sign out front. Mix styles freely.
 - Placement keeps the door, service strip, host stand and every seat reachable.
+
+## Languages
+
+Settings > **Language** switches between **English**, **简体中文** (Simplified Chinese) and
+**繁體中文** (Traditional Chinese, Taiwan wording). The game reloads in the new language and
+keeps your progress. On the first run it follows the device language.
+
+The translations are in `assets/i18n/` (English text is the key). To add or change one,
+edit `tools/i18n_zh_cn.py` and run it with `opencc-python-reimplemented` installed: it writes
+`zh_CN.json` and converts `zh_TW.json`. `python3 tools/i18n_extract.py` lists any text still
+missing a translation. The Chinese fonts (Noto Sans SC/TC, SIL Open Font License) are cut
+down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add under 1 MB.
 
 ## Upgrades
 
@@ -249,8 +265,12 @@ HUD) and **Settings** (where you can also rename your restaurant).
 - The **star rating** goes up when guests are served quickly and down when they
   leave angry. A higher rating brings more guests.
 - Each day runs from 07:00 to 23:00 (six minutes). At closing time you pay
-  **rent and staff wages**, and an **end-of-day summary** shows guests served and
+  **rent, upkeep and staff wages**, and an **end-of-day summary** shows guests served and
   lost, VIPs, sales, tips, costs, your rating change and the day's profit.
+- **Costs grow with the restaurant:** rent is $40 plus $12 per table and $200 per
+  expansion, upkeep is 2% of the value of your furniture, and wages rise 25% per staff
+  level. From level 3, new furniture costs 18% more per level and upgrades 25% more, so
+  the late game stays a challenge. Expansions cost $2,000, $7,500 and $15,000.
 - **Click a table with dirty plates** to clear it yourself when the waiters are busy.
 - Press **M** or use the **Music** button to toggle the music.
 
@@ -284,6 +304,9 @@ godot --headless --export-release "Web" export/web/index.html
 godot --headless --export-release "Windows Desktop" export/windows/BistroTycoon.exe
 ```
 
+The web build uses its own loading screen (`web/shell.html`): the title, a chef portrait,
+a progress bar and rotating tips while the game downloads.
+
 To record a preview video (for example on a headless machine with Xvfb):
 
 ```sh
@@ -315,12 +338,18 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `shaders/wood_floor.gdshader`: procedural wooden planks for the dining room
 - `scripts/ui_panels.gd`: title screen, speed controls, settings, character cards, Guestbook and tutorial hints
 - `scripts/events.gd`: the random daily events
+- `scripts/localization.gd`: the `Loc` autoload (language choice, translations, Chinese fonts)
+- `tools/i18n_extract.py`, `tools/i18n_zh_cn.py`, `tools/make_cjk_fonts.sh`: translation keys, Chinese text and fonts
+- `tools/make_build_sfx.py`: the build-mode sounds
 - `scripts/camera_rig.gd`: camera zoom and pan
 - `scripts/neighborhood.gd`: the street, traffic, houses, garden, trees and seasonal props
 - `scripts/weather.gd`: seasons, daily weather, rain, snow, leaf and petal particles, lightning, fog and ambient sounds
 - `tools/make_audio.py`: synthesizes the music and all sound effects (`python3 tools/make_audio.py`, needs numpy and ffmpeg)
 
 ## Credits
+
+The Chinese text uses Noto Sans SC and Noto Sans TC by Google (SIL Open Font License 1.1),
+trimmed to the characters the game needs.
 
 The music and sound effects are original and were synthesized from scratch by
 `tools/make_audio.py`, so they're free to use with the game.

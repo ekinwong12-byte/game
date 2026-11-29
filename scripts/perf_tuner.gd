@@ -98,7 +98,7 @@ func _set_scale(s: float) -> void:
 
 
 func describe() -> String:
-	return "This device: %s (%s)" % [TIER_NAMES[tier], adapter if adapter != "" else "unknown graphics"]
+	return tr("This device: %s (%s)") % [tr(TIER_NAMES[tier]), adapter if adapter != "" else tr("unknown graphics")]
 
 
 ## Auto mode: adapt the 3D resolution (and if needed the preset) to the measured frame rate.

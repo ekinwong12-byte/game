@@ -85,31 +85,31 @@ func _build_ui() -> void:
 	tabs_row.add_theme_constant_override("separation", 5)
 	tab_scroll.add_child(tabs_row)
 	for t in Catalog.TABS:
-		var b: Button = game._button(t[1], Vector2(0, 38))
+		var b: Button = game._button(tr(t[1]), Vector2(0, 38))
 		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(set_tab.bind(t[0]))
 		tabs_row.add_child(b)
 		tab_buttons[t[0]] = b
-	btn_undo = game._button("Undo", Vector2(0, 38))
+	btn_undo = game._button(tr("Undo"), Vector2(0, 38))
 	btn_undo.pressed.connect(undo)
 	top.add_child(btn_undo)
-	btn_rotate = game._button("Rotate (R)", Vector2(0, 38))
+	btn_rotate = game._button(tr("Rotate (R)"), Vector2(0, 38))
 	btn_rotate.pressed.connect(rotate)
 	top.add_child(btn_rotate)
-	btn_move = game._button("Move", Vector2(0, 38))
+	btn_move = game._button(tr("Move"), Vector2(0, 38))
 	btn_move.pressed.connect(move_selected)
 	top.add_child(btn_move)
-	btn_sell = game._button("Sell", Vector2(0, 38))
+	btn_sell = game._button(tr("Sell"), Vector2(0, 38))
 	btn_sell.pressed.connect(sell_selected)
 	top.add_child(btn_sell)
-	btn_place = game._button("Buy", Vector2(0, 38))
+	btn_place = game._button(tr("Buy"), Vector2(0, 38))
 	btn_place.add_theme_color_override("font_color", Color("ffd34d"))
 	btn_place.pressed.connect(func():
 		if ghost:
 			_place())
 	btn_place.visible = false
 	top.add_child(btn_place)
-	var done: Button = game._button("Done", Vector2(80, 38))
+	var done: Button = game._button(tr("Done"), Vector2(80, 38))
 	done.add_theme_color_override("font_color", Color("7be07f"))
 	done.pressed.connect(close)
 	top.add_child(done)
@@ -191,8 +191,8 @@ func _item_card(id: String) -> Button:
 	var b := _card(_thumb(id), "")
 	var extra := ""
 	if it.kind == "table":
-		extra = "  %d seats" % it.seats
-	b.text = "%s\n%s" % [it.name, ("Level %d" % it.level) if locked else ("$%d  +%d%s" % [it.cost, it.beauty, extra])]
+		extra = tr("  %d seats") % it.seats
+	b.text = "%s\n%s" % [tr(it.name), (tr("Level %d") % it.level) if locked else ("$%d  +%d%s" % [it.cost, it.beauty, extra])]
 	b.disabled = locked
 	b.tooltip_text = "%s (%s, %s)" % [it.name, Catalog.STYLES[it.style].name, it.kind]
 	b.pressed.connect(start_ghost.bind(id, 0))
@@ -205,8 +205,8 @@ func _surface_card(kind: String, style: String, s: Dictionary) -> Button:
 	var locked: bool = game.level < s.level
 	# rendered preview of the finish in a room corner (tools/make_thumbnails.gd)
 	var b := _card(_thumb("surface_%s_%s" % [kind, style]), "")
-	var status := "In use" if current else ("Apply (owned)" if owned else (("Level %d" % s.level) if locked else "$%d" % s.cost))
-	b.text = "%s: %s\n%s" % ["Walls" if kind == "walls" else "Floor", s.name, status]
+	var status := tr("In use") if current else (tr("Apply (owned)") if owned else ((tr("Level %d") % s.level) if locked else "$%d" % s.cost))
+	b.text = "%s: %s\n%s" % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name), status]
 	b.disabled = current or locked
 	b.pressed.connect(func():
 		game.apply_surface(kind, style)
@@ -353,7 +353,7 @@ func rotate() -> void:
 	elif not selected.is_empty():
 		var old_rot: int = selected.rot
 		if not game.rotate_item(selected):
-			hint.text = "No room to rotate it there"
+			hint.text = tr("No room to rotate it there")
 		else:
 			_remember({"type": "rotate", "rec": selected, "rot": old_rot})
 
@@ -399,9 +399,9 @@ func _set_ghost(p: Vector3, force := true) -> void:
 	var res: Dictionary = game.check_placement(ghost_id, pos, ghost_rot, moving)
 	ghost_ok = res.ok
 	if res.ok:
-		hint.text = "Drag it where you like, then tap it or press Buy" if _touch and moving.is_empty() else ""
+		hint.text = tr("Drag it where you like, then tap it or press Buy") if _touch and moving.is_empty() else ""
 	elif not _spot_found:
-		hint.text = "No free space for this. Try rotating it (R), moving furniture or expanding."
+		hint.text = tr("No free space for this. Try rotating it (R), moving furniture or expanding.")
 		_spot_found = true
 	else:
 		hint.text = res.reason
@@ -623,10 +623,10 @@ func _place() -> void:
 	_fill_cards()
 	if was_moving or _touch or game.money < Catalog.item(ghost_id).cost:
 		# on touch, building finishes the item; tap a card again to build another
-		var built_name: String = Catalog.item(ghost_id).name
+		var built_name: String = tr(Catalog.item(ghost_id).name)
 		cancel_ghost(false)
 		if _touch and not was_moving:
-			hint.text = "%s built! Tap a card to build more" % built_name
+			hint.text = tr("%s built! Tap a card to build more") % built_name
 	else:
 		_last_cell = Vector2i(-999, -999)
 		_set_ghost(_find_spot(ghost_pos))  # keep placing the same item, on the next free spot
@@ -643,7 +643,7 @@ func _select(rec: Dictionary) -> void:
 		var tw: Tween = Visuals.ui_tween(game).set_loops(2)
 		tw.tween_property(rec.node, "scale", Vector3.ONE * 1.06, 0.12)
 		tw.tween_property(rec.node, "scale", Vector3.ONE, 0.12)
-		hint.text = "%s  - Move, Rotate or Sell (refund $%d)" % [Catalog.item(rec.id).name, game.sell_value(rec)]
+		hint.text = tr("%s  - Move, Rotate or Sell (refund $%d)") % [tr(Catalog.item(rec.id).name), game.sell_value(rec)]
 	_update_buttons()
 
 
@@ -661,11 +661,11 @@ func _show_tutorial() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	_tutorial.add_child(vb)
-	vb.add_child(game._label("HOW TO BUILD", 15, Color("7be07f")))
+	vb.add_child(game._label(tr("HOW TO BUILD"), 15, Color("7be07f")))
 	var steps: Array = [
-		["Pick a card below: tables first, then decorations in any style.", "Pick a card below: tables first, then decorations in any style."],
-		["Drag the preview where you want it. Green fits, red doesn't.", "Move the mouse to aim. Green fits, red doesn't. R rotates."],
-		["Tap the preview or press Buy. Made a mistake? Press Undo.", "Click to buy. Made a mistake? Press Undo (Ctrl+Z)."],
+		[tr("Pick a card below: tables first, then decorations in any style."), tr("Pick a card below: tables first, then decorations in any style.")],
+		[tr("Drag the preview where you want it. Green fits, red doesn't."), tr("Move the mouse to aim. Green fits, red doesn't. R rotates.")],
+		[tr("Tap the preview or press Buy. Made a mistake? Press Undo."), tr("Click to buy. Made a mistake? Press Undo (Ctrl+Z).")],
 	]
 	for i in steps.size():
 		var row := HBoxContainer.new()
@@ -683,7 +683,7 @@ func _show_tutorial() -> void:
 		var txt: Label = game._label(steps[i][0] if _touch else steps[i][1], 16, Color("f3fff0"))
 		txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(txt)
-	var ok: Button = game._button("Got it", Vector2(120, 40))
+	var ok: Button = game._button(tr("Got it"), Vector2(120, 40))
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ok.pressed.connect(_close_tutorial)
 	vb.add_child(ok)
@@ -726,7 +726,7 @@ func undo() -> void:
 	match step.type:
 		"buy":
 			var rec: Dictionary = step.rec
-			what = "bought " + Catalog.item(rec.id).name
+			what = tr("bought ") + tr(Catalog.item(rec.id).name)
 			if not rec in game.placed or not game.pick_up(rec):
 				ok = false
 			else:
@@ -734,14 +734,14 @@ func undo() -> void:
 				game.stats.placed = maxi(0, int(game.stats.placed) - 1)
 		"move":
 			var rec: Dictionary = step.rec
-			what = "moved " + Catalog.item(rec.id).name
+			what = tr("moved ") + tr(Catalog.item(rec.id).name)
 			if not rec in game.placed or not game.check_placement(rec.id, step.pos, step.rot, rec).ok or not game.pick_up(rec):
 				ok = false
 			else:
 				game.place_item(rec.id, step.pos, step.rot, rec)
 		"rotate":
 			var rec: Dictionary = step.rec
-			what = "rotated " + Catalog.item(rec.id).name
+			what = tr("rotated ") + tr(Catalog.item(rec.id).name)
 			if not rec in game.placed or not game.check_placement(rec.id, rec.pos, step.rot, rec).ok:
 				ok = false
 			else:
@@ -753,7 +753,7 @@ func undo() -> void:
 			# put the very same item back (so older undo steps for it still work) and take
 			# the refund back
 			var rec: Dictionary = step.rec
-			what = "sold " + Catalog.item(step.id).name
+			what = tr("sold ") + tr(Catalog.item(step.id).name)
 			if rec in game.placed or not game.check_placement(step.id, step.pos, step.rot, rec).ok:
 				ok = false
 			else:
@@ -761,10 +761,10 @@ func undo() -> void:
 				game.money -= int(step.refund)
 	if ok:
 		game.sfx("build_undo")
-		hint.text = "Undone: " + what
+		hint.text = tr("Undone: ") + what
 	else:
 		game.sfx("build_deny")
-		hint.text = "Can't undo (%s): something is in the way or in use" % what
+		hint.text = tr("Can't undo (%s): something is in the way or in use") % what
 	_update_info()
 	_fill_cards()
 	game._save_game()
@@ -780,7 +780,7 @@ func _update_buttons() -> void:
 	if btn_place:
 		btn_place.visible = ghost != null and _touch
 		if ghost != null:
-			btn_place.text = "Put here" if not moving.is_empty() else "Buy $%d" % Catalog.item(ghost_id).cost
+			btn_place.text = tr("Put here") if not moving.is_empty() else tr("Buy $%d") % Catalog.item(ghost_id).cost
 			btn_place.disabled = not ghost_ok
 
 
@@ -790,7 +790,7 @@ func move_selected() -> void:
 	var rec := selected
 	_select({})
 	if not game.pick_up(rec):
-		hint.text = "Guests are using that table"
+		hint.text = tr("Guests are using that table")
 		return
 	var rot: int = rec.rot
 	rec["undo_pos"] = rec.pos   # where it came from, for Undo
@@ -806,7 +806,7 @@ func sell_selected() -> void:
 	_select({})
 	var step := {"type": "sell", "rec": rec, "id": rec.id, "pos": rec.pos, "rot": rec.rot, "refund": game.sell_value(rec)}
 	if not game.sell_item(rec):
-		hint.text = "Guests are using that table"
+		hint.text = tr("Guests are using that table")
 	else:
 		_remember(step)
 	_update_info()
@@ -817,8 +817,8 @@ func _update_info() -> void:
 	var pts: Dictionary = game.style_points()
 	var parts: Array = []
 	for s in ["bistro", "japanese", "oldstyle", "italian", "french"]:
-		parts.append("%s %d" % [Catalog.STYLES[s].name, pts.get(s, 0)])
-	info.text = "Style points:  %s      Ambience %d      $%d" % ["   ".join(parts), game.ambience(), game.money]
+		parts.append("%s %d" % [tr(Catalog.STYLES[s].name), pts.get(s, 0)])
+	info.text = tr("Style points:  %s      Ambience %d      $%d") % ["   ".join(parts), game.ambience(), game.money]
 	_update_buttons()
 
 

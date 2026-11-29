@@ -69,25 +69,25 @@ func start(kind: String) -> void:
 			var entry: Dictionary = critics.pick_random() if not critics.is_empty() else game.factory.pick_entry("vips")
 			var p: Party = game.spawn_party(1, true, [entry])
 			p.tag = "critic"
-			game.event_banner("A food critic is coming: %s! Serve them fast for a rave review." % entry.get("name", "Critic"))
+			game.event_banner(tr("A food critic is coming: %s! Serve them fast for a rave review.") % tr(entry.get("name", "Critic")))
 		"inspector":
-			game.event_banner("Health inspection in 30 seconds! Keep every table clean.")
+			game.event_banner(tr("Health inspection in 30 seconds! Keep every table clean."))
 			_after(30.0, _inspect)
 		"celebrity":
 			var stars: Array = game.factory.entries("vips").filter(func(e): return e.get("subcategory", "") == "celebrity")
 			var entry: Dictionary = stars.pick_random() if not stars.is_empty() else game.factory.pick_entry("vips")
 			game.spawn_party(1, true, [entry])
 			game.event_spawn_mult = 0.45
-			game.event_banner("%s is in town! Fans are flocking in." % entry.get("name", "A celebrity"))
+			game.event_banner(tr("%s is in town! Fans are flocking in.") % tr(entry.get("name", "A celebrity")))
 			_after(60.0, func(): game.event_spawn_mult = 1.0)
 		"power_cut":
 			game.power_out = true
-			game.event_banner("Power cut! The stoves are off for a moment.")
+			game.event_banner(tr("Power cut! The stoves are off for a moment."))
 			_after(15.0, func():
 				game.power_out = false
-				game.show_toast("Power's back on!"))
+				game.show_toast(tr("Power's back on!")))
 		"bus_tour":
-			game.event_banner("A tour bus just pulled up!")
+			game.event_banner(tr("A tour bus just pulled up!"))
 			for i in 3:
 				_after(i * 2.5, func(): game.spawn_party(4, false))
 
@@ -100,11 +100,11 @@ func _inspect() -> void:
 	if dirty == 0:
 		game.money += 120
 		game.rating = clampf(game.rating + 0.15, 1.0, 5.0)
-		game.event_banner("Inspection passed: spotless! +$120")
+		game.event_banner(tr("Inspection passed: spotless! +$120"))
 		game.sfx("register")
 	else:
 		var fine: int = 40 * dirty
 		game.money -= fine
 		game.rating = clampf(game.rating - 0.1, 1.0, 5.0)
-		game.event_banner("Inspection: %d dirty table%s. Fined $%d." % [dirty, "" if dirty == 1 else "s", fine])
+		game.event_banner(tr("Inspection: dirty tables %d. Fined $%d.") % [dirty, fine])
 		game.sfx("angry")

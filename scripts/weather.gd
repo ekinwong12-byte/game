@@ -89,7 +89,7 @@ func effect(key: String) -> float:
 
 
 func icon_text() -> String:
-	return "%s, %s" % [season(), weather.to_lower() if weather != "Storm" else "thunderstorm"]
+	return "%s, %s" % [tr(season()), tr(weather).to_lower() if weather != "Storm" else tr("thunderstorm")]
 
 
 func _process(delta: float) -> void:

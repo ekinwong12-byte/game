@@ -35,7 +35,7 @@ func setup_character(entry: Dictionary) -> void:
 
 
 func display_name() -> String:
-	return data.get("name", "")
+	return tr(data.get("name", ""))
 
 
 func set_pose(anim_name: String, loop := true) -> void:

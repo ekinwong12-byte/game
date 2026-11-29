@@ -65,6 +65,11 @@ var staff_hired := {}
 var debt_days := 0
 # the restaurant you build
 var restaurant_name := "Bistro Tycoon"
+
+
+## The restaurant's name on screen: the default name follows the language, a chosen one stays.
+func shown_name() -> String:
+	return tr("Bistro Tycoon") if restaurant_name == "Bistro Tycoon" else restaurant_name
 var min_x := BASE_MIN_X
 var expansions: Array = []
 var placed: Array = []           # {uid, id, pos, rot, yaw, node, glows, table, extras}
@@ -219,7 +224,7 @@ func _ready() -> void:
 	visuals.fade_in(1.4 if not skip_title else 0.8)
 	if not skip_title:
 		ui.show_title(loaded)
-	show_toast(("Welcome back to %s! Day %d, %s" % [restaurant_name, day, clock_text()]) if loaded else "Day 1 - %s is open!" % restaurant_name)
+	show_toast((tr("Welcome back to %s! Day %d, %s") % [shown_name(), day, clock_text()]) if loaded else tr("Day 1 - %s is open!") % shown_name())
 
 
 ## A brand-new restaurant: two bistro tables.
@@ -691,9 +696,9 @@ func wall_snap(p: Vector3, size: Vector2) -> Dictionary:
 func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}) -> Dictionary:
 	var it := Catalog.item(id)
 	if level < it.level:
-		return {"ok": false, "reason": "Unlocks at restaurant level %d" % it.level}
+		return {"ok": false, "reason": tr("Unlocks at restaurant level %d") % it.level}
 	if ignore.is_empty() and money < it.cost:
-		return {"ok": false, "reason": "Not enough money"}
+		return {"ok": false, "reason": tr("Not enough money")}
 	var yaw := rot * PI / 2.0
 	if it.kind == "wall":
 		var snap := wall_snap(pos, it.size)
@@ -704,20 +709,20 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 			holes.append(Vector2(2.9, 5.1))
 		for h in holes:
 			if span.x < h.y and span.y > h.x:
-				return {"ok": false, "reason": "That's a window or door"}
+				return {"ok": false, "reason": tr("That's a window or door")}
 		for r in placed:
 			if r == ignore or Catalog.item(r.id).kind != "wall":
 				continue
 			if absf(r.pos.x - pos.x) < 0.5 and absf(r.pos.z - pos.z) < (Catalog.item(r.id).size.x + it.size.x) * 0.5:
-				return {"ok": false, "reason": "Overlaps another wall item"}
+				return {"ok": false, "reason": tr("Overlaps another wall item")}
 		if it.size.y < 0.5:
 			return {"ok": true, "reason": ""}
 	var fp := _footprint(id, pos, rot, yaw)
 	if it.kind != "wall":
 		if not _inside_build_area(fp.pos, fp.size):
-			return {"ok": false, "reason": "Must be inside the dining room"}
+			return {"ok": false, "reason": tr("Must be inside the dining room")}
 	if it.kind in ["table", "floor", "wall"] and _overlaps_reserved(fp.pos, fp.size):
-		return {"ok": false, "reason": "Keep the door and service spots clear"}
+		return {"ok": false, "reason": tr("Keep the door and service spots clear")}
 	var rect := Rect2(fp.pos.x - fp.size.x * 0.5, fp.pos.z - fp.size.y * 0.5, fp.size.x, fp.size.y)
 	var layer := "rug" if it.kind == "rug" else ("ceiling" if it.kind == "ceiling" else "solid")
 	for r in placed:
@@ -730,7 +735,7 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 		var f := _footprint(r.id, r.pos, r.rot, r.yaw)
 		var other := Rect2(f.pos.x - f.size.x * 0.5, f.pos.z - f.size.y * 0.5, f.size.x, f.size.y)
 		if rect.grow(-0.01).intersects(other):
-			return {"ok": false, "reason": "Overlaps %s" % Catalog.item(r.id).name}
+			return {"ok": false, "reason": tr("Overlaps %s") % tr(Catalog.item(r.id).name)}
 	if layer != "solid":
 		return {"ok": true, "reason": ""}
 	# make sure nobody gets trapped: every seat, server spot and the pass must stay reachable
@@ -759,7 +764,7 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 			break
 	nav.rebuild(min_x, terrace_owned(), _furniture())
 	if not ok:
-		return {"ok": false, "reason": "That would block a path or a seat"}
+		return {"ok": false, "reason": tr("That would block a path or a seat")}
 	return {"ok": true, "reason": ""}
 
 
@@ -875,7 +880,7 @@ func apply_surface(kind: String, style: String) -> void:
 	_apply_styles()
 	_update_awning_style()
 	sfx("coin")
-	show_toast("%s: %s" % ["Walls" if kind == "walls" else "Floor", s.name])
+	show_toast("%s: %s" % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name)])
 	_save_game()
 
 
@@ -1001,7 +1006,7 @@ func train_staff(s: Staff) -> void:
 
 
 func staff_leveled(s: Staff) -> void:
-	show_toast("%s reached level %d!" % [s.display_name(), s.level])
+	show_toast(tr("%s reached level %d!") % [s.display_name(), s.level])
 	sfx("register")
 	_save_game()
 
@@ -1146,7 +1151,7 @@ func party_at_door(p: Party) -> void:
 		return
 	sfx("bell")
 	if p.vip:
-		show_toast("VIP arriving: " + " & ".join(p.members.map(func(m): return m.display_name())))
+		show_toast(tr("VIP arriving: ") + " & ".join(p.members.map(func(m): return m.display_name())))
 	var t := _free_table(p.size())
 	if not t.is_empty() and queue.is_empty():
 		_seat_party(p, t)
@@ -1155,7 +1160,7 @@ func party_at_door(p: Party) -> void:
 		p.state = "queue"
 		_reflow_queue()
 	else:
-		popup_text(p.leader().global_position + Vector3(0, 2.4, 0), "Too busy!", Color("ffb3a8"), 0.7)
+		popup_text(p.leader().global_position + Vector3(0, 2.4, 0), tr("Too busy!"), Color("ffb3a8"), 0.7)
 		p.state = "leaving"
 		today.lost += p.size()
 		for m in p.members:
@@ -1207,11 +1212,11 @@ func party_storm_out(p: Party) -> void:
 	var hit := 0.05 * p.size() * (2.0 if p.vip else 1.0) * (0.5 if never_seated else 1.0)
 	rating = clampf(lerpf(rating, 1.0, minf(hit, 0.22)), 1.0, 5.0)
 	service_ema = lerpf(service_ema, 0.0, 0.1)
-	popup_text(where + Vector3(0, 2.4, 0), "Too slow!", Color("ff5a4f"))
+	popup_text(where + Vector3(0, 2.4, 0), tr("Too slow!"), Color("ff5a4f"))
 	sfx("angry")
 	if p.tag == "critic":
 		rating = clampf(rating - 0.4, 1.0, 5.0)
-		event_banner("The critic walked out. A scathing review hurts your rating!")
+		event_banner(tr("The critic walked out. A scathing review hurts your rating!"))
 
 
 func member_finished(c: Customer) -> void:
@@ -1252,10 +1257,10 @@ func member_finished(c: Customer) -> void:
 			money += 150
 			rating = clampf(rating + 0.3, 1.0, 5.0)
 			stats.critic_raves += 1
-			event_banner("Rave review from the critic! +$150 and a rating boost")
+			event_banner(tr("Rave review from the critic! +$150 and a rating boost"))
 		else:
 			rating = clampf(rating - 0.2, 1.0, 5.0)
-			event_banner("The critic found it a bit slow. Mixed review.")
+			event_banner(tr("The critic found it a bit slow. Mixed review."))
 	today.tips += tips
 	today.served += p.size()
 	if p.vip:
@@ -1413,7 +1418,7 @@ func is_rush() -> bool:
 func _update_rush() -> void:
 	var rush := is_rush()
 	if rush and not _was_rush:
-		show_toast("%s! More guests, and they pay +20%%" % rush_name())
+		show_toast(tr("%s! More guests, and they pay +20%%") % tr(rush_name()))
 		sfx("bell")
 	_was_rush = rush
 
@@ -1462,7 +1467,7 @@ func add_xp(amount: int) -> void:
 		var new_items := Catalog.ITEMS.keys().filter(func(id): return Catalog.ITEMS[id].level == level).size()
 		var reward := 40 * level
 		money += reward
-		event_banner("Restaurant level %d!  +$%d%s" % [level, reward, ("   %d new items to build" % new_items) if new_items > 0 else ""])
+		event_banner(tr("Restaurant level %d!  +$%d%s") % [level, reward, (tr("   %d new items to build") % new_items) if new_items > 0 else ""])
 		sfx("register")
 		if build and build.active:
 			build._fill_cards()
@@ -1495,7 +1500,7 @@ func _check_goals() -> void:
 	money += g.reward
 	goal_index += 1
 	add_xp(25)
-	show_toast("Goal complete: %s   +$%d" % [g.text, g.reward])
+	show_toast(tr("Goal complete: %s   +$%d") % [tr(g.text), g.reward])
 	sfx("register")
 	_bounce_money()
 	_save_game()
@@ -1536,7 +1541,7 @@ func _check_achievements() -> void:
 		achievements[a.id] = true
 		money += a.money
 		add_xp(40)
-		event_banner("Achievement unlocked: %s!  +$%d" % [a.name, a.money])
+		event_banner(tr("Achievement unlocked: %s!  +$%d") % [tr(a.name), a.money])
 
 
 ## Review scores (1-5) shown in the Achievements book.
@@ -1588,9 +1593,9 @@ func _end_day() -> void:
 	_reset_today()
 	_save_game()
 	if weather.season() != old_season:
-		_pending_banner = "%s has arrived! %s" % [weather.season(), {"Spring": "Blossoms and spring showers.",
+		_pending_banner = tr("%s has arrived! %s") % [tr(weather.season()), tr({"Spring": "Blossoms and spring showers.",
 			"Summer": "Long sunny days and the odd thunderstorm.", "Autumn": "Falling leaves, rain and misty mornings.",
-			"Winter": "Snow is falling. Guests crave hot dishes."}[weather.season()]]
+			"Winter": "Snow is falling. Guests crave hot dishes."}[weather.season()])]
 
 
 func _summary_box() -> VBoxContainer:
@@ -1617,7 +1622,7 @@ func _show_summary_panel() -> void:
 
 func _show_summary(costs: int, net: int) -> void:
 	var vb := _summary_box()
-	var title := _label("Day %d complete" % day, 30, Color("ffd34d"))
+	var title := _label(tr("Day %d complete") % day, 30, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
 	var grid := GridContainer.new()
@@ -1626,10 +1631,10 @@ func _show_summary(costs: int, net: int) -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	vb.add_child(grid)
 	var rows := [
-		["Guests served", str(today.served)], ["Guests lost", str(today.lost)], ["VIP parties", str(today.vips)],
-		["Food sales", "$%d" % today.revenue], ["Tips", "$%d" % today.tips],
-		["Rent & upkeep", "-$%d" % rent()], ["Staff wages", "-$%d" % wages()],
-		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]], ["Weather", weather.icon_text()],
+		[tr("Guests served"), str(today.served)], [tr("Guests lost"), str(today.lost)], [tr("VIP parties"), str(today.vips)],
+		[tr("Food sales"), "$%d" % today.revenue], [tr("Tips"), "$%d" % today.tips],
+		[tr("Rent & upkeep"), "-$%d" % rent()], [tr("Staff wages"), "-$%d" % wages()],
+		[tr("Rating"), "%.1f  ->  %.1f" % [today.rating_start, rating]], [tr("Weather"), weather.icon_text()],
 	]
 	for r in rows:
 		grid.add_child(_label(r[0], 17, Color("f3e6d3")))
@@ -1637,17 +1642,17 @@ func _show_summary(costs: int, net: int) -> void:
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
 	var fc := weather.season_for_day(day + 1)
-	var forecast := _label("Tomorrow: %s, %s (%s)" % [fc, weather.tomorrow.to_lower(), weather.EFFECTS[weather.tomorrow].text], 15, Color("bfe3ff"))
+	var forecast := _label(tr("Tomorrow: %s, %s (%s)") % [tr(fc), tr(weather.tomorrow).to_lower(), tr(weather.EFFECTS[weather.tomorrow].text)], 15, Color("bfe3ff"))
 	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(forecast)
-	var net_l := _label("Profit today:  %s$%d" % ["-" if net < 0 else "+", absi(net)], 24, Color("7be07f") if net >= 0 else Color("ff6a5a"))
+	var net_l := _label(tr("Profit today:  %s$%d") % ["-" if net < 0 else "+", absi(net)], 24, Color("7be07f") if net >= 0 else Color("ff6a5a"))
 	net_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(net_l)
 	if money < 0:
-		var warn := _label("You're in debt (day %d of %d)! Get back above $0, or the bank closes your restaurant." % [debt_days, BANKRUPT_DAYS], 15, Color("ff9a8a"))
+		var warn := _label(tr("You're in debt (day %d of %d)! Get back above $0, or the bank closes your restaurant.") % [debt_days, BANKRUPT_DAYS], 15, Color("ff9a8a"))
 		warn.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		vb.add_child(warn)
-	var btn := _button("Open for Day %d" % (day + 1), Vector2(260, 48))
+	var btn := _button(tr("Open for Day %d") % (day + 1), Vector2(260, 48))
 	btn.pressed.connect(_close_summary)
 	var center := CenterContainer.new()
 	center.add_child(btn)
@@ -1659,13 +1664,13 @@ func _show_summary(costs: int, net: int) -> void:
 
 func _show_bankrupt() -> void:
 	var vb := _summary_box()
-	var t := _label("BANKRUPT", 36, Color("ff6a5a"))
+	var t := _label(tr("BANKRUPT"), 36, Color("ff6a5a"))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
-	var body := _label("Three days in debt: the bank has taken over.\nYou keep your Guestbook, achievements and restaurant level,\nbut start again in a small dining room.", 17, Color("f3e6d3"))
+	var body := _label(tr("Three days in debt: the bank has taken over.\nYou keep your Guestbook, achievements and restaurant level,\nbut start again in a small dining room."), 17, Color("f3e6d3"))
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(body)
-	var btn := _button("Start again", Vector2(280, 50))
+	var btn := _button(tr("Start again"), Vector2(280, 50))
 	btn.pressed.connect(_restart_after_bankruptcy)
 	var center := CenterContainer.new()
 	center.add_child(btn)
@@ -1694,7 +1699,7 @@ func _close_summary() -> void:
 		event_banner(_pending_banner)
 		_pending_banner = ""
 		return
-	show_toast("Day %d - %s is open!" % [day, restaurant_name])
+	show_toast(tr("Day %d - %s is open!") % [day, shown_name()])
 
 
 # ================================================================ upgrades
@@ -1706,7 +1711,7 @@ func buy_upgrade(id: String) -> void:
 	upgrades.append(id)
 	_build_upgrade(id)
 	add_xp(15)
-	show_toast("Upgrade: " + u.name)
+	show_toast(tr("Upgrade: ") + tr(u.name))
 	sfx("coin")
 	_save_game()
 
@@ -1797,7 +1802,7 @@ func buy_expansion(index: int) -> void:
 			if u in upgrades:
 				_build_upgrade(u)
 		add_xp(100)
-		event_banner("%s is open! More room to build and decorate." % e.name)
+		event_banner(tr("%s is open! More room to build and decorate.") % tr(e.name))
 		_save_game())
 
 
@@ -1811,7 +1816,7 @@ func buy_dish(d: String) -> void:
 	money -= info.unlock
 	unlocked.append(d)
 	add_xp(15)
-	show_toast("New on the menu: " + info.name)
+	show_toast(tr("New on the menu: ") + tr(info.name))
 	sfx("coin")
 	_save_game()
 
@@ -1936,7 +1941,7 @@ func _migrate_old_save(data: Dictionary) -> void:
 	money += refund
 	level = maxi(level, 1 + int(data.get("prestige_stars", 0)) * 2)
 	if refund > 0:
-		_pending_banner = "Free placement is here! Your old decorations were refunded ($%d) so you can arrange them yourself." % refund
+		_pending_banner = tr("Free placement is here! Your old decorations were refunded ($%d) so you can arrange them yourself.") % refund
 
 
 func _staff_saves(list: Array) -> Array:
@@ -1975,7 +1980,7 @@ func rename_restaurant(n: String) -> void:
 	if n == "":
 		return
 	restaurant_name = n
-	title_label.text = n.to_upper()
+	title_label.text = shown_name().to_upper()
 	if "awning" in upgrades:
 		_build_upgrade("awning")
 	_save_game()
@@ -2000,9 +2005,9 @@ func _record_guests(p: Party) -> void:
 		var had_all := factory.entries(cat[0]).all(func(e): return guestbook.has(e.id) and not e.name in fresh)
 		if all_found and not had_all:
 			bonus += cat[1]
-			event_banner("Guestbook page complete: every %s! +$%d" % ["guest" if cat[0] == "customers" else "VIP", cat[1]])
+			event_banner(tr("Guestbook page complete: every %s! +$%d") % [tr("guest") if cat[0] == "customers" else tr("VIP"), cat[1]])
 	money += bonus
-	show_toast("New in your Guestbook: %s%s" % [", ".join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
+	show_toast(tr("New in your Guestbook: %s%s") % [", ".join(fresh), ("   +$%d" % bonus) if bonus > 0 else ""])
 
 
 # ================================================================== shop
@@ -2010,16 +2015,16 @@ func _shop_defs() -> Array:
 	var slots := stove_slots().size()
 	var homes := waiter_homes().size()
 	return [
-		{"id": "build", "title": "Build", "desc": "place & decorate", "cost": 0, "max": false},
-		{"id": "chef", "title": "Hire Chef", "desc": "+1 stove, $20/day",
+		{"id": "build", "title": tr("Build"), "desc": tr("place & decorate"), "cost": 0, "max": false},
+		{"id": "chef", "title": tr("Hire Chef"), "desc": tr("+1 stove, $20/day"),
 			"cost": int(110 * pow(1.7, chefs.size() - 1)), "max": chefs.size() >= slots},
-		{"id": "waiter", "title": "Hire Waiter", "desc": "faster, $15/day",
+		{"id": "waiter", "title": tr("Hire Waiter"), "desc": tr("faster, $15/day"),
 			"cost": int(90 * pow(1.7, waiters.size() - 1)), "max": waiters.size() >= homes},
-		{"id": "cook", "title": "Better Stoves", "desc": "cook 20% faster",
+		{"id": "cook", "title": tr("Better Stoves"), "desc": tr("cook 20% faster"),
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
-		{"id": "menu", "title": "Menu", "desc": "%d of %d dishes" % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
-		{"id": "upgrades", "title": "Upgrades", "desc": "expand & improve", "cost": 0, "max": false},
-		{"id": "ads", "title": "Marketing", "desc": "more guests",
+		{"id": "menu", "title": tr("Menu"), "desc": tr("%d of %d dishes") % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
+		{"id": "upgrades", "title": tr("Upgrades"), "desc": tr("expand & improve"), "cost": 0, "max": false},
+		{"id": "ads", "title": tr("Marketing"), "desc": tr("more guests"),
 			"cost": int(90 * pow(2.0, marketing_level)), "max": marketing_level >= 5},
 	]
 
@@ -2044,16 +2049,16 @@ func buy(id: String) -> void:
 		match id:
 			"chef":
 				hire_chef()
-				show_toast("Hired chef: " + chefs.back().display_name())
+				show_toast(tr("Hired chef: ") + chefs.back().display_name())
 			"waiter":
 				hire_waiter()
-				show_toast("Hired server: " + waiters.back().display_name())
+				show_toast(tr("Hired server: ") + waiters.back().display_name())
 			"cook":
 				cook_level += 1
-				show_toast("Bought: Better Stoves")
+				show_toast(tr("Bought: Better Stoves"))
 			"ads":
 				marketing_level += 1
-				show_toast("Bought: Marketing")
+				show_toast(tr("Bought: Marketing"))
 		sfx("coin")
 		_save_game()
 		_refresh_hud()
@@ -2205,7 +2210,7 @@ func _build_hud() -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 2)
 	top.add_child(vb)
-	title_label = _label(restaurant_name.to_upper(), 15, Color("e0a84a"))
+	title_label = _label(shown_name().to_upper(), 15, Color("e0a84a"))
 	vb.add_child(title_label)
 	money_label = _label("", 34, Color("ffd34d"))
 	money_label.pivot_offset = Vector2(0, 20)
@@ -2257,12 +2262,12 @@ func _build_hud() -> void:
 	corner.add_theme_constant_override("separation", 8)
 	hud.add_child(corner)
 	corner_row = corner
-	music_button = _button("Music: On", Vector2(0, 44))
+	music_button = _button(tr("Music: On"), Vector2(0, 44))
 	music_button.pressed.connect(_toggle_music)
 	corner.add_child(music_button)
 	for b in [["Guestbook", func(): ui.toggle_book()], ["Achievements", func(): panels.toggle_achievements()],
 			["Photo", func(): panels.photo_mode()], ["Settings", func(): ui.toggle_settings()]]:
-		var btn := _button(b[0], Vector2(0, 44))
+		var btn := _button(tr(b[0]), Vector2(0, 44))
 		btn.pressed.connect(b[1])
 		corner.add_child(btn)
 
@@ -2318,18 +2323,18 @@ func _build_goal_widget() -> void:
 
 func _refresh_goal_widget() -> void:
 	if goal_index >= Goals.LIST.size():
-		goal_title.text = "GOALS COMPLETE"
-		goal_text.text = "You're a restaurant legend!"
+		goal_title.text = tr("GOALS COMPLETE")
+		goal_text.text = tr("You're a restaurant legend!")
 		goal_bar.value = 100
 		goal_reward.text = ""
 		return
 	var g: Dictionary = Goals.LIST[goal_index]
 	var prog := goal_progress(g.kind)
-	goal_title.text = "GOAL %d of %d" % [goal_index + 1, Goals.LIST.size()]
-	goal_text.text = g.text
+	goal_title.text = tr("GOAL %d of %d") % [goal_index + 1, Goals.LIST.size()]
+	goal_text.text = tr(g.text)
 	goal_bar.value = clampf(prog / float(g.target), 0.0, 1.0) * 100.0
 	var shown := ("%.1f / %.1f" % [prog, g.target]) if g.kind == "rating" else ("%d / %d" % [int(prog), int(g.target)])
-	goal_reward.text = "%s      Reward: $%d" % [shown, g.reward]
+	goal_reward.text = tr("%s      Reward: $%d") % [shown, g.reward]
 
 
 func clock_text() -> String:
@@ -2346,20 +2351,20 @@ func _refresh_hud() -> void:
 	var rush := rush_name()
 	var summary_open := summary != null and summary.visible
 	var shown_day := day - 1 if summary_open else day
-	info_label.text = "Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d" % [
-		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + rush.to_upper() + "!") if rush != "" else "",
+	info_label.text = tr("Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d") % [
+		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + tr(rush).to_upper() + "!") if rush != "" else "",
 		weather.icon_text() if weather else "", today.served, today.lost,
-		today.revenue + today.tips, DISHES[special_dish].name, ambience(), rent() + wages()]
+		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages()]
 	if goal_title:
 		_refresh_goal_widget()
 	stars.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
 		if d.id in ["build", "menu", "upgrades"]:
-			b.text = "%s\n%s\n%s" % [d.title, d.desc, "open"]
+			b.text = "%s\n%s\n%s" % [d.title, d.desc, tr("open")]
 			b.disabled = false
 			continue
-		b.text = "%s\n%s\n%s" % [d.title, d.desc, "MAXED" if d.max else "$%d" % d.cost]
+		b.text = "%s\n%s\n%s" % [d.title, d.desc, tr("MAXED") if d.max else "$%d" % d.cost]
 		b.disabled = d.max or money < d.cost
 
 
@@ -2390,7 +2395,7 @@ func _draw_overlay() -> void:
 			continue
 		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
 		if c.party.vip and c.index == 0 and c.state != "enter":
-			var label: String = "VIP  " + c.display_name()
+			var label: String = tr("VIP") + "  " + c.display_name()
 			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
 			var tag := Rect2(head.x - tw / 2, head.y - 34, tw, 16)
 			overlay.draw_rect(tag, Color("d9b44a"))
@@ -2403,7 +2408,7 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(Rect2(r.position, Vector2(w * clampf(c.patience, 0, 1), 7)), col)
 	for p in queue:
 		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
-		overlay.draw_string(font, lp + Vector2(-23, 22), "waiting", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		overlay.draw_string(font, lp + Vector2(-23, 22), tr("waiting"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	for ch in chefs:
 		if ch.state == "cooking":
 			var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
@@ -2411,7 +2416,7 @@ func _draw_overlay() -> void:
 			var r := Rect2(p.x - w / 2, p.y, w, 8)
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
 			overlay.draw_rect(Rect2(r.position, Vector2(w * (1.0 - ch.cook_left / ch.cook_total), 8)), Color("ffb03a"))
-			overlay.draw_string(font, p + Vector2(-w / 2, -6), DISHES[ch.order.dish].name, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+			overlay.draw_string(font, p + Vector2(-w / 2, -6), tr(DISHES[ch.order.dish].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
 func show_toast(text: String, hold := 2.2) -> void:
@@ -2470,7 +2475,7 @@ func _build_audio() -> void:
 		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])
-	music_button.text = "Music: Off" if AudioManager.music_paused else "Music: On"
+	music_button.text = tr("Music: Off") if AudioManager.music_paused else tr("Music: On")
 
 
 func sfx(sound: String) -> void:
@@ -2479,7 +2484,7 @@ func sfx(sound: String) -> void:
 
 func _toggle_music() -> void:
 	music.set_paused(not music.paused)
-	music_button.text = "Music: Off" if music.paused else "Music: On"
+	music_button.text = tr("Music: Off") if music.paused else tr("Music: On")
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -2514,7 +2519,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			if t.dirty.is_empty() or t.claimed:
 				continue
 			if camera.unproject_position(t.center + Vector3(0, 1, 0)).distance_to(event.position) < 60.0 * _touch_scale():
-				popup_text(t.center + Vector3(0, 1.5, 0), "Clean!", Color("9be7ff"), 0.7)
+				popup_text(t.center + Vector3(0, 1.5, 0), tr("Clean!"), Color("9be7ff"), 0.7)
 				sfx("plate")
 				clean_table(t)
 				return

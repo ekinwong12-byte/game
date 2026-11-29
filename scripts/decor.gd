@@ -160,7 +160,7 @@ static func _awning(main) -> Node3D:
 	for mi in board.find_children("*", "MeshInstance3D", true, false):
 		box = mi.get_aabb() if box.size == Vector3.ZERO else box.merge(mi.get_aabb())
 	var name_l := Label3D.new()
-	name_l.text = main.restaurant_name
+	name_l.text = main.shown_name()
 	name_l.font_size = 56
 	name_l.pixel_size = 0.0045 if board_id == "shared_sign_pub" else 0.006
 	name_l.width = 900
@@ -190,7 +190,7 @@ static func _awning(main) -> Node3D:
 	sign.add_child(Outfits._part(Outfits._box(1.6, 1.0, 0.08), Color("2d3a33"), Vector3(0, 1.15, 0)))
 	sign.add_child(Outfits._part(Outfits._box(1.7, 0.08, 0.1), Color("6b4428"), Vector3(0, 1.68, 0)))
 	var label := Label3D.new()
-	label.text = "OPEN\ntoday"
+	label.text = TranslationServer.translate("OPEN\ntoday")
 	label.font_size = 64
 	label.pixel_size = 0.006
 	label.modulate = Color("fff6d8")

@@ -22,13 +22,13 @@ const STYLE_NAMES := {"bistro": "Bistro", "japanese": "Japanese", "oldstyle": "O
 func setup(g) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	menu_panel = _scroll_panel("MENU", 560)
+	menu_panel = _scroll_panel(tr("MENU"), 560)
 	menu_list = menu_panel.get_meta("list")
-	upgrades_panel = _scroll_panel("UPGRADES & EXPANSIONS", 640)
+	upgrades_panel = _scroll_panel(tr("UPGRADES & EXPANSIONS"), 640)
 	upgrades_list = upgrades_panel.get_meta("list")
-	ach_panel = _scroll_panel("ACHIEVEMENTS & REVIEWS", 640)
+	ach_panel = _scroll_panel(tr("ACHIEVEMENTS & REVIEWS"), 640)
 	ach_body = ach_panel.get_meta("list")
-	_photo_hint = game._label("Photo mode: tap or press any key to return", 16, Color("fff3df"))
+	_photo_hint = game._label(tr("Photo mode: tap or press any key to return"), 16, Color("fff3df"))
 	_photo_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_photo_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_photo_hint.offset_top = -40
@@ -137,10 +137,10 @@ func refresh() -> void:
 func _refresh_menu() -> void:
 	_clear(menu_list)
 	var pts: Dictionary = game.style_points()
-	_section(menu_list, "Classic dishes")
+	_section(menu_list, tr("Classic dishes"))
 	for d in game.BASE_DISHES:
 		_dish_row(d, pts)
-	_section(menu_list, "Themed dishes  (decorate in the style to unlock)")
+	_section(menu_list, tr("Themed dishes  (decorate in the style to unlock)"))
 	for d in Catalog.THEMED_DISHES:
 		_dish_row(d, pts)
 
@@ -148,69 +148,69 @@ func _refresh_menu() -> void:
 func _dish_row(d: String, pts: Dictionary) -> void:
 	var info: Dictionary = game.DISHES[d]
 	var st: String = info.get("style", "")
-	var desc := "sells for $%d, cooks in %.1fs" % [info.price, game.cook_time(d)]
+	var desc := tr("sells for $%d, cooks in %.1fs") % [info.price, game.cook_time(d)]
 	if st != "":
-		desc += "   %s style %d/%d" % [STYLE_NAMES[st], mini(pts[st], int(info.needs)), int(info.needs)]
+		desc += tr("   %s style %d/%d") % [tr(STYLE_NAMES[st]), mini(pts[st], int(info.needs)), int(info.needs)]
 	if d == game.special_dish:
-		desc += "   (today's special, +30%)"
+		desc += tr("   (today's special, +30%)")
 	if d in game.unlocked:
-		_row(menu_list, info.name, desc, "On the menu", false, Callable())
+		_row(menu_list, tr(info.name), desc, tr("On the menu"), false, Callable())
 		return
 	var style_ok: bool = st == "" or pts[st] >= int(info.needs)
-	var label := ("Add  $%d" % info.unlock) if style_ok else "Needs style"
-	_row(menu_list, info.name, desc, label, style_ok, game.buy_dish.bind(d), int(info.unlock))
+	var label := (tr("Add  $%d") % info.unlock) if style_ok else tr("Needs style")
+	_row(menu_list, tr(info.name), desc, label, style_ok, game.buy_dish.bind(d), int(info.unlock))
 
 
 func _refresh_upgrades() -> void:
 	_clear(upgrades_list)
-	_section(upgrades_list, "Expand the restaurant")
+	_section(upgrades_list, tr("Expand the restaurant"))
 	for i in Catalog.EXPANSIONS.size():
 		var e: Dictionary = Catalog.EXPANSIONS[i]
 		if e.id in game.expansions:
-			_row(upgrades_list, e.name, e.desc, "Open", false, Callable())
+			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Open"), false, Callable())
 			continue
 		var needs_prev: bool = (e.id == "terrace" and not "grand_hall" in game.expansions) or \
 			(i > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[i - 1].id in game.expansions)
-		var label: String = ("Level %d" % e.level) if game.level < e.level else ("Locked" if needs_prev else "$%d" % e.cost)
-		_row(upgrades_list, e.name, e.desc + "   (+$200/day rent)", label,
+		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
+		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
 			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost))
 	for cat in ["Exterior & Service", "Kitchen"]:
-		_section(upgrades_list, cat)
+		_section(upgrades_list, tr(cat))
 		for id in Catalog.UPGRADES:
 			var u: Dictionary = Catalog.UPGRADES[id]
 			if u.cat != cat:
 				continue
 			if id in game.upgrades:
-				_row(upgrades_list, u.name, u.desc, "Owned", false, Callable())
+				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable())
 				continue
-			var label: String = ("Level %d" % u.level) if game.level < u.level else "$%d" % u.cost
-			_row(upgrades_list, u.name, u.desc, label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost))
+			var label: String = (tr("Level %d") % u.level) if game.level < u.level else "$%d" % u.cost
+			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost))
 
 
 func _refresh_achievements() -> void:
 	_clear(ach_body)
-	var lvl: Label = game._label("%s   Restaurant level %d   (%d / %d XP)" % [game.restaurant_name, game.level, game.xp, game.xp_needed(game.level)], 17, Color("8fc7ff"))
+	var lvl: Label = game._label(tr("%s   Restaurant level %d   (%d / %d XP)") % [game.shown_name(), game.level, game.xp, game.xp_needed(game.level)], 17, Color("8fc7ff"))
 	ach_body.add_child(lvl)
-	_section(ach_body, "Reviews")
+	_section(ach_body, tr("Reviews"))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 30)
 	ach_body.add_child(grid)
 	var rv: Dictionary = game.reviews()
 	for k in rv:
-		grid.add_child(game._label(k, 16, Color("f3e6d3")))
+		grid.add_child(game._label(tr(k), 16, Color("f3e6d3")))
 		var v: float = rv[k]
 		grid.add_child(game._label("★".repeat(int(round(v))) + "☆".repeat(5 - int(round(v))) + "   %.1f" % v, 16, Color("ffc93c")))
-	_section(ach_body, "Style points  (6+ = +5% tips, 12+ = +10%)")
+	_section(ach_body, tr("Style points  (6+ = +5% tips, 12+ = +10%)"))
 	var pts: Dictionary = game.style_points()
 	var sp := ""
 	for s in pts:
-		sp += "%s %d     " % [STYLE_NAMES[s], pts[s]]
+		sp += "%s %d     " % [tr(STYLE_NAMES[s]), pts[s]]
 	ach_body.add_child(game._label(sp, 15, Color("fff3df")))
-	_section(ach_body, "Achievements  (%d of %d)" % [game.achievements.size(), Catalog.ACHIEVEMENTS.size()])
+	_section(ach_body, tr("Achievements  (%d of %d)") % [game.achievements.size(), Catalog.ACHIEVEMENTS.size()])
 	for a in Catalog.ACHIEVEMENTS:
 		var done: bool = game.achievements.has(a.id)
-		_row(ach_body, ("✓  " if done else "") + a.name, a.desc, "Done" if done else "+$%d" % a.money, false, Callable())
+		_row(ach_body, ("✓  " if done else "") + tr(a.name), tr(a.desc), tr("Done") if done else "+$%d" % a.money, false, Callable())
 
 
 func photo_mode() -> void:

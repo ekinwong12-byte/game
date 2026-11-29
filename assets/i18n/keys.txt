@@ -1,0 +1,601 @@
+Undo
+Rotate (R)
+Move
+Sell
+Buy
+Done
+  %d seats
+Level %d
+In use
+Apply (owned)
+Walls
+Floor
+No room to rotate it there
+Drag it where you like, then tap it or press Buy
+No free space for this. Try rotating it (R), moving furniture or expanding.
+%s built! Tap a card to build more
+%s  - Move, Rotate or Sell (refund $%d)
+HOW TO BUILD
+Pick a card below: tables first, then decorations in any style.
+Drag the preview where you want it. Green fits, red doesn't.
+Move the mouse to aim. Green fits, red doesn't. R rotates.
+Tap the preview or press Buy. Made a mistake? Press Undo.
+Click to buy. Made a mistake? Press Undo (Ctrl+Z).
+Got it
+bought 
+moved 
+rotated 
+sold 
+Undone: 
+Can't undo (%s): something is in the way or in use
+Put here
+Buy $%d
+Guests are using that table
+Style points:  %s      Ambience %d      $%d
+OPEN\ntoday
+A food critic is coming: %s! Serve them fast for a rave review.
+Health inspection in 30 seconds! Keep every table clean.
+%s is in town! Fans are flocking in.
+Power cut! The stoves are off for a moment.
+Power's back on!
+A tour bus just pulled up!
+Inspection passed: spotless! +$120
+Inspection: dirty tables %d. Fined $%d.
+MENU
+UPGRADES & EXPANSIONS
+ACHIEVEMENTS & REVIEWS
+Photo mode: tap or press any key to return
+Classic dishes
+Themed dishes  (decorate in the style to unlock)
+sells for $%d, cooks in %.1fs
+   %s style %d/%d
+   (today's special, +30%)
+On the menu
+Add  $%d
+Needs style
+Expand the restaurant
+Open
+Locked
+   (+$200/day rent)
+Owned
+%s   Restaurant level %d   (%d / %d XP)
+Reviews
+Style points  (6+ = +5% tips, 12+ = +10%)
+Achievements  (%d of %d)
+Bistro Tycoon
+Welcome back to %s! Day %d, %s
+Day 1 - %s is open!
+Unlocks at restaurant level %d
+Not enough money
+That's a window or door
+Overlaps another wall item
+Must be inside the dining room
+Keep the door and service spots clear
+Overlaps %s
+That would block a path or a seat
+%s reached level %d!
+VIP arriving: 
+Too busy!
+Too slow!
+The critic walked out. A scathing review hurts your rating!
+Rave review from the critic! +$150 and a rating boost
+The critic found it a bit slow. Mixed review.
+%s! More guests, and they pay +20%%
+Restaurant level %d!  +$%d%s
+   %d new items to build
+Goal complete: %s   +$%d
+Achievement unlocked: %s!  +$%d
+%s has arrived! %s
+Day %d complete
+Guests served
+Guests lost
+VIP parties
+Food sales
+Tips
+Rent & upkeep
+Staff wages
+Rating
+Weather
+Tomorrow: %s, %s (%s)
+Profit today:  %s$%d
+You're in debt (day %d of %d)! Get back above $0, or the bank closes your restaurant.
+Open for Day %d
+BANKRUPT
+Three days in debt: the bank has taken over.\nYou keep your Guestbook, achievements and restaurant level,\nbut start again in a small dining room.
+Start again
+Day %d - %s is open!
+Upgrade: 
+%s is open! More room to build and decorate.
+New on the menu: 
+Free placement is here! Your old decorations were refunded ($%d) so you can arrange them yourself.
+Guestbook page complete: every %s! +$%d
+guest
+VIP
+New in your Guestbook: %s%s
+Build
+place & decorate
+Hire Chef
++1 stove, $20/day
+Hire Waiter
+faster, $15/day
+Better Stoves
+cook 20% faster
+Menu
+%d of %d dishes
+Upgrades
+expand & improve
+Marketing
+more guests
+Hired chef: 
+Hired server: 
+Bought: Better Stoves
+Bought: Marketing
+Music: On
+GOALS COMPLETE
+You're a restaurant legend!
+GOAL %d of %d
+%s      Reward: $%d
+Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
+open
+MAXED
+waiting
+Music: Off
+Clean!
+This device: %s (%s)
+unknown graphics
+Chef
+Server
+II
+PAUSED
+BISTRO TYCOON
+Grow one little bistro into a grand restaurant, decorated your way
+Continue   (%s, level %d, day %d)
+New Game
+Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased.
+Start over
+Quit
+Art: KayKit by Kay Lousberg (CC0) and the Bistro Tycoon style pack   Music: original
+SETTINGS
+Language
+Master volume
+Music volume
+Effects volume
+Fullscreen
+Graphics
+UI size
+Restaurant name
+Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them
+Replay tutorial hints
+Tutorial hints will show again
+New Game (erase everything)
+%s  -  Level %d%s
+  (max)
+XP %d  (%d to next level)
+Cooks %d%% faster from experience
+Walks %d%% faster from experience
+Speed x%.2f
+Train to level %d   ($%d)
+Fully trained
+Guest
+Party of %d
+Arriving
+Waiting for a table
+Heading to a table
+Reading the menu
+Waiting for %s
+food
+Enjoying %s
+the meal
+Finishing up
+Patience %d%%
+Tips x%.1f   Patience x%.2f   Speed x%.2f
+In your Guestbook
+New face: not in your Guestbook yet!
+GUESTBOOK
+   Complete it for a $1,000 reward.
+   Complete it for a $1,500 reward.
+   Hire more staff to meet them all.
+%d of %d discovered.%s  Every 10 new guests also pays $100.
+%d of %d hired.%s
+Turn your phone sideways for the best view
+Center
+TIP
+Close
+thunderstorm
+Bistro
+Japanese
+Old Style
+Italian
+French
+Extras
+Bistro Round Table
+Cafe Duo
+Trattoria Table
+Low Table & Cushions
+Banquet Table
+Parasol Table
+Potted Cactus
+Floor Lamp
+Bookcase
+Cozy Armchair
+Oval Rug
+Framed Painting
+Pendant Lamp
+Paper Lantern
+Bamboo Grove
+Stone Lantern
+Sake Barrel
+Bonsai Tree
+Shoji Screen
+Lucky Cat
+Mini Torii Gate
+Koi Pond
+Hanging Scroll
+Folding Fan
+Noren Curtain
+Lantern String
+Fern on Pedestal
+Antique Globe
+Gramophone
+Velvet Armchair
+Old Bookshelf
+Grandfather Clock
+Grand Piano
+Persian Rug
+Gilded Portrait
+Candle Sconce
+Fireplace
+Crystal Chandelier
+Wine Barrel
+Olive Tree
+Wine Rack
+Pasta Shelf
+Grapevine Arch
+Small Fountain
+Vespa Scooter
+Pizza Oven
+Plate Rack
+Garlic & Peppers
+Wicker Bottle Lamp
+Lavender Pot
+Chalkboard Easel
+Paris Street Lamp
+Flower Bicycle
+Macaron Display
+Eiffel Tower Model
+Flower Cart
+Striped Runner
+Paris Poster
+Gilded Mirror
+Glass Pendant
+Bar Counter
+Bar Stool
+Patio Heater
+Low Fence
+Deck Tile
+Bistro Teal
+Pastel Panels
+Rustic Brick
+Shoji Panels
+Damask Wallpaper
+Wood Planks
+Marble Checker
+Terracotta Tiles
+Tatami Mats
+Herringbone Parquet
+Table Flowers
+Flower Planters
+Awning & Sign
+Waiting Lounge
+Host Stand
+Fairy Lights
+Jukebox
+Dishwasher
+Espresso Machine
+Prep Station
+West Wing
+Grand Hall
+Garden Terrace
+Croissant & Cafe
+Crepes
+Pasta
+Margherita Pizza
+Ramen Bowl
+Sushi Platter
+Afternoon Tea
+Open for Business
+Interior Decorator
+Master Designer
+Collector
+Zen Master
+Belle Epoque
+Bella Italia
+Tres Chic
+Fusion Cuisine
+Room to Grow
+Al Fresco
+Full House
+Night Owl
+Storm Chaser
+Snowed In
+VIP Host
+Critic's Choice
+Lightning Service
+Menu Master
+Rising Star
+Local Legend
+Friendly Face
+Five Stars
+a vase on every table (+1 ambience)
+blooms along the front (+2 ambience)
+your name on a sign, +15% passers-by
+the queue waits 40% longer
+a greeter: the queue waits 30% longer
+twinkling string lights (+3 ambience)
+music for the dining room (+2 ambience)
+tables are cleared twice as fast
+every guest adds a $4 coffee
+cooking 12% faster
++8 m dining room, +2 stoves, +2 server spots
++8 m more dining room, +2 stoves, +2 server spots
+open-air terrace through a side door (needs the Grand Hall)
+Place a new table
+Place 10 items
+Place 30 items
+Own 20 different kinds of item
+Reach 12 Japanese style points
+Reach 12 Old Style points
+Reach 12 Italian style points
+Reach 12 French style points
+Have 4+ points in all four new styles
+Open the West Wing
+Open the Grand Hall
+Open the Garden Terrace
+Fill 16+ seats at once
+Serve 30 guests after 21:00
+Serve 20 guests in thunderstorms
+Earn $600 on a snowy day
+Serve 10 VIP parties
+Get a rave review from a critic
+Serve 25 parties at 90%+ patience
+Put every dish on the menu
+Reach restaurant level 10
+Reach restaurant level 20
+Meet 38 different guests
+Reach a 4.9 star rating
+Exterior & Service
+Kitchen
+Tables
+Walls & Floors
+Burger
+Garden Mash
+Hearty Stew
+Veggie Burger
+Steak Dinner
+Glazed Ham
+Guestbook
+Achievements
+Photo
+Settings
+Food
+Service
+Ambience
+Style
+Lunch rush
+Dinner rush
+Serve 10 guests
+Own 3 tables
+Place a decoration (Build)
+Earn $300 in one day
+Serve 50 guests
+Serve a VIP party
+Have 2 dishes on the menu
+Hire a second chef
+Place 5 decorations
+Reach restaurant level 4
+Reach a 4.5 star rating
+Serve 150 guests
+Own 5 tables
+Earn $1,000 in one day
+Have 4 dishes on the menu
+Reach 6 points in one style
+Reach a 4.8 star rating
+Serve 500 guests
+Place 20 decorations
+Reach 12 points in one style
+Have 8 dishes on the menu
+Train a staff member to level 5
+Meet 40 different guests
+Earn $2,500 in one day
+Reach restaurant level 12
+Welcome! Guests come in through the door on the right. Your chef cooks and your server brings the food.
+Every guest pays and tips. Faster service means bigger tips and a better star rating.
+A queue is forming outside! Open Build and add another table to seat more guests.
+Build mode has Japanese, Old Style, Italian and French furniture. Decorations add ambience, and a strong style earns bonus tips and themed dishes.
+Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!
+Pinch to zoom, drag with one finger to look around, and tap anyone to meet them!
+Guests, goals and new items give XP. Higher restaurant levels unlock more furniture, and Upgrades lets you knock through walls into bigger rooms.
+At 23:00 you pay rent and wages, then see the day's results and tomorrow's weather. The game autosaves all the time.
+waiting_food
+Guests
+VIPs
+Chefs hired
+Servers hired
+vips
+Spring
+Summer
+Autumn
+Winter
+Sunny
+Cloudy
+Rain
+Storm
+Fog
+Snow
+more guests out and about
+a quiet, ordinary day
+fewer guests, but they're glad to be inside
+few guests, cozy tippers
+a hushed, misty day
+cozy guests tip more
+Auto (recommended)
+Low (older phones)
+Medium
+High
+low-end
+mid-range
+high-end
+Critic
+A celebrity
+Head Chef Classic
+Line Chef Skillet
+Pastry Chef Roller
+Sous Chef Whisk
+Sushi Master
+Grill Master
+Artisan Pizza Maker
+Artisan Bread Baker
+Master Chocolatier
+Ramen Noodle Chef
+Butcher & Prep Chef
+Coffee Roaster Chef
+Saucier Specialist
+Dim Sum Master
+BBQ Pitmaster
+Garde Manger Chef
+Dessert Stylist
+Carving & Roast Chef
+Junior Prep Cook
+Grand Master Culinarian
+Bistro Waiter (Classic Orange)
+Formal Bistro Waiter
+Cafe Barista Waiter
+Retro Diner Server
+Head Sommelier
+Maitre D' Host
+Casual Patio Waiter
+Fast Food Runner
+Parisian Cafe Waiter
+Tropical Resort Waiter
+Patisserie Host
+VIP Lounge Butler
+Bistro Waitress (Teal Apron)
+Striped Bistro Waitress
+Retro Pink Diner Waitress
+Formal Cloche Waitress
+Garden Cafe Waitress
+Fine Dining Hostess
+Bakery Counter Waitress
+Sun Terrace Waitress
+Concierge Hostess
+Tea House Server
+Sunday Brunch Waitress
+VIP Floor Captain
+Everyday Patron (Green Hoodie)
+Purple-Haired Teen
+Yellow Sundress Diner
+College Denim Student
+Plaid Flannel Local
+Cozy Sweater Patron
+Morning Jogger
+Studio Artist
+Weekend Mall Shopper
+Suburban Polo Dad
+Cheerful Mom
+Street Skater
+Cafe Poet
+Rainy Day Commuter
+Varsity Captain
+Pastel Lavender Patron
+Corporate Businessman
+Executive Businesswoman
+Hospital Doctor
+Clinic Nurse
+City Police Officer
+Off-Duty Firefighter
+Postal Mail Carrier
+Construction Engineer
+Urban Architect
+High School Teacher
+Research Scientist
+Airline Captain
+Headphone Gamer Teen
+Academy Schoolgirl
+Academy Schoolboy
+Punk Rock Teen
+Trendy Social Blogger
+Funky Afro Dancer
+Sweet Elderly Grandma
+Retired Grandpa
+Retired Professor
+Cheerful Auntie Patron
+Senior Sightseer
+Energetic Kid Patron
+Hawaiian Shirt Tourist
+World Backpacker
+City Road Cyclist
+Acoustic Musician
+Watercolor Painter
+Street Photographer
+Botanical Gardener
+Harbor Sailor
+Winter Coat Traveler
+Summer Beachgoer
+Quiet Bookworm
+Bistro Foodie Reviewer
+Rich Billionaire Mogul
+Hollywood Movie Star
+Master Food Critic
+The City Mayor
+Her Majesty The Queen
+His Majesty The King
+Superstar Pop Idol
+Tech Visionary Founder
+Golden Star Inspector
+Grand Opera Diva
+World Champion Athlete
+Haute Couture Designer
+Famous Master Detective
+Stadium Rockstar Legend
+Duke Aristocrat
+High Society Countess
+Lunar Space Commander
+Grand Illusionist
+Esports World Champ
+Gallery Art Patron
+Royal Magnate
+Future Tech Inventor
+Celebrity Chef & Host
+00-VIP Secret Agent
+Head Chef
+Line Chef
+Pastry Chef
+Sous Chef
+Specialty Chef
+Prep Chef
+Beverage Chef
+Waiter
+Sommelier
+Host
+Runner
+Vip Server
+Waitress
+Hostess
+Casual
+Teen
+Student
+Sporty
+Creative
+Office
+Professional
+Senior
+Kid
+Tourist
+Hobbyist
+Seasonal
+Foodie
+Tycoon
+Celebrity
+Official
+Royalty
+Special

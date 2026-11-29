@@ -70,14 +70,14 @@ func setup(g) -> void:
 func _build_speed_bar() -> void:
 	var row: HBoxContainer = game.corner_row
 	var i := 0
-	for label in ["II", "1x", "2x", "3x"]:
+	for label in [tr("II"), "1x", "2x", "3x"]:
 		var b: Button = game._button(label, Vector2(46, 44))
 		b.pressed.connect(set_speed.bind(i))
 		row.add_child(b)
 		row.move_child(b, i)
 		speed_buttons.append(b)
 		i += 1
-	paused_label = game._label("PAUSED", 34, Color("fff3df"))
+	paused_label = game._label(tr("PAUSED"), 34, Color("fff3df"))
 	paused_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	paused_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	paused_label.offset_top = 80
@@ -157,24 +157,24 @@ func show_title(has_save: bool) -> void:
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 14)
 	panel.add_child(vb)
-	var title: Label = game._label("BISTRO TYCOON", 52, Color("ffd34d"))
+	var title: Label = game._label(tr("BISTRO TYCOON"), 52, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
-	var sub: Label = game._label("Grow one little bistro into a grand restaurant, decorated your way", 18, Color("f3e6d3"))
+	var sub: Label = game._label(tr("Grow one little bistro into a grand restaurant, decorated your way"), 18, Color("f3e6d3"))
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(sub)
 	vb.add_child(HSeparator.new())
 	if has_save:
-		var cont: Button = game._button("Continue   (%s, level %d, day %d)" % [game.restaurant_name, game.level, game.day], Vector2(380, 54))
+		var cont: Button = game._button(tr("Continue   (%s, level %d, day %d)") % [game.shown_name(), game.level, game.day], Vector2(380, 54))
 		cont.add_theme_font_size_override("font_size", 20)
 		cont.pressed.connect(_start_game)
 		vb.add_child(cont)
-	var new_b: Button = game._button("New Game", Vector2(380, 54))
+	var new_b: Button = game._button(tr("New Game"), Vector2(380, 54))
 	new_b.add_theme_font_size_override("font_size", 20)
 	if has_save:
 		var confirm := ConfirmationDialog.new()
-		confirm.dialog_text = "Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."
-		confirm.ok_button_text = "Start over"
+		confirm.dialog_text = tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased.")
+		confirm.ok_button_text = tr("Start over")
 		confirm.confirmed.connect(game._new_game)
 		title_layer.add_child(confirm)
 		new_b.pressed.connect(confirm.popup_centered)
@@ -182,12 +182,12 @@ func show_title(has_save: bool) -> void:
 		new_b.pressed.connect(_start_game)
 	vb.add_child(new_b)
 	if not OS.has_feature("web"):
-		var quit: Button = game._button("Quit", Vector2(380, 46))
+		var quit: Button = game._button(tr("Quit"), Vector2(380, 46))
 		quit.pressed.connect(func():
 			game._save_game()
 			game.get_tree().quit())
 		vb.add_child(quit)
-	var tip: Label = game._label("Art: KayKit by Kay Lousberg (CC0) and the Bistro Tycoon style pack   Music: original", 12, Color(0.85, 0.8, 0.72, 0.7))
+	var tip: Label = game._label(tr("Art: KayKit by Kay Lousberg (CC0) and the Bistro Tycoon style pack   Music: original"), 12, Color(0.85, 0.8, 0.72, 0.7))
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(tip)
 
@@ -210,16 +210,27 @@ func _start_game() -> void:
 
 # ============================================================= settings
 func _build_settings() -> void:
-	settings_panel = _panel("SETTINGS")
+	settings_panel = _panel(tr("SETTINGS"))
 	var vb: VBoxContainer = settings_panel.get_child(0)
-	master_slider = _slider(vb, "Master volume", float(settings.get_value("audio", "master", 1.0)))
+	var lang_row := HBoxContainer.new()
+	var lang_label: Label = game._label(tr("Language"), 16, Color("f3e6d3"))
+	lang_label.custom_minimum_size = Vector2(150, 0)
+	lang_row.add_child(lang_label)
+	var lang_box := OptionButton.new()
+	for l in Loc.LANGUAGES:
+		lang_box.add_item({"en": "English", "zh_CN": "简体中文", "zh_TW": "繁體中文"}[l[0]])
+	lang_box.selected = Loc.index_of(Loc.language)
+	lang_box.item_selected.connect(_change_language)
+	lang_row.add_child(lang_box)
+	vb.add_child(lang_row)
+	master_slider = _slider(vb, tr("Master volume"), float(settings.get_value("audio", "master", 1.0)))
 	master_slider.value_changed.connect(_on_volume_changed)
-	music_slider = _slider(vb, "Music volume", float(settings.get_value("audio", "music", 0.8)))
-	sfx_slider = _slider(vb, "Effects volume", float(settings.get_value("audio", "sfx", 0.9)))
+	music_slider = _slider(vb, tr("Music volume"), float(settings.get_value("audio", "music", 0.8)))
+	sfx_slider = _slider(vb, tr("Effects volume"), float(settings.get_value("audio", "sfx", 0.9)))
 	music_slider.value_changed.connect(_on_volume_changed)
 	sfx_slider.value_changed.connect(_on_volume_changed)
 	fullscreen_box = CheckBox.new()
-	fullscreen_box.text = "Fullscreen"
+	fullscreen_box.text = tr("Fullscreen")
 	fullscreen_box.add_theme_color_override("font_color", Color("f3e6d3"))
 	fullscreen_box.button_pressed = bool(settings.get_value("video", "fullscreen", false))
 	fullscreen_box.toggled.connect(func(on):
@@ -229,12 +240,12 @@ func _build_settings() -> void:
 		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	vb.add_child(fullscreen_box)
 	var q_row := HBoxContainer.new()
-	var q_label: Label = game._label("Graphics", 16, Color("f3e6d3"))
+	var q_label: Label = game._label(tr("Graphics"), 16, Color("f3e6d3"))
 	q_label.custom_minimum_size = Vector2(150, 0)
 	q_row.add_child(q_label)
 	quality_box = OptionButton.new()
 	for t in PerfTuner.MODE_NAMES:
-		quality_box.add_item(t)
+		quality_box.add_item(tr(t))
 	quality_box.selected = int(settings.get_value("video", "graphics", 0))   # Auto by default
 	quality_box.item_selected.connect(func(i):
 		game.perf.set_mode(i)
@@ -243,14 +254,14 @@ func _build_settings() -> void:
 	vb.add_child(q_row)
 	var detected: Label = game._label(game.perf.describe(), 12, Color(0.85, 0.8, 0.72))
 	vb.add_child(detected)
-	ui_size_slider = _slider(vb, "UI size", float(settings.get_value("video", "ui_size", 0.5)))
+	ui_size_slider = _slider(vb, tr("UI size"), float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
 		_save_settings())
 	var name_row := HBoxContainer.new()
-	name_row.add_child(game._label("Restaurant name", 15, Color("f3e6d3")))
+	name_row.add_child(game._label(tr("Restaurant name"), 15, Color("f3e6d3")))
 	name_edit = LineEdit.new()
-	name_edit.text = game.restaurant_name
+	name_edit.text = game.shown_name()
 	name_edit.max_length = 28
 	name_edit.custom_minimum_size = Vector2(240, 0)
 	name_edit.text_submitted.connect(func(t):
@@ -259,23 +270,37 @@ func _build_settings() -> void:
 	name_edit.focus_exited.connect(func(): game.rename_restaurant(name_edit.text))
 	name_row.add_child(name_edit)
 	vb.add_child(name_row)
-	var keys: Label = game._label("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them", 13, Color(0.9, 0.85, 0.78))
+	var keys: Label = game._label(tr("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them"), 13, Color(0.9, 0.85, 0.78))
 	vb.add_child(keys)
-	var replay: Button = game._button("Replay tutorial hints")
+	var replay: Button = game._button(tr("Replay tutorial hints"))
 	replay.pressed.connect(func():
 		hints_done = 0
 		settings.set_value("tutorial", "build_done", false)
 		_save_settings()
-		game.show_toast("Tutorial hints will show again"))
+		game.show_toast(tr("Tutorial hints will show again")))
 	vb.add_child(replay)
-	var new_b: Button = game._button("New Game (erase everything)")
+	var new_b: Button = game._button(tr("New Game (erase everything)"))
 	var confirm := ConfirmationDialog.new()
-	confirm.dialog_text = "Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."
-	confirm.ok_button_text = "Start over"
+	confirm.dialog_text = tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased.")
+	confirm.ok_button_text = tr("Start over")
 	confirm.confirmed.connect(game._new_game)
 	game.hud.add_child(confirm)
 	new_b.pressed.connect(confirm.popup_centered)
 	vb.add_child(new_b)
+
+
+## Switching language saves the game and reloads the scene, so every panel is rebuilt in it.
+func _change_language(i: int) -> void:
+	var code: String = Loc.LANGUAGES[i][0]
+	if code == Loc.language:
+		return
+	Loc.set_language(code)
+	settings.set_value("general", "language", code)
+	_save_settings()
+	game._save_game()
+	Engine.set_meta("skip_title", true)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func toggle_settings() -> void:
@@ -334,6 +359,7 @@ func _save_settings() -> void:
 	settings.set_value("video", "graphics", quality_box.selected)
 	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
+	settings.set_value("general", "language", Loc.language)
 	if not game.demo:
 		settings.save(SETTINGS_PATH)
 
@@ -398,47 +424,47 @@ func update_card() -> void:
 	var a: Actor = card_target
 	var d: Dictionary = a.data
 	var st: Dictionary = a.stats
-	card_title.text = d.get("name", "Guest")
+	card_title.text = tr(d.get("name", "Guest"))
 	var lines: Array = []
 	if a is Staff:
 		var s: Staff = a
-		lines.append("%s  -  Level %d%s" % [s.role_title(), s.level, "  (max)" if s.level >= Staff.MAX_LEVEL else ""])
+		lines.append(tr("%s  -  Level %d%s") % [s.role_title(), s.level, tr("  (max)") if s.level >= Staff.MAX_LEVEL else ""])
 		if s.level < Staff.MAX_LEVEL:
-			lines.append("XP %d  (%d to next level)" % [s.xp, s.xp_to_next()])
+			lines.append(tr("XP %d  (%d to next level)") % [s.xp, s.xp_to_next()])
 		if s.role == "chef":
-			lines.append("Cooks %d%% faster from experience" % int(round((1.0 - s.cook_mult()) * 100)))
+			lines.append(tr("Cooks %d%% faster from experience") % int(round((1.0 - s.cook_mult()) * 100)))
 		else:
-			lines.append("Walks %d%% faster from experience" % int(round(6 * (s.level - 1))))
-		lines.append("Speed x%.2f" % float(st.walk_speed_mult))
+			lines.append(tr("Walks %d%% faster from experience") % int(round(6 * (s.level - 1))))
+		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))
 		var cost: int = game.train_cost(s)
 		card_train.visible = true
-		card_train.text = "Train to level %d   ($%d)" % [s.level + 1, cost] if s.level < Staff.MAX_LEVEL else "Fully trained"
+		card_train.text = tr("Train to level %d   ($%d)") % [s.level + 1, cost] if s.level < Staff.MAX_LEVEL else tr("Fully trained")
 		card_train.disabled = s.level >= Staff.MAX_LEVEL or game.money < cost
 	else:
 		var c: Customer = a
 		card_train.visible = false
-		lines.append(("VIP  -  " if c.party.vip else "Guest  -  ") + String(d.get("subcategory", "")).capitalize())
-		lines.append("Party of %d" % c.party.size())
-		var doing := {"enter": "Arriving", "queue": "Waiting for a table", "to_seat": "Heading to a table",
-			"ordering": "Reading the menu", "waiting_food": "Waiting for %s" % (game.DISHES[c.dish].name if c.dish != "" else "food"),
-			"eating": "Enjoying %s" % (game.DISHES[c.dish].name if c.dish != "" else "the meal"), "done": "Finishing up"}
+		lines.append((tr("VIP") if c.party.vip else tr("Guest")) + "  -  " + tr(String(d.get("subcategory", "")).capitalize()))
+		lines.append(tr("Party of %d") % c.party.size())
+		var doing := {"enter": tr("Arriving"), "queue": tr("Waiting for a table"), "to_seat": tr("Heading to a table"),
+			"ordering": tr("Reading the menu"), "waiting_food": tr("Waiting for %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("food")),
+			"eating": tr("Enjoying %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("the meal")), "done": tr("Finishing up")}
 		lines.append(doing.get(c.state, ""))
 		if c.state in ["queue", "waiting_food"]:
-			lines.append("Patience %d%%" % int(clampf(c.patience, 0, 1) * 100))
-		lines.append("Tips x%.1f   Patience x%.2f   Speed x%.2f" % [float(st.tip_multiplier), float(st.patience_mult), float(st.walk_speed_mult)])
-		lines.append("In your Guestbook" if game.guestbook.has(d.get("id", "")) else "New face: not in your Guestbook yet!")
+			lines.append(tr("Patience %d%%") % int(clampf(c.patience, 0, 1) * 100))
+		lines.append(tr("Tips x%.1f   Patience x%.2f   Speed x%.2f") % [float(st.tip_multiplier), float(st.patience_mult), float(st.walk_speed_mult)])
+		lines.append(tr("In your Guestbook") if game.guestbook.has(d.get("id", "")) else tr("New face: not in your Guestbook yet!"))
 	card_body.text = "\n".join(lines)
 
 
 # ============================================================ guestbook
 func _build_book() -> void:
-	book = _panel("GUESTBOOK")
+	book = _panel(tr("GUESTBOOK"))
 	var vb: VBoxContainer = book.get_child(0)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	vb.add_child(tabs)
 	for t in [["customers", "Guests"], ["vips", "VIPs"], ["chefs", "Chefs hired"], ["waitstaff", "Servers hired"]]:
-		var b: Button = game._button(t[1])
+		var b: Button = game._button(tr(t[1]))
 		b.pressed.connect(func():
 			book_tab = t[0]
 			refresh_book())
@@ -511,7 +537,7 @@ func refresh_book() -> void:
 		if not seen:
 			pic.modulate = Color(0.0, 0.0, 0.0, 0.55)
 		row.add_child(pic)
-		var name_l: Label = game._label(e.name if seen else "? ? ?", 13, Color("fff3df") if seen else Color(0.55, 0.5, 0.45))
+		var name_l: Label = game._label(tr(e.name) if seen else "? ? ?", 13, Color("fff3df") if seen else Color(0.55, 0.5, 0.45))
 		name_l.autowrap_mode = TextServer.AUTOWRAP_WORD
 		name_l.custom_minimum_size = Vector2(124, 0)
 		name_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -519,18 +545,18 @@ func refresh_book() -> void:
 		book_grid.add_child(cell)
 	var reward := ""
 	if book_tab == "customers":
-		reward = "   Complete it for a $1,000 reward."
+		reward = tr("   Complete it for a $1,000 reward.")
 	elif book_tab == "vips":
-		reward = "   Complete it for a $1,500 reward."
+		reward = tr("   Complete it for a $1,500 reward.")
 	else:
-		reward = "   Hire more staff to meet them all."
-	book_count.text = "%d of %d discovered.%s  Every 10 new guests also pays $100." % [found, list.size(), reward] if book_tab in ["customers", "vips"] \
-		else "%d of %d hired.%s" % [found, list.size(), reward]
+		reward = tr("   Hire more staff to meet them all.")
+	book_count.text = tr("%d of %d discovered.%s  Every 10 new guests also pays $100.") % [found, list.size(), reward] if book_tab in ["customers", "vips"] \
+		else tr("%d of %d hired.%s") % [found, list.size(), reward]
 
 
 # ======================================================== touch screens
 func _build_touch_controls() -> void:
-	rotate_hint = game._label("Turn your phone sideways for the best view", 26, Color("fff3df"))
+	rotate_hint = game._label(tr("Turn your phone sideways for the best view"), 26, Color("fff3df"))
 	rotate_hint.set_anchors_preset(Control.PRESET_CENTER)
 	rotate_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	rotate_hint.grow_vertical = Control.GROW_DIRECTION_BOTH
@@ -551,7 +577,7 @@ func _build_touch_controls() -> void:
 	row.offset_bottom = -104
 	row.add_theme_constant_override("separation", 8)
 	game.hud.add_child(row)
-	for b in [["-", func(): game.camera.zoom_by(1.25)], ["+", func(): game.camera.zoom_by(0.8)], ["Center", func(): game.camera.reset_view()]]:
+	for b in [["-", func(): game.camera.zoom_by(1.25)], ["+", func(): game.camera.zoom_by(0.8)], [tr("Center"), func(): game.camera.reset_view()]]:
 		var btn: Button = game._button(b[0], Vector2(60, 52))
 		btn.add_theme_font_size_override("font_size", 22)
 		btn.pressed.connect(b[1])
@@ -581,12 +607,12 @@ func _build_hints() -> void:
 	game.hud.add_child(hint_box)
 	var vb := VBoxContainer.new()
 	hint_box.add_child(vb)
-	vb.add_child(game._label("TIP", 13, Color("7be07f")))
+	vb.add_child(game._label(tr("TIP"), 13, Color("7be07f")))
 	hint_label = game._label("", 15, Color("f3fff0"))
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD
 	hint_label.custom_minimum_size = Vector2(360, 0)
 	vb.add_child(hint_label)
-	var ok: Button = game._button("Got it")
+	var ok: Button = game._button(tr("Got it"))
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
 	ok.pressed.connect(_dismiss_hint)
 	vb.add_child(ok)
@@ -627,7 +653,7 @@ func _process(delta: float) -> void:
 	if _hint_ready(HINTS[hints_done].when):
 		var h: Dictionary = HINTS[hints_done]
 		var touch: bool = DisplayServer.is_touchscreen_available() or game.is_mobile()
-		hint_label.text = h.get("touch", h.text) if touch else h.text
+		hint_label.text = tr(h.get("touch", h.text)) if touch else tr(h.text)
 		hint_box.visible = true
 		hint_box.reset_size()
 		hint_box.offset_top = -104 - hint_box.size.y
@@ -654,7 +680,7 @@ func _panel(title_text: String) -> PanelContainer:
 	var t: Label = game._label(title_text, 24, Color("ffd34d"))
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(t)
-	var close: Button = game._button("Close")
+	var close: Button = game._button(tr("Close"))
 	close.pressed.connect(func(): Visuals.pop_out(p))
 	head.add_child(close)
 	return p

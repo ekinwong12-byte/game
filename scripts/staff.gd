@@ -161,7 +161,7 @@ func _waiter_tick(delta: float) -> void:
 
 # ---------------------------------------------------------- levels
 func role_title() -> String:
-	return "Chef" if role == "chef" else "Server"
+	return tr("Chef") if role == "chef" else tr("Server")
 
 
 func cook_mult() -> float:
