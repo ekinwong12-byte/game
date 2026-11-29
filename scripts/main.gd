@@ -100,6 +100,7 @@ var demo := false
 var factory: BistroCharacterFactory
 var event_spawn_mult := 1.0
 var power_out := false
+var _power_dim := 0.0   # 0 = lights normal, 1 = fully dimmed by a power cut (eased in and out)
 var events: EventDirector
 var ui: UIPanels
 var panels: GamePanels
@@ -251,7 +252,7 @@ func set_quality(q: int) -> void:
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	vp.scaling_3d_scale = [0.6, 0.8, 1.0][quality]
 	anim_hz = 15 if quality == 0 else 0
-	vp.msaa_3d = Viewport.MSAA_2X if quality == 2 else Viewport.MSAA_DISABLED
+	vp.msaa_3d = Viewport.MSAA_4X if quality == 2 else Viewport.MSAA_DISABLED   # High: smooth edges
 	sun.shadow_enabled = quality > 0
 	if visuals:
 		visuals.set_quality(quality)
@@ -1058,6 +1059,7 @@ func _process(delta: float) -> void:
 	# working while paused)
 	var now := Time.get_ticks_msec()
 	if now - _light_ms >= 66:
+		_power_dim = move_toward(_power_dim, 1.0 if power_out else 0.0, float(now - _light_ms) / 1000.0 / 1.2)
 		_light_ms = now
 		_update_daylight()
 	if now - _goal_ms >= 500:
@@ -1433,8 +1435,9 @@ func _update_daylight() -> void:
 	golden = clampf(golden, 0.0, 1.0) * (1.0 - night * 0.6)
 	# The light keeps one direction all day: a moving light makes every shadow edge shimmer or
 	# jump, which reads as flickering (especially on phones). Morning, golden hour and night
-	# come from the light's colour and brightness instead.
-	sun.rotation_degrees = Vector3(-52, 28, 0)
+	# come from the light's colour and brightness instead. It comes in low and from the side
+	# (like late afternoon) so furniture, people and walls cast long, visible shadows.
+	sun.rotation_degrees = Vector3(-36, 48, 0)
 	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
 	env.background_color = day_sky.lerp(Color("1b2440"), night)
 	# night: a softer, warmer dusk (lamplight) rather than deep blue, so the room stays easy to see
@@ -1443,6 +1446,10 @@ func _update_daylight() -> void:
 	sun.light_color = Color("fff4e2").lerp(Color("ffb070"), golden).lerp(Color("b8c4f0"), night)
 	sun.light_energy = lerpf(lerpf(0.85, 0.65, golden), 0.42, night)
 	weather.apply_atmosphere(env, sun)
+	if _power_dim > 0.0:
+		# power cut: a steady dim (kitchen lights out), faded in and out over about a second
+		env.ambient_light_energy *= lerpf(1.0, 0.55, _power_dim)
+		sun.light_energy *= lerpf(1.0, 0.7, _power_dim)
 	var glow := clampf(night * 1.15 + golden * 0.25 + weather.effect("clouds") * 0.2, 0.0, 1.0)
 	for g in _glows:
 		if g.get("fire", false):

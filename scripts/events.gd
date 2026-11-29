@@ -27,10 +27,8 @@ func _process(delta: float) -> void:
 		if t.left <= 0.0:
 			_timers.erase(t)
 			t.call.call()
-	if game.power_out:
-		_flicker += delta
-		# a slow, gentle dim pulse (a fast strobe was uncomfortable and read as a rendering bug)
-		game.env.ambient_light_energy *= 0.6 + 0.08 * sin(_flicker * 2.2)
+	# (the power cut's dimming is part of main.gd's lighting update: dimming here every frame
+	#  compounded between lighting updates and made the room strobe)
 
 
 func _plan_day() -> void:
