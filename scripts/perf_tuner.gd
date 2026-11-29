@@ -25,6 +25,8 @@ var _samples: Array = []      # recent fps readings
 var _sample_t := 0.0
 var _slow_t := 0.0
 var _fast_t := 0.0
+var _raised_at := -1000.0     # when Auto last raised the resolution (seconds of play)
+var _clock := 0.0
 
 
 func setup(g) -> void:
@@ -110,6 +112,7 @@ func _process(delta: float) -> void:
 		_samples.clear()
 		return
 	var real := delta / maxf(Engine.time_scale, 0.001)
+	_clock += real
 	_sample_t += real
 	if _sample_t < 0.5:
 		return
@@ -130,6 +133,10 @@ func _process(delta: float) -> void:
 		_fast_t = 0.0
 		_slow_t += 0.5
 		if scale > SCALE_MIN + 0.01 and _slow_t >= 2.0:
+			# too slow soon after going up: that level is too much, so never go back up to it
+			# (bouncing between two resolutions looked like the picture flickering)
+			if _clock - _raised_at < 40.0:
+				scale_cap = maxf(scale - 0.1, SCALE_MIN)
 			_set_scale(scale - 0.1)
 			_samples.clear()
 			_slow_t = 0.0
@@ -142,8 +149,9 @@ func _process(delta: float) -> void:
 	elif avg >= target * 0.97:
 		_slow_t = 0.0
 		_fast_t += 0.5
-		if scale < scale_cap - 0.01 and _fast_t >= 12.0:
-			_set_scale(scale + 0.05)
+		if scale < scale_cap - 0.01 and _fast_t >= 20.0:
+			_set_scale(scale + 0.1)
+			_raised_at = _clock
 			_fast_t = 0.0
 	else:
 		_slow_t = 0.0

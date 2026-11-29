@@ -256,7 +256,9 @@ func _shadow_mat(tex: Texture2D, alpha: float) -> StandardMaterial3D:
 
 
 ## A soft contact shadow on the floor under a character or piece of furniture.
-func contact_shadow(parent: Node3D, size: Vector2, y := 0.025, strength := 1.0) -> MeshInstance3D:
+## y: 5 cm up, clear of the thin rugs' surface (2 cm; a shadow inside it fights with it and
+## flickers) but below the characters' shoes. On thick rugs it simply stays hidden underneath.
+func contact_shadow(parent: Node3D, size: Vector2, y := 0.05, strength := 1.0) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = size

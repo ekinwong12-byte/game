@@ -573,6 +573,9 @@ func _spawn_record(rec: Dictionary, animate := true) -> void:
 	rec.node.rotation.y = rec.yaw
 	_glows.append_array(rec.glows)
 	var it := Catalog.item(rec.id)
+	if it.kind == "rug":
+		# rugs may overlap: give each its own height so two never share a surface (and flicker)
+		rec.node.position.y += 0.006 * float(rec.uid % 6)
 	if it.kind in ["table", "floor"]:
 		var fp: Vector2 = it.size
 		visuals.contact_shadow(rec.node, Vector2(fp.x + 0.35, fp.y + 0.35) * (0.92 if it.kind == "table" else 1.0))
@@ -1428,19 +1431,10 @@ func _update_daylight() -> void:
 	var night := night_amount()
 	var golden := maxf(1.0 - absf(h - 7.3) / 1.4, 0.0) + maxf(1.0 - absf(h - 19.2) / 1.8, 0.0)
 	golden = clampf(golden, 0.0, 1.0) * (1.0 - night * 0.6)
-	var t := clampf((h - 6.0) / 14.0, 0.0, 1.0)
-	var elev := maxf(sin(t * PI) * 62.0, 12.0)
-	var yaw := lerpf(105.0, -75.0, t)
-	# at night the "sun" is the moon, high in the south; blend there gradually (a sudden jump made
-	# every shadow pop)
-	var moon := smoothstep(0.35, 0.75, night)
-	elev = lerpf(elev, 48.0, moon)
-	yaw = lerpf(yaw, 25.0, moon)
-	# move the light in small steps: a light that turns a little every frame makes shadow edges
-	# shimmer, which looks like flickering (especially on phones)
-	var want := Vector3(-elev, yaw, 0)
-	if sun.rotation_degrees.distance_to(want) > 2.5:
-		sun.rotation_degrees = want
+	# The light keeps one direction all day: a moving light makes every shadow edge shimmer or
+	# jump, which reads as flickering (especially on phones). Morning, golden hour and night
+	# come from the light's colour and brightness instead.
+	sun.rotation_degrees = Vector3(-52, 28, 0)
 	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
 	env.background_color = day_sky.lerp(Color("1b2440"), night)
 	env.ambient_light_color = Color("fff1dc").lerp(Color("8fa0d0"), night)
@@ -1451,13 +1445,14 @@ func _update_daylight() -> void:
 	var glow := clampf(night * 1.15 + golden * 0.25 + weather.effect("clouds") * 0.2, 0.0, 1.0)
 	for g in _glows:
 		if g.get("fire", false):
-			g.light.light_energy = g.max * (0.75 + 0.25 * sin(_time * 13.0 + g.phase) * sin(_time * 7.3))
+			# a gentle, slow flicker (a fast one lit the whole room like a strobe)
+			g.light.light_energy = g.max * (0.92 + 0.08 * sin(_time * 2.6 + g.phase))
 		elif g.has("light"):
 			g.light.light_energy = g.max * glow
 		elif g.get("steady", false):
 			g.material.emission_energy_multiplier = g.max * maxf(glow, 0.25)
 		else:
-			g.material.emission_energy_multiplier = g.max * (0.1 + 0.9 * glow) * (0.7 + 0.3 * sin(_time * 2.5 + g.phase))
+			g.material.emission_energy_multiplier = g.max * (0.1 + 0.9 * glow)   # steady: pulsing lamps looked like flicker
 
 
 # ======================================================= level, goals, achievements
