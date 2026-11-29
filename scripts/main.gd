@@ -1446,6 +1446,9 @@ func _update_daylight() -> void:
 	sun.light_color = Color("fff4e2").lerp(Color("ffb070"), golden).lerp(Color("b8c4f0"), night)
 	sun.light_energy = lerpf(lerpf(0.85, 0.65, golden), 0.42, night)
 	weather.apply_atmosphere(env, sun)
+	if visuals and visuals.fill:
+		visuals.fill.light_energy = lerpf(0.22, 0.08, night) * (1.0 - weather.effect("clouds") * 0.3)
+		visuals.fill.light_color = Color("a9c4ff").lerp(Color("6f7fb8"), night)
 	if _power_dim > 0.0:
 		# power cut: a steady dim (kitchen lights out), faded in and out over about a second
 		env.ambient_light_energy *= lerpf(1.0, 0.55, _power_dim)

@@ -38,6 +38,7 @@ func build(g) -> void:
 	_alley()
 	_trees_everywhere()
 	_seasonal_props()
+	Sarawak.build(self)
 
 
 func _city(model: String, pos: Vector3, rot_y := 0.0, s := S) -> Node3D:
@@ -131,9 +132,7 @@ func _buildings() -> void:
 	# neighbours on each side and behind
 	_city("building_C", Vector3(36, 0, -1), -PI / 2, S * 1.15)
 	_city("building_E", Vector3(-48, 0, 0), PI / 2, S * 1.15)
-	_city("building_G", Vector3(2, 0, -24), 0.0, S * 1.2)
-	_city("building_B", Vector3(-18, 0, -24), 0.0, S * 1.1)
-	_city("building_H", Vector3(22, 0, -24), 0.0, S * 1.1)
+	# (behind the restaurant: a Sarawak longhouse, built by Sarawak.build)
 	var parked := _city("car_stationwagon", Vector3(30.5, 0.25, 6.5), 0.0)
 	_add_headlights(parked)
 
@@ -178,9 +177,9 @@ func _alley() -> void:
 
 # ------------------------------------------------------------------- trees
 func _trees_everywhere() -> void:
-	var spots := [Vector3(-16, 0, -7), Vector3(-21, 0, -1), Vector3(-20, 0, 9.5), Vector3(-29, 0, 4), Vector3(-30, 0, -8),
-		Vector3(-14, 0, -15), Vector3(13, 0, -15), Vector3(31, 0, -9), Vector3(29, 0, 2), Vector3(-26, 0, 11.5),
-		Vector3(-40, 0, 6), Vector3(42, 0, 8), Vector3(-8, 0, 24.5), Vector3(16, 0, 24.5), Vector3(40, 0, 24.5)]
+	# most spots have Sarawak palms and banana plants instead (scripts/sarawak.gd); a few big
+	# shade trees remain
+	var spots := [Vector3(-20, 0, 9.5), Vector3(40, 0, 24.5), Vector3(-35, 0, -12), Vector3(38, 0, -14)]
 	for i in spots.size():
 		_tree(spots[i], i % 4 == 3)
 

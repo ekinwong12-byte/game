@@ -28,6 +28,7 @@ var _dim: ColorRect
 var _vignette: ColorRect
 var _dust: Array = []
 var low := false
+var fill: DirectionalLight3D      # cool sky-bounce light from the side opposite the sun
 
 
 func setup(g) -> void:
@@ -55,8 +56,31 @@ func _post() -> void:
 		env.set_glow_level(i, i in [1, 2, 3, 4])
 	env.adjustment_enabled = true
 	env.adjustment_brightness = 1.0
-	env.adjustment_contrast = 1.06
-	env.adjustment_saturation = 1.1
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
+	# image-based ambient: a sky lights everything softly from above, so up-facing surfaces are
+	# brighter than sides and undersides (a cheap stand-in for global illumination); blended
+	# with the time-of-day ambient colour that main.gd animates
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("8fc3ea")
+	sky_mat.sky_horizon_color = Color("e9e3d2")
+	sky_mat.ground_bottom_color = Color("6f8f4a")
+	sky_mat.ground_horizon_color = Color("c9c4ae")
+	sky_mat.sun_angle_max = 30.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.25
+	# fill light: the bounce from the sky on the side away from the sun, so shaded sides aren't flat
+	fill = DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-28, 48 + 180, 0)
+	fill.light_color = Color("a9c4ff")
+	fill.light_energy = 0.22
+	fill.shadow_enabled = false
+	fill.light_specular = 0.0
+	game.add_child(fill)
 	# softer, finer shadows
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
 	RenderingServer.directional_shadow_atlas_set_size(4096, true)
@@ -64,7 +88,7 @@ func _post() -> void:
 	game.sun.shadow_bias = 0.03
 	game.sun.shadow_normal_bias = 1.2
 	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	game.sun.directional_shadow_max_distance = 70.0
+	game.sun.directional_shadow_max_distance = 90.0   # covers the camera fully zoomed out
 
 
 var quality := 2

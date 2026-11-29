@@ -132,8 +132,13 @@ func apply_atmosphere(env: Environment, sun: DirectionalLight3D) -> void:
 	env.background_color = env.background_color.lerp(grey * env.background_color.get_luminance() * 1.6, clouds * 0.7)
 	sun.light_energy *= 1.0 - clouds * 0.6
 	sun.light_color = sun.light_color.lerp(Color(0.85, 0.88, 0.95), clouds * 0.5)
-	env.fog_enabled = weather in ["Fog", "Snow", "Rain", "Storm"]
+	var weather_fog := weather in ["Fog", "Snow", "Rain", "Storm"]
+	# Medium and High: a light aerial haze on clear days too, so the street and longhouse fade
+	# gently into the distance (depth, like a tropical afternoon)
+	env.fog_enabled = weather_fog
 	env.fog_light_color = Color(0.78, 0.8, 0.84).lerp(Color(0.2, 0.22, 0.3), game.night_amount())
+	if not weather_fog:
+		env.fog_light_color = Color("d8e4ea").lerp(Color("2a3050"), game.night_amount())
 	env.fog_density = {"Fog": 0.011, "Snow": 0.005, "Rain": 0.0028, "Storm": 0.0045}.get(weather, 0.0)
 	if flash > 0.0:
 		# a soft glow rather than a full-screen strobe
