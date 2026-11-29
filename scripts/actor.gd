@@ -139,9 +139,18 @@ func _sidestep(dir: Vector3) -> Vector3:
 
 static var _active_reactions := 0
 const MAX_REACTIONS := 6
-## Which drawn bubble each reaction shows (assets/ui/reactions, cut by tools/cut_reactions.py).
-const REACTION_ICONS := {"heart": "heart", "star": "star", "storm": "storm", "levelup": "music",
-	"question": "question", "alert": "alert", "dizzy": "dizzy"}
+## Which drawn bubbles each reaction can show (assets/ui/reactions, cut from the reaction sheet by
+## tools/cut_reactions.py); one is picked at random so it doesn't get repetitive.
+const REACTION_ICONS := {
+	"heart": ["heart_burst", "hearts", "love_eyes", "happy"],   # enjoying the meal
+	"meh": ["neutral"],                                          # served, but slowly
+	"star": ["stars", "thumbs_up"],                              # the table was served fast
+	"storm": ["angry", "storm"],                                 # leaving angry
+	"levelup": ["sparkles", "music"],                            # staff level-up
+	"question": ["think_question", "think_dots"],                # reading the menu
+	"alert": ["alert"],                                          # waiting too long for food
+	"dizzy": ["dizzy", "crying"],                                # waiting too long in the queue
+}
 static var _reaction_tex := {}
 
 
@@ -151,7 +160,7 @@ static var _reaction_tex := {}
 func react(kind: String) -> void:
 	if _active_reactions >= MAX_REACTIONS or has_meta("reacting") or not REACTION_ICONS.has(kind):
 		return
-	var file: String = REACTION_ICONS[kind]
+	var file: String = REACTION_ICONS[kind].pick_random()
 	if not _reaction_tex.has(file):
 		var path := "res://assets/ui/reactions/%s.png" % file
 		_reaction_tex[file] = load(path) if ResourceLoader.exists(path) else null

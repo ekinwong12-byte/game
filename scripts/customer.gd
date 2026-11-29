@@ -144,6 +144,8 @@ func serve(food: Node3D) -> void:
 	game.sfx("plate")
 	if patience > 0.7:
 		react("heart")
+	elif patience < 0.4:
+		react("meh")
 
 
 func _finish_meal() -> void:

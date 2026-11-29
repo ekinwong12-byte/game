@@ -347,7 +347,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/localization.gd`: the `Loc` autoload (language choice, translations, Chinese fonts)
 - `tools/i18n_extract.py`, `tools/i18n_zh_cn.py`, `tools/make_cjk_fonts.sh`: translation keys, Chinese text and fonts
 - `tools/make_build_sfx.py`: the build-mode sounds
-- `tools/cut_reactions.py`: cuts the reaction speech bubbles (heart, star, ?, !, storm, spiral, music) out of `art_src/reactions_sheet.png`
+- `tools/cut_reactions.py`: cuts the 57 reaction speech and thought bubbles out of the green-screen sheet `art_src/reactions_green.png`
 - `tools/make_icon.gd` and `tools/make_icon.py`: render the head chef and build the game icon (`icon.png`, `icon.ico`); the title screen uses the same art
 - `scripts/camera_rig.gd`: camera zoom and pan
 - `scripts/neighborhood.gd`: the street, traffic, houses, garden, trees and seasonal props
