@@ -172,7 +172,7 @@ func _refresh_upgrades() -> void:
 		var needs_prev: bool = (e.id == "terrace" and not "grand_hall" in game.expansions) or \
 			(i > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[i - 1].id in game.expansions)
 		var label: String = ("Level %d" % e.level) if game.level < e.level else ("Locked" if needs_prev else "$%d" % e.cost)
-		_row(upgrades_list, e.name, e.desc + "   (+$80/day rent)", label,
+		_row(upgrades_list, e.name, e.desc + "   (+$200/day rent)", label,
 			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost))
 	for cat in ["Exterior & Service", "Kitchen"]:
 		_section(upgrades_list, cat)

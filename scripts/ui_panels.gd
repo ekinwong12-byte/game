@@ -8,9 +8,10 @@ const SPEEDS := [0.0, 1.0, 2.0, 3.0]
 const HINTS := [
 	{"when": "start", "text": "Welcome! Guests come in through the door on the right. Your chef cooks and your server brings the food."},
 	{"when": "first_pay", "text": "Every guest pays and tips. Faster service means bigger tips and a better star rating."},
-	{"when": "queue", "text": "A queue is forming outside! Press Build (or B) and place another table to seat more guests."},
+	{"when": "queue", "text": "A queue is forming outside! Open Build and add another table to seat more guests."},
 	{"when": "decor_money", "text": "Build mode has Japanese, Old Style, Italian and French furniture. Decorations add ambience, and a strong style earns bonus tips and themed dishes."},
-	{"when": "controls", "text": "Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!"},
+	{"when": "controls", "text": "Space pauses, 1/2/3 change speed. Scroll to zoom, right-drag or WASD to pan. Click anyone to meet them!",
+		"touch": "Pinch to zoom, drag with one finger to look around, and tap anyone to meet them!"},
 	{"when": "level", "text": "Guests, goals and new items give XP. Higher restaurant levels unlock more furniture, and Upgrades lets you knock through walls into bigger rooms."},
 	{"when": "evening", "text": "At 23:00 you pay rent and wages, then see the day's results and tomorrow's weather. The game autosaves all the time."},
 ]
@@ -263,6 +264,7 @@ func _build_settings() -> void:
 	var replay: Button = game._button("Replay tutorial hints")
 	replay.pressed.connect(func():
 		hints_done = 0
+		settings.set_value("tutorial", "build_done", false)
 		_save_settings()
 		game.show_toast("Tutorial hints will show again"))
 	vb.add_child(replay)
@@ -623,7 +625,9 @@ func _process(delta: float) -> void:
 			_dismiss_hint()
 		return
 	if _hint_ready(HINTS[hints_done].when):
-		hint_label.text = HINTS[hints_done].text
+		var h: Dictionary = HINTS[hints_done]
+		var touch: bool = DisplayServer.is_touchscreen_available() or game.is_mobile()
+		hint_label.text = h.get("touch", h.text) if touch else h.text
 		hint_box.visible = true
 		hint_box.reset_size()
 		hint_box.offset_top = -104 - hint_box.size.y

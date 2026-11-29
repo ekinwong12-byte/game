@@ -4,7 +4,9 @@ extends SceneTree
 ##   godot --rendering-driver opengl3 -s tools/make_portraits.gd
 ## Writes res://assets/portraits/<id>.png, then run `godot --headless --import`.
 
-const SIZE := 128
+var SIZE := 128
+var only := ""
+var out_dir := "res://assets/portraits"
 var vp: SubViewport
 var cam: Camera3D
 var holder: Node3D
@@ -14,8 +16,13 @@ var i := -1
 var wait := 0
 
 
+## Options: --size=256 --only=<id> --out=<dir>
 func _initialize() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/portraits"))
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--size="): SIZE = int(a.substr(7))
+		if a.begins_with("--only="): only = a.substr(7)
+		if a.begins_with("--out="): out_dir = a.substr(6)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
 	vp = SubViewport.new()
 	vp.size = Vector2i(SIZE, SIZE)
 	vp.transparent_bg = true
@@ -48,14 +55,14 @@ func _initialize() -> void:
 	factory = BistroCharacterFactory.new()
 	root.add_child(factory)
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/characters/models_catalog.json"))
-	entries = data.models
+	entries = data.models.filter(func(e): return only == "" or e.id == only)
 
 
 func _process(_d: float) -> bool:
 	if wait > 0:
 		wait -= 1
 		if wait == 0:
-			vp.get_texture().get_image().save_png("res://assets/portraits/%s.png" % entries[i].id)
+			vp.get_texture().get_image().save_png("%s/%s.png" % [out_dir, entries[i].id])
 		return false
 	i += 1
 	if i >= entries.size():

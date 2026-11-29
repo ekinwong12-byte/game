@@ -789,7 +789,7 @@ func place_item(id: String, pos: Vector3, rot: int, moving: Dictionary = {}) -> 
 		placed.append(rec)
 	_spawn_record(rec)
 	_refresh_layout()
-	sfx("coin" if moving.is_empty() else "click")
+	sfx("build_place")
 	_seat_queue()
 	_save_game()
 	return rec
@@ -824,7 +824,7 @@ func sell_item(rec: Dictionary) -> bool:
 	if not pick_up(rec):
 		return false
 	money += sell_value(rec)
-	sfx("register")
+	sfx("build_sell")
 	_save_game()
 	return true
 
@@ -838,6 +838,7 @@ func rotate_item(rec: Dictionary) -> bool:
 	rec.rot = new_rot
 	rec.yaw = new_rot * PI / 2.0
 	rec.node.rotation.y = rec.yaw
+	sfx("build_rotate")
 	_refresh_layout()
 	return true
 
@@ -1549,12 +1550,26 @@ func reviews() -> Dictionary:
 
 
 # ============================================================ day & costs
+## Rent grows with the restaurant: tables, expansions, and upkeep of 2% of the furniture's value.
 func rent() -> int:
-	return 40 + 10 * tables.size() + 80 * expansions.size()
+	return 40 + 12 * tables.size() + 200 * expansions.size() + upkeep()
 
 
+func upkeep() -> int:
+	var value := 0
+	for r in placed:
+		value += int(Catalog.item(r.id).get("cost", 0))
+	return int(value * 0.02)
+
+
+## Trained staff earn more: +25% per level.
 func wages() -> int:
-	return 20 * chefs.size() + 15 * waiters.size()
+	var total := 0.0
+	for c in chefs:
+		total += 20.0 * (1.0 + 0.25 * (c.level - 1))
+	for w in waiters:
+		total += 15.0 * (1.0 + 0.25 * (w.level - 1))
+	return int(total)
 
 
 func _end_day() -> void:
@@ -1613,7 +1628,7 @@ func _show_summary(costs: int, net: int) -> void:
 	var rows := [
 		["Guests served", str(today.served)], ["Guests lost", str(today.lost)], ["VIP parties", str(today.vips)],
 		["Food sales", "$%d" % today.revenue], ["Tips", "$%d" % today.tips],
-		["Rent", "-$%d" % rent()], ["Staff wages", "-$%d" % wages()],
+		["Rent & upkeep", "-$%d" % rent()], ["Staff wages", "-$%d" % wages()],
 		["Rating", "%.1f  ->  %.1f" % [today.rating_start, rating]], ["Weather", weather.icon_text()],
 	]
 	for r in rows:
@@ -2451,7 +2466,8 @@ func _build_audio() -> void:
 	music.setup(self)
 	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
 	sizzle = AudioManager.loop("sizzle", "res://audio/sizzle.ogg", "SFX", true, -60.0)
-	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0}
+	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
+		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])
 	music_button.text = "Music: Off" if AudioManager.music_paused else "Music: On"

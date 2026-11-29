@@ -137,8 +137,19 @@ func _sidestep(dir: Vector3) -> Vector3:
 
 
 ## Pops a small icon above the head: heart, star, storm or levelup.
+static var _active_reactions := 0
+const MAX_REACTIONS := 6
+
+
+## Pops a small icon above the head. At most a few are on screen at once (and one per
+## character); they run in real time so they never freeze in the air while the game is paused.
 func react(kind: String) -> void:
+	if _active_reactions >= MAX_REACTIONS or has_meta("reacting"):
+		return
+	_active_reactions += 1
+	set_meta("reacting", true)
 	var icon := Node3D.new()
+	icon.tree_exiting.connect(func(): _active_reactions -= 1)   # also when the guest leaves early
 	add_child(icon)
 	icon.position = Vector3(0, 2.3, 0)
 	match kind:
@@ -163,12 +174,14 @@ func react(kind: String) -> void:
 			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(-0.09, 0.12, 0), Vector3(0, 0, -PI / 4)))
 			icon.add_child(Outfits._part(Outfits._box(0.28, 0.08, 0.12), c, Vector3(0.09, 0.12, 0), Vector3(0, 0, PI / 4)))
 	icon.scale = Vector3.ONE * 0.1
-	var tw := create_tween()
-	tw.tween_property(icon, "scale", Vector3.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.parallel().tween_property(icon, "position:y", 2.9, 1.4)
-	tw.parallel().tween_property(icon, "rotation:y", TAU, 1.4)
-	tw.tween_property(icon, "scale", Vector3.ONE * 0.01, 0.2)
-	tw.tween_callback(icon.queue_free)
+	var tw := Visuals.ui_tween(icon)
+	tw.tween_property(icon, "scale", Vector3.ONE * 0.85, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(icon, "position:y", 2.8, 1.0)
+	tw.parallel().tween_property(icon, "rotation:y", TAU, 1.0)
+	tw.tween_property(icon, "scale", Vector3.ONE * 0.01, 0.18)
+	tw.tween_callback(func():
+		remove_meta("reacting")
+		icon.queue_free())
 
 
 func carry(item: Node3D) -> void:

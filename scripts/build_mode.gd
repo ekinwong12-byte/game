@@ -18,6 +18,9 @@ var btn_rotate: Button
 var btn_move: Button
 var btn_sell: Button
 var btn_place: Button
+var btn_undo: Button
+var _history: Array = []     # undo steps, newest last
+const UNDO_STEPS := 20
 var _touch := false
 var ghost: Node3D
 var ghost_id := ""
@@ -87,6 +90,9 @@ func _build_ui() -> void:
 		b.pressed.connect(set_tab.bind(t[0]))
 		tabs_row.add_child(b)
 		tab_buttons[t[0]] = b
+	btn_undo = game._button("Undo", Vector2(0, 38))
+	btn_undo.pressed.connect(undo)
+	top.add_child(btn_undo)
 	btn_rotate = game._button("Rotate (R)", Vector2(0, 38))
 	btn_rotate.pressed.connect(rotate)
 	top.add_child(btn_rotate)
@@ -222,6 +228,8 @@ func open() -> void:
 	_update_info()
 	(func(): Visuals.slide_up(panel)).call_deferred()
 	_build_grid()
+	if not bool(game.ui.settings.get_value("tutorial", "build_done", false)) and not game.demo:
+		_show_tutorial.call_deferred()
 
 
 func close() -> void:
@@ -232,6 +240,9 @@ func close() -> void:
 	cancel_ghost()
 	_select({})
 	active = false
+	if _tutorial:
+		_close_tutorial()
+	_history.clear()
 	_free_grid()
 	Visuals.pop_out(panel)
 	game.shop_bar.visible = true
@@ -335,12 +346,16 @@ func cancel_ghost(put_back := true) -> void:
 
 func rotate() -> void:
 	if ghost:
+		game.sfx("build_rotate")
 		ghost_rot = (ghost_rot + 1) % 4
 		_last_cell = Vector2i(-999, -999)
 		_set_ghost(_find_spot(ghost_pos))
 	elif not selected.is_empty():
+		var old_rot: int = selected.rot
 		if not game.rotate_item(selected):
 			hint.text = "No room to rotate it there"
+		else:
+			_remember({"type": "rotate", "rec": selected, "rot": old_rot})
 
 
 func _ground_point(screen: Vector2) -> Vector3:
@@ -595,10 +610,14 @@ func _nudge() -> void:
 
 func _place() -> void:
 	if not ghost_ok:
-		game.sfx("angry")
+		game.sfx("build_deny")
 		return
 	var was_moving := not moving.is_empty()
-	game.place_item(ghost_id, ghost_pos, ghost_rot, moving)
+	var old: Dictionary = {}
+	if was_moving:
+		old = {"type": "move", "rec": moving, "pos": moving.get("undo_pos", moving.pos), "rot": moving.get("undo_rot", moving.rot)}
+	var rec: Dictionary = game.place_item(ghost_id, ghost_pos, ghost_rot, moving)
+	_remember(old if was_moving else {"type": "buy", "rec": rec, "cost": Catalog.item(ghost_id).cost})
 	moving = {}
 	_update_info()
 	_fill_cards()
@@ -620,6 +639,7 @@ func _select(rec: Dictionary) -> void:
 		selected.node.scale = Vector3.ONE
 	selected = rec
 	if not rec.is_empty():
+		game.sfx("build_select")
 		var tw: Tween = Visuals.ui_tween(game).set_loops(2)
 		tw.tween_property(rec.node, "scale", Vector3.ONE * 1.06, 0.12)
 		tw.tween_property(rec.node, "scale", Vector3.ONE, 0.12)
@@ -627,11 +647,136 @@ func _select(rec: Dictionary) -> void:
 	_update_buttons()
 
 
+# =================================================================== tutorial
+var _tutorial: PanelContainer
+
+
+## A three-step "how to build" card shown the first time Build is opened.
+func _show_tutorial() -> void:
+	if _tutorial:
+		_tutorial.queue_free()
+	_tutorial = PanelContainer.new()
+	_tutorial.add_theme_stylebox_override("panel", game._style(Color(0.16, 0.24, 0.2, 0.96), 16, Color("7be07f")))
+	game.hud.add_child(_tutorial)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	_tutorial.add_child(vb)
+	vb.add_child(game._label("HOW TO BUILD", 15, Color("7be07f")))
+	var steps: Array = [
+		["Pick a card below: tables first, then decorations in any style.", "Pick a card below: tables first, then decorations in any style."],
+		["Drag the preview where you want it. Green fits, red doesn't.", "Move the mouse to aim. Green fits, red doesn't. R rotates."],
+		["Tap the preview or press Buy. Made a mistake? Press Undo.", "Click to buy. Made a mistake? Press Undo (Ctrl+Z)."],
+	]
+	for i in steps.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+		vb.add_child(row)
+		var num: Label = game._label(str(i + 1), 20, Color("1b2a22"))
+		num.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		num.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		num.custom_minimum_size = Vector2(32, 32)
+		var circle := StyleBoxFlat.new()
+		circle.bg_color = Color("7be07f")
+		circle.set_corner_radius_all(16)
+		num.add_theme_stylebox_override("normal", circle)
+		row.add_child(num)
+		var txt: Label = game._label(steps[i][0] if _touch else steps[i][1], 16, Color("f3fff0"))
+		txt.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(txt)
+	var ok: Button = game._button("Got it", Vector2(120, 40))
+	ok.size_flags_horizontal = Control.SIZE_SHRINK_END
+	ok.pressed.connect(_close_tutorial)
+	vb.add_child(ok)
+	# above the build panel, centred
+	_tutorial.reset_size()
+	var vp: Vector2 = game.get_viewport().get_visible_rect().size
+	var panel_top: float = vp.y - 10.0 - panel.get_combined_minimum_size().y
+	_tutorial.position = Vector2((vp.x - _tutorial.size.x) * 0.5, maxf(70.0, panel_top - _tutorial.size.y - 14.0))
+	Visuals.pop_in(_tutorial, Vector2.ONE, 0.3)
+
+
+func _close_tutorial() -> void:
+	if _tutorial:
+		Visuals.pop_out(_tutorial, _tutorial.queue_free)
+		_tutorial = null
+	game.ui.settings.set_value("tutorial", "build_done", true)
+	game.ui._save_settings()
+
+
+# ======================================================================= undo
+func _remember(step: Dictionary) -> void:
+	_history.append(step)
+	if _history.size() > UNDO_STEPS:
+		_history.pop_front()
+	_update_buttons()
+
+
+## Undoes the last buy, move, rotate or sell made in this build session.
+func undo() -> void:
+	if ghost:
+		cancel_ghost()   # a preview or an item being moved goes back first
+		_update_buttons()
+		return
+	_select({})
+	if _history.is_empty():
+		return
+	var step: Dictionary = _history.pop_back()
+	var ok := true
+	var what := ""
+	match step.type:
+		"buy":
+			var rec: Dictionary = step.rec
+			what = "bought " + Catalog.item(rec.id).name
+			if not rec in game.placed or not game.pick_up(rec):
+				ok = false
+			else:
+				game.money += int(step.cost)   # full refund
+				game.stats.placed = maxi(0, int(game.stats.placed) - 1)
+		"move":
+			var rec: Dictionary = step.rec
+			what = "moved " + Catalog.item(rec.id).name
+			if not rec in game.placed or not game.check_placement(rec.id, step.pos, step.rot, rec).ok or not game.pick_up(rec):
+				ok = false
+			else:
+				game.place_item(rec.id, step.pos, step.rot, rec)
+		"rotate":
+			var rec: Dictionary = step.rec
+			what = "rotated " + Catalog.item(rec.id).name
+			if not rec in game.placed or not game.check_placement(rec.id, rec.pos, step.rot, rec).ok:
+				ok = false
+			else:
+				rec.rot = step.rot
+				rec.yaw = step.rot * PI / 2.0
+				rec.node.rotation.y = rec.yaw
+				game._refresh_layout()
+		"sell":
+			# put the very same item back (so older undo steps for it still work) and take
+			# the refund back
+			var rec: Dictionary = step.rec
+			what = "sold " + Catalog.item(step.id).name
+			if rec in game.placed or not game.check_placement(step.id, step.pos, step.rot, rec).ok:
+				ok = false
+			else:
+				game.place_item(step.id, step.pos, step.rot, rec)
+				game.money -= int(step.refund)
+	if ok:
+		game.sfx("build_undo")
+		hint.text = "Undone: " + what
+	else:
+		game.sfx("build_deny")
+		hint.text = "Can't undo (%s): something is in the way or in use" % what
+	_update_info()
+	_fill_cards()
+	game._save_game()
+
+
 func _update_buttons() -> void:
 	var has := not selected.is_empty()
 	btn_move.disabled = not has
 	btn_sell.disabled = not has
 	btn_rotate.disabled = not (has or ghost != null)
+	if btn_undo:
+		btn_undo.disabled = _history.is_empty() and ghost == null
 	if btn_place:
 		btn_place.visible = ghost != null and _touch
 		if ghost != null:
@@ -648,6 +793,8 @@ func move_selected() -> void:
 		hint.text = "Guests are using that table"
 		return
 	var rot: int = rec.rot
+	rec["undo_pos"] = rec.pos   # where it came from, for Undo
+	rec["undo_rot"] = rec.rot
 	start_ghost(rec.id, rot)
 	moving = rec
 
@@ -657,8 +804,11 @@ func sell_selected() -> void:
 		return
 	var rec := selected
 	_select({})
+	var step := {"type": "sell", "rec": rec, "id": rec.id, "pos": rec.pos, "rot": rec.rot, "refund": game.sell_value(rec)}
 	if not game.sell_item(rec):
 		hint.text = "Guests are using that table"
+	else:
+		_remember(step)
 	_update_info()
 	_fill_cards()
 
@@ -709,6 +859,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
+			KEY_Z:
+				if event.ctrl_pressed or event.meta_pressed:
+					undo()
 			KEY_R:
 				rotate()
 			KEY_DELETE, KEY_BACKSPACE:
