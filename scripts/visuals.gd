@@ -398,5 +398,5 @@ func _sconce(root: Node3D, pos: Vector3, glows: Array) -> Node3D:
 	l.light_energy = 0.0
 	n.add_child(l)
 	l.position = Vector3(0, 0.1, 0.45)
-	glows.append({"light": l, "max": 1.4})
+	glows.append({"light": l, "max": 1.4, "decor": true})
 	return n

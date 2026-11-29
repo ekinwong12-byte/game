@@ -96,7 +96,7 @@ func _build_ui() -> void:
 	btn_sell = game._button("Sell", Vector2(0, 38))
 	btn_sell.pressed.connect(sell_selected)
 	top.add_child(btn_sell)
-	btn_place = game._button("Place", Vector2(0, 38))
+	btn_place = game._button("Buy", Vector2(0, 38))
 	btn_place.add_theme_color_override("font_color", Color("ffd34d"))
 	btn_place.pressed.connect(func():
 		if ghost:
@@ -384,7 +384,7 @@ func _set_ghost(p: Vector3, force := true) -> void:
 	var res: Dictionary = game.check_placement(ghost_id, pos, ghost_rot, moving)
 	ghost_ok = res.ok
 	if res.ok:
-		hint.text = "Tap the floor where you want it, or drag it there" if _touch else ""
+		hint.text = "Drag it where you like, then tap it or press Buy" if _touch and moving.is_empty() else ""
 	elif not _spot_found:
 		hint.text = "No free space for this. Try rotating it (R), moving furniture or expanding."
 		_spot_found = true
@@ -392,6 +392,8 @@ func _set_ghost(p: Vector3, force := true) -> void:
 		hint.text = res.reason
 	var m := _ok_mat if res.ok else _bad_mat
 	_grid_footprint(_footprint_rect(pos, yaw), res.ok)
+	if btn_place and btn_place.visible:
+		btn_place.disabled = not res.ok
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
 		mi.material_override = m
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -559,10 +561,12 @@ func _input(event: InputEvent) -> void:
 		if _drag_on and _drag_dist > 10.0:
 			get_viewport().set_input_as_handled()
 			if ghost:
-				# drag and drop: let go to build or put it down there (or the nearest spot that fits)
+				# dragging only moves the preview (to the nearest spot that fits); buying is a
+				# separate tap. Furniture you already own is put down where you let go.
 				_nudge()
-				if ghost_ok:
+				if ghost_ok and _drag_moving_existing:
 					_place()
+				_update_buttons()
 		_drag_on = false
 		_drag_moving_existing = false
 		TouchScroll.capture = false
@@ -630,6 +634,9 @@ func _update_buttons() -> void:
 	btn_rotate.disabled = not (has or ghost != null)
 	if btn_place:
 		btn_place.visible = ghost != null and _touch
+		if ghost != null:
+			btn_place.text = "Put here" if not moving.is_empty() else "Buy $%d" % Catalog.item(ghost_id).cost
+			btn_place.disabled = not ghost_ok
 
 
 func move_selected() -> void:
@@ -684,14 +691,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if ghost:
 			if _touch:
-				# one tap builds it there; a spot that doesn't fit shows the nearest one that does
-				_update_ghost(event.position, true)
-				if ghost_ok:
+				# preview first: tapping the preview (or Buy) buys it; tapping elsewhere moves it
+				if _screen_box(ghost, game.camera).grow(24.0).has_point(event.position) and ghost_ok:
 					_place()
 				else:
+					_update_ghost(event.position, true)
 					_nudge()
-					if ghost_ok:
-						hint.text = "It fits here - tap it to build"
 				_update_buttons()
 			else:
 				_update_ghost(event.position, true)

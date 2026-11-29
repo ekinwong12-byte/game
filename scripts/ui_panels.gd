@@ -62,7 +62,7 @@ func setup(g) -> void:
 	_build_hints()
 	_build_touch_controls()
 	_apply_audio_settings()
-	game.set_quality(quality_box.selected)
+	game.perf.set_mode(quality_box.selected)
 
 
 # ================================================================ speed
@@ -232,17 +232,16 @@ func _build_settings() -> void:
 	q_label.custom_minimum_size = Vector2(150, 0)
 	q_row.add_child(q_label)
 	quality_box = OptionButton.new()
-	for t in ["Battery saver (coolest)", "Balanced (phones)", "High"]:
+	for t in PerfTuner.MODE_NAMES:
 		quality_box.add_item(t)
-	var default_q := 1 if game.is_mobile() or DisplayServer.is_touchscreen_available() else 2
-	if settings.has_section_key("video", "low_graphics") and bool(settings.get_value("video", "low_graphics")):
-		default_q = 0
-	quality_box.selected = int(settings.get_value("video", "quality", default_q))
+	quality_box.selected = int(settings.get_value("video", "graphics", 0))   # Auto by default
 	quality_box.item_selected.connect(func(i):
-		game.set_quality(i)
+		game.perf.set_mode(i)
 		_save_settings())
 	q_row.add_child(quality_box)
 	vb.add_child(q_row)
+	var detected: Label = game._label(game.perf.describe(), 12, Color(0.85, 0.8, 0.72))
+	vb.add_child(detected)
 	ui_size_slider = _slider(vb, "UI size", float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
@@ -330,7 +329,7 @@ func _save_settings() -> void:
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
 	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
-	settings.set_value("video", "quality", quality_box.selected)
+	settings.set_value("video", "graphics", quality_box.selected)
 	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
 	if not game.demo:

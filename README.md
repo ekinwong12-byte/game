@@ -155,11 +155,13 @@ order themed dishes more often when the restaurant leans into that style.
   contact shadows under every character and piece of furniture, ambient occlusion where
   the floor meets walls and counters, and dust drifting through the dining room. Warm
   sconces light the front door at night.
-- **Graphics setting** (Settings): **High** (desktop default), **Balanced** (phone default:
-  30 fps, 85% 3D resolution, lighter shadows and bloom; about a quarter of the work per
-  second of the old phone setup) and **Battery saver** (30 fps, 70% resolution, no sun
-  shadows or bloom, fewer particles). While the game is paused and the screen isn't
-  touched it drops to 12 fps so the phone can cool down.
+- **Graphics setting** (Settings): **Auto** (default), **Low** (older phones), **Medium**, **High**.
+  Auto reads the graphics chip, CPU cores and memory, picks Low for low-end phones, Medium for
+  mid-range and high-end phones and High for computers, then watches the frame rate: if the
+  device can't keep up it lowers the 3D resolution and then the preset, and raises them again
+  when there's headroom. Phones run at 30 fps. Low uses 60% resolution, no sun shadows or
+  bloom, lamps that glow without lighting the room, light rain, and updates character
+  animations 15 times a second. While paused and untouched the game drops to 12 fps.
 - **Transitions:** the game fades in, panels pop open and fade closed, Build mode slides up,
   the end-of-day summary dims the restaurant, and expansions fade while the wall comes down.
 - **Music:** five seamless loops that crossfade by time of day: a music-box waltz on the
@@ -189,9 +191,10 @@ playing across scene reloads without doubling up:
 Press **Build** (or **B**) to decorate. Pick an item from the tabs (Tables, Bistro,
 Japanese, Old Style, Italian, French, Extras, Walls & Floors) and click to place it: the
 green or red ghost shows whether it fits. A new item appears straight away on the nearest
-free spot, and a spot that doesn't quite fit hops to the nearest one that does. On touch
-screens, just tap the floor where you want it (or drag and drop it) and it's built; pressing
-**Done** builds an item that's showing green instead of throwing it away. A soft grid
+free spot as a preview, and a spot that doesn't quite fit hops to the nearest one that does.
+On touch screens, drag the preview (or tap the floor) to move it, then tap the preview or
+press **Buy** to buy it; dragging never buys anything. Pressing **Done** buys a preview
+that's showing green instead of throwing it away. A soft grid
 shows the buildable floor, with the item's footprint tinted green or red. **Swipe to move:**
 drag the item you're placing, or tap a placed item and drag it to move it. **R** rotates, **Move** picks an item up,
 **Sell** refunds 75%, and **Esc** or right-click cancels. The game pauses while you build.

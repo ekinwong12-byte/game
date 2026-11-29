@@ -142,6 +142,7 @@ var goal_bar: ProgressBar
 var goal_reward: Label
 var music: MusicDirector
 var visuals: Visuals
+var perf: PerfTuner
 var music_button: Button
 var sizzle: AudioStreamPlayer
 var _sfx := {}
@@ -165,6 +166,9 @@ func _ready() -> void:
 	visuals = Visuals.new()
 	add_child(visuals)
 	visuals.setup(self)
+	perf = PerfTuner.new()
+	add_child(perf)
+	perf.setup(self)
 	neighborhood = Neighborhood.new()
 	add_child(neighborhood)
 	neighborhood.build(self)
@@ -199,7 +203,7 @@ func _ready() -> void:
 	weather = WeatherSystem.new()
 	add_child(weather)
 	weather.setup(self)
-	set_quality(ui.quality_box.selected)
+	perf.set_mode(ui.quality_box.selected)
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
@@ -229,16 +233,19 @@ func _touch_scale() -> float:
 
 
 var quality := 2
+var anim_hz := 0   # >0: characters' animations update this many times a second (low-end phones)
 
 
-## 0 = battery saver, 1 = balanced (phones), 2 = high. Trades looks for heat and battery.
+## 0 = low (older phones), 1 = medium, 2 = high. Trades looks for heat and battery.
+## PerfTuner picks the level (Auto) and fine-tunes the 3D resolution afterwards.
 func set_quality(q: int) -> void:
 	quality = clampi(q, 0, 2)
 	var vp := get_viewport()
 	# 30 fps is plenty for a tycoon game and halves the work a phone does every second
 	Engine.max_fps = target_fps()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.7, 0.85, 1.0][quality]
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0][quality]
+	anim_hz = 15 if quality == 0 else 0
 	vp.msaa_3d = Viewport.MSAA_2X if quality == 2 else Viewport.MSAA_DISABLED
 	sun.shadow_enabled = quality > 0
 	if visuals:
@@ -246,10 +253,10 @@ func set_quality(q: int) -> void:
 	for g in _glows:
 		if g.has("light") and g.get("decor", false):
 			g.light.shadow_enabled = false
-			g.light.visible = quality > 0   # battery saver: lamps still glow, but don't light the room
+			g.light.visible = quality > 0   # low: lamps still glow, but don't light the room
 	if weather:
-		weather.rain.amount = [300, 650, 1400][quality]
-		weather.snow.amount = [220, 450, 900][quality]
+		weather.rain.amount = [200, 600, 1400][quality]
+		weather.snow.amount = [160, 420, 900][quality]
 
 
 func target_fps() -> int:

@@ -92,6 +92,28 @@ func tick_move(delta: float) -> void:
 					position += side_step
 	if pose == "":
 		BistroCharacterFactory.animate_character(model, _anim_time, is_walking())
+	_step_animation(delta)
+
+
+var _anim_acc := randf() * 0.07   # staggered, so characters don't all update on the same frame
+
+
+## On low-end devices animations are advanced a few times a second instead of every frame,
+## which saves a lot of CPU with dozens of characters on screen.
+func _step_animation(delta: float) -> void:
+	if anim == null:
+		return
+	var hz: int = game.anim_hz
+	if hz <= 0:
+		if anim.callback_mode_process == AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		return
+	if anim.callback_mode_process != AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL:
+		anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_anim_acc += delta
+	if _anim_acc >= 1.0 / hz:
+		anim.advance(_anim_acc)
+		_anim_acc = 0.0
 
 
 ## Steer sideways around anyone in our way so characters don't walk through each other.
