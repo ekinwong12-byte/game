@@ -93,6 +93,7 @@ func tick_move(delta: float) -> void:
 	if pose == "":
 		BistroCharacterFactory.animate_character(model, _anim_time, is_walking())
 	_step_animation(delta)
+	_place_bubble()
 
 
 var _anim_acc := randf() * 0.07   # staggered, so characters don't all update on the same frame
@@ -170,9 +171,13 @@ func react(kind: String) -> void:
 	icon.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	icon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	icon.tree_exiting.connect(func(): _active_reactions -= 1)   # also when the guest leaves early
+	# placed in world space every frame, right above the head (see _place_bubble), so it never
+	# swings to the side when the character turns, and follows them when they sit or walk
+	icon.top_level = true
 	add_child(icon)
-	var k := 1.0 / maxf(scale.x, 0.01)
-	icon.position = Vector3(0.3, 2.95, 0) * k   # above the patience bar
+	_bubble = icon
+	_bubble_rise = 0.0
+	_place_bubble()
 	icon.scale = Vector3.ONE * 0.05
 	icon.modulate.a = 0.0
 	# pop in (overshoot), bob up a little, hold, then shrink and fade
@@ -180,13 +185,44 @@ func react(kind: String) -> void:
 	tw.tween_property(icon, "scale", Vector3.ONE * 1.15, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(icon, "modulate:a", 1.0, 0.12)
 	tw.tween_property(icon, "scale", Vector3.ONE, 0.1)
-	tw.parallel().tween_property(icon, "position:y", icon.position.y + 0.18 * k, 1.1).set_trans(Tween.TRANS_SINE)
+	tw.parallel().tween_property(self, "_bubble_rise", 0.18, 1.1).set_trans(Tween.TRANS_SINE)
 	tw.tween_interval(0.35)
 	tw.tween_property(icon, "scale", Vector3.ONE * 0.6, 0.25).set_trans(Tween.TRANS_SINE)
 	tw.parallel().tween_property(icon, "modulate:a", 0.0, 0.25)
 	tw.tween_callback(func():
 		remove_meta("reacting")
+		if _bubble == icon:
+			_bubble = null
 		icon.queue_free())
+
+
+var _bubble: Sprite3D
+var _bubble_rise := 0.0
+var _head_bone := -2
+var _skeleton: Skeleton3D
+## How far the top of the head (with hat) is above the head bone, at character scale 1.
+const HEAD_TOP := 0.8
+const HAT_EXTRA := {"toque_tall": 0.55, "tophat_tall": 0.6, "toque_med": 0.4, "tophat": 0.4,
+	"baker_puff": 0.25, "crown": 0.25, "cowboy": 0.2, "sunhat": 0.15, "beret": 0.08, "cap": 0.08}
+
+
+## Keeps the reaction bubble centred right above the head (and hat).
+func _place_bubble() -> void:
+	if _bubble == null or not is_instance_valid(_bubble):
+		return
+	if _head_bone == -2:
+		_skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D if model else null
+		_head_bone = _skeleton.find_bone("head") if _skeleton else -1
+	var k: float = model.global_transform.basis.get_scale().y if model else 1.0
+	var head: Vector3
+	if _skeleton and _head_bone >= 0:
+		head = (_skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)).origin
+	else:
+		head = global_position + Vector3(0, 1.25 * k, 0)
+	var top := (HEAD_TOP + float(HAT_EXTRA.get(str(data.get("hat", "none")), 0.0))) * k
+	# the bubble is 1 m tall: its centre sits half a bubble above the head, plus a gap that keeps
+	# its tail clear of the patience bar
+	_bubble.global_position = head + Vector3(0, top + 0.75 + _bubble_rise, 0)
 
 
 func carry(item: Node3D) -> void:
