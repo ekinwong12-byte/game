@@ -144,7 +144,7 @@ static func _awning(main) -> Node3D:
 	var root := Node3D.new()
 	main.add_child(root)
 	var style: String = main.dominant_style()
-	if style != "bistro":
+	if style not in ["bistro", "sarawak"]:
 		# the asset pack's awning for the restaurant's main style, over the front door
 		var aw := Art.model("shared_awning_" + style)
 		root.add_child(aw)

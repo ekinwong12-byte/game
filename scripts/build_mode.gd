@@ -140,6 +140,9 @@ func set_tab(t: String) -> void:
 func _thumb(id: String) -> Texture2D:
 	if not _thumbs.has(id):
 		var p := "res://assets/thumbnails/%s.png" % id
+		var it := Catalog.item(id)
+		if it.has("sprite"):
+			p = Art.SARAWAK_DECOR + it.sprite + ".png"   # the drawing itself is the card picture
 		_thumbs[id] = load(p) if ResourceLoader.exists(p) else null
 	return _thumbs[id]
 
@@ -816,7 +819,7 @@ func sell_selected() -> void:
 func _update_info() -> void:
 	var pts: Dictionary = game.style_points()
 	var parts: Array = []
-	for s in ["bistro", "japanese", "oldstyle", "italian", "french"]:
+	for s in Catalog.STYLE_IDS:
 		parts.append("%s %d" % [tr(Catalog.STYLES[s].name), pts.get(s, 0)])
 	info.text = tr("Style points:  %s      Ambience %d      $%d") % ["   ".join(parts), game.ambience(), game.money]
 	_update_buttons()

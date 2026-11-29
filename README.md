@@ -229,6 +229,19 @@ edit `tools/i18n_zh_cn.py` and run it with `opencc-python-reimplemented` install
 missing a translation. The Chinese fonts (Noto Sans SC/TC, SIL Open Font License) are cut
 down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add under 1 MB.
 
+## Sarawak style
+
+A sixth decorating style from Sarawak, Malaysia (Build > **Sarawak**): 63 hand-drawn pieces
+cut from the decor sheet (pua kumbu weavings and rugs, terabai shields, carved panels, a totem
+pole and kenyalang statue, rattan and bamboo furniture, lanterns, gongs, orchids, bunga raya),
+two belian tables with pua kumbu runners, and a Belian & Pua Kumbu wall and Woven Rattan floor.
+Floor pieces stand up and face the camera (2.5D), wall pieces hang flat, rugs lie on the floor.
+Sarawak style points unlock **29 Sarawak dishes** in the Menu (laksa, kolo mee, manok pansoh,
+umai, kek lapis, ...), served as their pictures. Outside, the street has a longhouse on stilts,
+coconut palms, banana plants, hibiscus, a hornbill pole, motif banners, a Selamat Datang arch
+and a Kuching cat. Art: `art_src/*_green.png` cut by `tools/cut_green_sheet.py`
+(names in `art_src/*_names.txt`); textures by `tools/make_sarawak_textures.py`.
+
 ## Upgrades
 
 Table Flowers, Flower Planters, Awning & Sign (shows your restaurant's name), Waiting

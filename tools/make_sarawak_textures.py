@@ -8,6 +8,8 @@ Usage:  python3 tools/make_sarawak_textures.py      (needs numpy and pillow)
                              vertically (banners, carved poles, longhouse fascia)
   assets/sarawak/motif_h.png the same panel turned sideways, for horizontal bands (eaves)
   assets/sarawak/planks.png  weathered belian (ironwood) wall boards, tiles both ways
+  assets/styles/textures/tex_wall_sarawak.png / tex_floor_sarawak.png   the Sarawak wall and floor
+                             finishes (planks with a motif band; woven rattan from the decor sheet)
   assets/sarawak/attap.png   palm-thatch (attap) roofing, overlapping rows, tiles both ways
 """
 import math
@@ -110,6 +112,33 @@ def attap():
     return im
 
 
+def wall_finish():
+    """Belian planks with a pua kumbu motif band along the top (512 x 512, tiles sideways)."""
+    w = planks().resize((512, 512), Image.LANCZOS)
+    band = motif().transpose(Image.ROTATE_90).resize((512, 128), Image.LANCZOS)
+    w.paste(band, (0, 0))
+    return w
+
+
+def floor_finish():
+    """Woven rattan mat, from the middle of the decor sheet's rattan mat, mirrored so it tiles."""
+    src = os.path.join(ROOT, 'assets/sarawak/decor/rattan_mat.png')
+    if not os.path.exists(src):
+        return None
+    im = Image.open(src).convert('RGB')
+    w, h = im.size
+    tile = im.crop((int(w * 0.22), int(h * 0.22), int(w * 0.78), int(h * 0.78))).resize((256, 256), Image.LANCZOS)
+    # calmer than the icon: soften and pull towards a warm honey tone so it reads as a floor
+    tile = tile.filter(ImageFilter.GaussianBlur(1.2))
+    tile = Image.blend(tile, Image.new('RGB', tile.size, (176, 128, 70)), 0.45)
+    out = Image.new('RGB', (512, 512))
+    out.paste(tile, (0, 0))
+    out.paste(tile.transpose(Image.FLIP_LEFT_RIGHT), (256, 0))
+    out.paste(tile.transpose(Image.FLIP_TOP_BOTTOM), (0, 256))
+    out.paste(tile.transpose(Image.ROTATE_180), (256, 256))
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     m = motif()
@@ -117,6 +146,11 @@ def main():
     m.transpose(Image.ROTATE_90).save(os.path.join(OUT, 'motif_h.png'), optimize=True)
     planks().save(os.path.join(OUT, 'planks.png'), optimize=True)
     attap().save(os.path.join(OUT, 'attap.png'), optimize=True)
+    tex = os.path.join(ROOT, 'assets/styles/textures')
+    wall_finish().save(os.path.join(tex, 'tex_wall_sarawak.png'), optimize=True)
+    f = floor_finish()
+    if f:
+        f.save(os.path.join(tex, 'tex_floor_sarawak.png'), optimize=True)
     print('wrote assets/sarawak/motif.png, planks.png, attap.png')
 
 

@@ -8,6 +8,7 @@ Done
 Level %d
 In use
 Apply (owned)
+%s: %s
 Walls
 Floor
 No room to rotate it there
@@ -47,6 +48,7 @@ ACHIEVEMENTS & REVIEWS
 Photo mode: tap or press any key to return
 Classic dishes
 Themed dishes  (decorate in the style to unlock)
+Sarawak dishes  (decorate in Sarawak style to unlock more)
 sells for $%d, cooks in %.1fs
    %s style %d/%d
    (today's special, +30%)
@@ -181,6 +183,7 @@ Walks %d%% faster from experience
 Speed x%.2f
 Train to level %d   ($%d)
 Fully trained
+%s  -  %s
 Guest
 Party of %d
 Arriving
@@ -206,6 +209,7 @@ Turn your phone sideways for the best view
 Center
 TIP
 Close
+%s, %s
 thunderstorm
 Bistro
 Japanese
@@ -213,6 +217,7 @@ Old Style
 Italian
 French
 Extras
+Sarawak
 Bistro Round Table
 Cafe Duo
 Trattoria Table
@@ -278,16 +283,85 @@ Bar Stool
 Patio Heater
 Low Fence
 Deck Tile
+Belian Round Table
+Longhouse Feast Table
+Carved Totem Pole
+Kenyalang Statue
+Lantern Post
+Carved Floor Lantern
+Potted Palm
+Heliconia Pot
+Bunga Raya Pot
+Yellow Orchids
+Pink Orchids
+Woven Pot Plant
+Wide Woven Planter
+Low Woven Planter
+Tree-stump Table
+Rattan Sofa
+Rattan Loveseat
+Carved Chair
+Rattan Chair
+Bamboo Chair
+Rattan Armchair
+Rattan Drum Stool
+Carved Drum
+Bamboo Stool
+Woven Drum
+Pua Kumbu Bench
+Painted Cabinet
+Dish Dresser
+Drinks Station
+Buffet Counter
+Hornbill Feather Stand
+Ingan Basket
+Lidded Basket
+Gong Stand
+Bell Stand
+Fern Planter Box
+Hibiscus Planter Box
+Palm Planter Box
+Carved Railing
+Carved Gate
+Rattan Folding Screen
+Kenyalang Carved Panel
+Carved Wood Panel
+Woven Rattan Panel
+Pua Kumbu Weave
+Pua Kumbu Hanging
+Pua Kumbu Hanging II
+Woven Sun Disc
+Woven Fan
+Terendak Hat
+Buffalo Horns
+Terabai Shield
+Terabai Shield II
+Terabai Shield III
+Carved Paddle
+Carved Paddle II
+Rattan Dome Lamp
+Rattan Lantern
+Belian Lantern
+Hanging Fern
+Hanging Hibiscus
+Bamboo Wind Chimes
+Pua Kumbu Rug
+Diamond Weave Rug
+Round Woven Rug
+Tasselled Rug
+Rattan Mat
 Bistro Teal
 Pastel Panels
 Rustic Brick
 Shoji Panels
 Damask Wallpaper
+Belian & Pua Kumbu
 Wood Planks
 Marble Checker
 Terracotta Tiles
 Tatami Mats
 Herringbone Parquet
+Woven Rattan
 Table Flowers
 Flower Planters
 Awning & Sign
@@ -308,6 +382,35 @@ Margherita Pizza
 Ramen Bowl
 Sushi Platter
 Afternoon Tea
+Sarawak Laksa
+Kolo Mee
+Kampua Mee
+Kuih Cincin
+Ais Kacang
+Midin Belacan
+Blue Nasi Lemak
+Roti Jala
+Onde-onde
+Sago Gula Apong
+Umai
+Terung Dayak Curry
+Cangkuk Manis with Egg
+Pucuk Ubi Masak Lemak
+Kuih Seri Muka
+Manok Pansoh
+Bubur Pedas
+Ikan Masak Asam
+Rebung Sambal
+Tebaloi
+Sarawak Chicken Curry
+Ikan Masak Kuning
+Lemang
+Pulut Panggang
+Bak Chang
+Pansoh Roast Chicken
+Kek Lapis Sarawak
+Caramel Pudding
+Pandan Coconut Kuih
 Open for Business
 Interior Decorator
 Master Designer
@@ -316,6 +419,7 @@ Zen Master
 Belle Epoque
 Bella Italia
 Tres Chic
+Selamat Datang
 Fusion Cuisine
 Room to Grow
 Al Fresco
@@ -352,6 +456,7 @@ Reach 12 Japanese style points
 Reach 12 Old Style points
 Reach 12 Italian style points
 Reach 12 French style points
+Reach 12 Sarawak style points
 Have 4+ points in all four new styles
 Open the West Wing
 Open the Grand Hall

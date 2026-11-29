@@ -339,11 +339,15 @@ func place(model_name: String, pos: Vector3, rot_y := 0.0, scale_v := 1.0) -> No
 
 ## The model of a dish (KayKit food for the classics, the asset pack for themed dishes).
 func dish_model(dish: String) -> Node3D:
+	if DISHES[dish].has("icon"):
+		return Art.dish_sprite(DISHES[dish].icon)
 	var m: String = DISHES[dish].model
 	return Art.food(m) if m.begins_with("food_") and not has_model(m) else make_model(m)
 
 
 func make_plate(dish: String) -> Node3D:
+	if DISHES[dish].has("icon"):
+		return Art.dish_sprite(DISHES[dish].icon)   # the picture already shows its bowl or plate
 	var plate := make_model("plate")
 	var food := dish_model(dish)
 	food.scale *= 0.8
@@ -403,7 +407,7 @@ func _build_environment() -> void:
 	wall_mat.shader = load("res://shaders/wall_style.gdshader")
 	floor_mat = ShaderMaterial.new()
 	floor_mat.shader = load("res://shaders/wood_floor.gdshader")
-	for s in ["japanese", "oldstyle", "italian", "french"]:
+	for s in ["japanese", "oldstyle", "italian", "french", "sarawak"]:
 		_wall_tex[s] = load("res://assets/styles/textures/tex_wall_%s.png" % s)
 		_floor_tex[s] = load("res://assets/styles/textures/tex_floor_%s.png" % s)
 
@@ -544,7 +548,7 @@ func _build_terrace() -> void:
 
 ## Applies the chosen wall and floor finishes.
 func _apply_styles() -> void:
-	var tiles := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0}
+	var tiles := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0, "sarawak": 3.6}
 	wall_mat.set_shader_parameter("mode", 0 if wall_style == "bistro" else 1)
 	if wall_style != "bistro":
 		wall_mat.set_shader_parameter("style_tex", _wall_tex[wall_style])
@@ -552,7 +556,7 @@ func _apply_styles() -> void:
 	floor_mat.set_shader_parameter("mode", 0 if floor_style == "bistro" else 1)
 	if floor_style != "bistro":
 		floor_mat.set_shader_parameter("style_tex", _floor_tex[floor_style])
-		floor_mat.set_shader_parameter("tile_m", {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0}[floor_style])
+		floor_mat.set_shader_parameter("tile_m", {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0, "sarawak": 2.5}[floor_style])
 		floor_mat.set_shader_parameter("glossy", 1.0 if floor_style == "french" else 0.0)
 
 
@@ -889,7 +893,9 @@ func apply_surface(kind: String, style: String) -> void:
 
 
 func style_points() -> Dictionary:
-	var pts := {"bistro": 0, "japanese": 0, "oldstyle": 0, "italian": 0, "french": 0}
+	var pts := {}
+	for s in Catalog.STYLE_IDS:
+		pts[s] = 0
 	for r in placed:
 		var st: String = Catalog.item(r.id).style
 		if pts.has(st):
@@ -911,7 +917,7 @@ func dominant_style() -> String:
 ## Set bonus: each style with 6+ points adds +5% tips, 12+ adds +10%.
 func style_tip_bonus() -> float:
 	var b := 0.0
-	for s in ["japanese", "oldstyle", "italian", "french", "bistro"]:
+	for s in Catalog.STYLE_IDS:
 		var p: int = style_points()[s]
 		b += 0.10 if p >= 12 else (0.05 if p >= 6 else 0.0)
 	return b
@@ -1529,6 +1535,7 @@ func _achievement_met(id: String) -> bool:
 		"belle_epoque": return pts.oldstyle >= 12
 		"bella_italia": return pts.italian >= 12
 		"tres_chic": return pts.french >= 12
+		"selamat_datang": return pts.sarawak >= 12
 		"fusion": return pts.japanese >= 4 and pts.oldstyle >= 4 and pts.italian >= 4 and pts.french >= 4
 		"west_wing", "grand_hall", "terrace": return id in expansions
 		"full_house": return customers.filter(func(c): return is_instance_valid(c) and c.state in ["ordering", "waiting_food", "eating", "done"]).size() >= 16

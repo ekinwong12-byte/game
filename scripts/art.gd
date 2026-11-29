@@ -80,6 +80,13 @@ static func seats(id: String) -> Array:
 			for x in [-1.25, 0.0, 1.25]:
 				for sz in [1.0, -1.0]:
 					out.append({"pos": Vector3(x, 0, sz * 1.4), "dir": Vector3(0, 0, -sz), "floor": false, "food": Vector3(x, 1.02, sz * 0.45), "seat_h": 0.55, "seat_c": 0.08})
+		"sarawak_round_table":
+			for d in four:
+				out.append({"pos": d * 1.8, "dir": -d, "floor": false, "food": d * 0.78 + Vector3(0, 1.0, 0), "seat_h": 0.5, "seat_c": 0.05})
+		"sarawak_long_table":
+			for x in [-1.25, 0.0, 1.25]:
+				for sz in [1.0, -1.0]:
+					out.append({"pos": Vector3(x, 0, sz * 1.4), "dir": Vector3(0, 0, -sz), "floor": false, "food": Vector3(x, 1.0, sz * 0.45), "seat_h": 0.5, "seat_c": 0.05})
 		"shared_parasol_table":
 			for d in four:
 				out.append({"pos": d * 1.21, "dir": -d, "floor": false, "food": d * 0.55 + Vector3(0, 1.0, 0), "seat_h": 0.78, "seat_c": 0.0})
@@ -93,7 +100,11 @@ static func build(id: String, glows: Array) -> Node3D:
 	var it := Catalog.item(id)
 	var r := Node3D.new()
 	var kind: String = it.get("kind", "floor")
-	if id.begins_with("bistro_"):
+	if it.has("sprite"):
+		_sprite_item(it, r)
+	elif id in ["sarawak_round_table", "sarawak_long_table"]:
+		_sarawak_table(id, r)
+	elif id.begins_with("bistro_"):
 		_bistro(id, r, glows)
 	else:
 		r.add_child(model(id, kind in ["table", "floor"]))
@@ -282,3 +293,137 @@ static func food(model_id: String) -> Node3D:
 	var n := model(model_id, false)
 	n.scale = Vector3.ONE * 0.85
 	return n
+
+
+# ------------------------------------------------------------------ Sarawak
+const SARAWAK_DECOR := "res://assets/sarawak/decor/"
+const SARAWAK_FOOD := "res://assets/sarawak/food/"
+static var _tex_cache := {}
+
+
+static func _tex(path: String) -> Texture2D:
+	if not _tex_cache.has(path):
+		_tex_cache[path] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[path]
+
+
+static func dish_texture(icon: String) -> Texture2D:
+	return _tex(SARAWAK_FOOD + icon + ".png")
+
+
+## A Sarawak dish: its picture (bowl or plate included), always turned to the camera.
+static func dish_sprite(icon: String) -> Node3D:
+	var root := Node3D.new()
+	var tex := dish_texture(icon)
+	if tex == null:
+		return root
+	var s := Sprite3D.new()
+	s.texture = tex
+	s.pixel_size = 0.7 / float(tex.get_width())     # about 70 cm across: readable from the camera
+	s.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	s.centered = true
+	s.offset = Vector2(0, tex.get_height() * 0.5)   # base on the table
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.shaded = false
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(s)
+	return root
+
+
+## A decor piece drawn in the Sarawak decor sheet:
+## floor and ceiling pieces stand upright and turn to face the camera (2.5D), wall pieces hang
+## flat on the wall, rugs lie flat on the floor.
+static func _sprite_item(it: Dictionary, r: Node3D) -> void:
+	var tex := _tex(SARAWAK_DECOR + str(it.sprite) + ".png")
+	if tex == null:
+		return
+	var kind: String = it.kind
+	if kind == "rug":
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = it.size
+		q.mesh = pm
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = tex
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.roughness = 0.95
+		m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		q.material_override = m
+		q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q.position.y = 0.02
+		r.add_child(q)
+		return
+	var s := Sprite3D.new()
+	s.texture = tex
+	var h: float = it.h
+	s.pixel_size = h / float(tex.get_height())
+	s.centered = false
+	s.offset = Vector2(-tex.get_width() * 0.5, 0)       # base centred on the item's spot
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.shaded = true
+	s.double_sided = true
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	match kind:
+		"wall":
+			s.position = Vector3(0, float(it.y) - h * 0.5, 0.06)   # flat on the wall, facing the room
+		"ceiling":
+			s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			s.position = Vector3(0, float(it.y), 0)
+			var cord := MeshInstance3D.new()
+			cord.mesh = Outfits._cyl(0.012, 0.012, 1.4)
+			cord.material_override = Outfits._mat(Color("3a2a1c"))
+			cord.position = Vector3(0, float(it.y) + h + 0.7, 0)
+			r.add_child(cord)
+		_:
+			s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	r.add_child(s)
+
+
+## Sarawak tables: belian (ironwood) tops with a pua kumbu runner, and rattan-tinted chairs.
+static func _sarawak_table(id: String, r: Node3D) -> void:
+	var wood := Outfits._mat(Color("6b4126"))
+	var dark := Outfits._mat(Color("3e2516"))
+	var runner := StandardMaterial3D.new()
+	runner.albedo_texture = _tex("res://assets/sarawak/motif.png")
+	runner.roughness = 0.9
+	var top_y := 0.93
+	if id == "sarawak_round_table":
+		_p(r, Outfits._cyl(1.05, 1.05, 0.12), Color("6b4126"), Vector3(0, top_y, 0)).material_override = wood
+		_p(r, Outfits._cyl(0.18, 0.3, top_y - 0.06), Color("3e2516"), Vector3(0, (top_y - 0.06) * 0.5, 0)).material_override = dark
+		_p(r, Outfits._cyl(0.6, 0.65, 0.08), Color("3e2516"), Vector3(0, 0.04, 0)).material_override = dark
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(0.55, 2.1)
+		q.mesh = pm
+		q.material_override = runner
+		q.position = Vector3(0, top_y + 0.065, 0)
+		r.add_child(q)
+	else:
+		_p(r, Outfits._box(3.3, 0.12, 1.5), Color("6b4126"), Vector3(0, top_y, 0)).material_override = wood
+		for x in [-1.45, 1.45]:
+			for z in [-0.6, 0.6]:
+				_p(r, Outfits._box(0.14, top_y - 0.06, 0.14), Color("3e2516"), Vector3(x, (top_y - 0.06) * 0.5, z)).material_override = dark
+		var q := MeshInstance3D.new()
+		var pm := PlaneMesh.new()
+		pm.size = Vector2(3.2, 0.5)
+		q.mesh = pm
+		var rm: StandardMaterial3D = runner.duplicate()
+		rm.albedo_texture = _tex("res://assets/sarawak/motif_h.png")
+		rm.uv1_scale = Vector3(2.5, 1, 1)
+		q.material_override = rm
+		q.position = Vector3(0, top_y + 0.065, 0)
+		r.add_child(q)
+	for mi in r.find_children("*", "MeshInstance3D", true, false):
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	# chairs: the KayKit chair in a rattan tone
+	var rattan := Outfits._mat(Color("c9954f"))
+	for st in seats(id):
+		var chair: Node3D = _load(RB + "chair_A.gltf").instantiate()
+		r.add_child(chair)
+		chair.position = st.pos
+		chair.rotation.y = atan2(st.dir.x, st.dir.z)
+		for mi in chair.find_children("*", "MeshInstance3D", true, false):
+			mi.material_override = rattan

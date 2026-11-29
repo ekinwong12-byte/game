@@ -16,7 +16,7 @@ var _refresh_timer := 0.0
 var _buttons: Array = []   # [button, other conditions ok, cost]
 var _sig := []
 
-const STYLE_NAMES := {"bistro": "Bistro", "japanese": "Japanese", "oldstyle": "Old Style", "italian": "Italian", "french": "French"}
+const STYLE_NAMES := {"bistro": "Bistro", "japanese": "Japanese", "oldstyle": "Old Style", "italian": "Italian", "french": "French", "sarawak": "Sarawak"}
 
 
 func setup(g) -> void:
@@ -93,13 +93,21 @@ func _section(box: Container, text: String) -> void:
 
 
 ## One row: a title and description on the left, a status or button on the right.
-func _row(box: Container, title: String, desc: String, action: String, enabled: bool, cb: Callable, cost := 0) -> void:
+func _row(box: Container, title: String, desc: String, action: String, enabled: bool, cb: Callable, cost := 0, icon: Texture2D = null) -> void:
 	var row := PanelContainer.new()
 	row.add_theme_stylebox_override("panel", game._style(Color(0.2, 0.15, 0.12, 0.9), 10))
 	box.add_child(row)
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 12)
 	row.add_child(hb)
+	if icon:
+		var pic := TextureRect.new()
+		pic.texture = icon
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(64, 64)
+		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb.add_child(pic)
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vb.add_theme_constant_override("separation", 0)
@@ -142,7 +150,12 @@ func _refresh_menu() -> void:
 		_dish_row(d, pts)
 	_section(menu_list, tr("Themed dishes  (decorate in the style to unlock)"))
 	for d in Catalog.THEMED_DISHES:
-		_dish_row(d, pts)
+		if Catalog.THEMED_DISHES[d].style != "sarawak":
+			_dish_row(d, pts)
+	_section(menu_list, tr("Sarawak dishes  (decorate in Sarawak style to unlock more)"))
+	for d in Catalog.THEMED_DISHES:
+		if Catalog.THEMED_DISHES[d].style == "sarawak":
+			_dish_row(d, pts)
 
 
 func _dish_row(d: String, pts: Dictionary) -> void:
@@ -153,12 +166,13 @@ func _dish_row(d: String, pts: Dictionary) -> void:
 		desc += tr("   %s style %d/%d") % [tr(STYLE_NAMES[st]), mini(pts[st], int(info.needs)), int(info.needs)]
 	if d == game.special_dish:
 		desc += tr("   (today's special, +30%)")
+	var pic: Texture2D = Art.dish_texture(info.icon) if info.has("icon") else null
 	if d in game.unlocked:
-		_row(menu_list, tr(info.name), desc, tr("On the menu"), false, Callable())
+		_row(menu_list, tr(info.name), desc, tr("On the menu"), false, Callable(), 0, pic)
 		return
 	var style_ok: bool = st == "" or pts[st] >= int(info.needs)
 	var label := (tr("Add  $%d") % info.unlock) if style_ok else tr("Needs style")
-	_row(menu_list, tr(info.name), desc, label, style_ok, game.buy_dish.bind(d), int(info.unlock))
+	_row(menu_list, tr(info.name), desc, label, style_ok, game.buy_dish.bind(d), int(info.unlock), pic)
 
 
 func _refresh_upgrades() -> void:

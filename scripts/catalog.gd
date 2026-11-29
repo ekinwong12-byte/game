@@ -14,7 +14,10 @@ const STYLES := {
 	"italian": {"name": "Italian", "color": Color("4f9a45")},
 	"french": {"name": "French", "color": Color("5a8fd8")},
 	"shared": {"name": "Extras", "color": Color("a0a0a0")},
+	"sarawak": {"name": "Sarawak", "color": Color("c42820")},
 }
+## The decorating styles (every style except the shared Extras).
+const STYLE_IDS := ["bistro", "japanese", "oldstyle", "italian", "french", "sarawak"]
 
 const ITEMS := {
 	# ------------------------------------------------------------------ tables (table + its seats)
@@ -89,6 +92,74 @@ const ITEMS := {
 	"shared_patio_heater": {"name": "Patio Heater", "style": "shared", "kind": "floor", "cost": 155, "beauty": 1, "size": Vector2(1, 1), "level": 5, "fx": "light", "light": [0.0, 2.0, 0.0]},
 	"shared_terrace_fence": {"name": "Low Fence", "style": "shared", "kind": "floor", "cost": 45, "beauty": 0, "size": Vector2(2, 0.2), "level": 5},
 	"shared_terrace_deck": {"name": "Deck Tile", "style": "shared", "kind": "rug", "cost": 35, "beauty": 0, "size": Vector2(2, 2), "level": 5},
+	# ------------------------------------------------------------------ sarawak (sprites from the decor sheet)
+	"sarawak_round_table": {"name": "Belian Round Table", "style": "sarawak", "kind": "table", "cost": 120, "beauty": 2, "size": Vector2(4.3, 4.3), "level": 2, "seats": 4},
+	"sarawak_long_table": {"name": "Longhouse Feast Table", "style": "sarawak", "kind": "table", "cost": 380, "beauty": 3, "size": Vector2(3.8, 3.6), "level": 5, "seats": 6},
+	"sarawak_totem_pole": {"name": "Carved Totem Pole", "style": "sarawak", "kind": "floor", "cost": 320, "beauty": 4, "size": Vector2(1.0, 1.0), "level": 5, "sprite": "totem_pole", "h": 3.4},
+	"sarawak_kenyalang_statue": {"name": "Kenyalang Statue", "style": "sarawak", "kind": "floor", "cost": 260, "beauty": 4, "size": Vector2(1.2, 1.0), "level": 4, "sprite": "kenyalang_statue", "h": 1.6},
+	"sarawak_lantern_post": {"name": "Lantern Post", "style": "sarawak", "kind": "floor", "cost": 140, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "lantern_post", "h": 2.6, "fx": "light", "light": [0.0, 2.1, 0.0]},
+	"sarawak_floor_lantern": {"name": "Carved Floor Lantern", "style": "sarawak", "kind": "floor", "cost": 90, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "floor_lantern", "h": 1.3, "fx": "light", "light": [0.0, 0.8, 0.0]},
+	"sarawak_potted_palm": {"name": "Potted Palm", "style": "sarawak", "kind": "floor", "cost": 45, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "potted_palm", "h": 1.5},
+	"sarawak_heliconia_pot": {"name": "Heliconia Pot", "style": "sarawak", "kind": "floor", "cost": 50, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "heliconia_pot", "h": 1.4},
+	"sarawak_bunga_raya_pot": {"name": "Bunga Raya Pot", "style": "sarawak", "kind": "floor", "cost": 55, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "bunga_raya_pot", "h": 1.3},
+	"sarawak_yellow_orchids": {"name": "Yellow Orchids", "style": "sarawak", "kind": "floor", "cost": 70, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "yellow_orchids", "h": 1.0},
+	"sarawak_pink_orchids": {"name": "Pink Orchids", "style": "sarawak", "kind": "floor", "cost": 70, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "pink_orchids", "h": 1.0},
+	"sarawak_leafy_pot": {"name": "Woven Pot Plant", "style": "sarawak", "kind": "floor", "cost": 45, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "leafy_pot", "h": 1.4},
+	"sarawak_wide_planter": {"name": "Wide Woven Planter", "style": "sarawak", "kind": "floor", "cost": 60, "beauty": 1, "size": Vector2(1.5, 1.0), "level": 2, "sprite": "wide_planter", "h": 1.1},
+	"sarawak_low_planter": {"name": "Low Woven Planter", "style": "sarawak", "kind": "floor", "cost": 55, "beauty": 1, "size": Vector2(1.4, 1.0), "level": 2, "sprite": "low_planter", "h": 0.9},
+	"sarawak_stump_table": {"name": "Tree-stump Table", "style": "sarawak", "kind": "floor", "cost": 110, "beauty": 2, "size": Vector2(1.6, 1.6), "level": 3, "sprite": "stump_table", "h": 1.1},
+	"sarawak_rattan_sofa": {"name": "Rattan Sofa", "style": "sarawak", "kind": "floor", "cost": 240, "beauty": 3, "size": Vector2(2.6, 1.2), "level": 4, "sprite": "rattan_sofa", "h": 1.2},
+	"sarawak_rattan_loveseat": {"name": "Rattan Loveseat", "style": "sarawak", "kind": "floor", "cost": 220, "beauty": 3, "size": Vector2(2.6, 1.2), "level": 4, "sprite": "rattan_loveseat", "h": 1.2},
+	"sarawak_carved_chair": {"name": "Carved Chair", "style": "sarawak", "kind": "floor", "cost": 60, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "carved_chair", "h": 1.4},
+	"sarawak_rattan_chair": {"name": "Rattan Chair", "style": "sarawak", "kind": "floor", "cost": 55, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "rattan_chair", "h": 1.4},
+	"sarawak_bamboo_chair": {"name": "Bamboo Chair", "style": "sarawak", "kind": "floor", "cost": 50, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "bamboo_chair", "h": 1.4},
+	"sarawak_rattan_armchair": {"name": "Rattan Armchair", "style": "sarawak", "kind": "floor", "cost": 90, "beauty": 2, "size": Vector2(1.1, 1.1), "level": 3, "sprite": "rattan_armchair", "h": 1.3},
+	"sarawak_rattan_drum_stool": {"name": "Rattan Drum Stool", "style": "sarawak", "kind": "floor", "cost": 40, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "rattan_drum_stool", "h": 0.9},
+	"sarawak_carved_drum": {"name": "Carved Drum", "style": "sarawak", "kind": "floor", "cost": 120, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 3, "sprite": "carved_drum", "h": 1.0},
+	"sarawak_bamboo_stool": {"name": "Bamboo Stool", "style": "sarawak", "kind": "floor", "cost": 35, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "bamboo_stool", "h": 0.9},
+	"sarawak_woven_drum": {"name": "Woven Drum", "style": "sarawak", "kind": "floor", "cost": 95, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 3, "sprite": "woven_drum", "h": 1.0},
+	"sarawak_pua_bench": {"name": "Pua Kumbu Bench", "style": "sarawak", "kind": "floor", "cost": 120, "beauty": 2, "size": Vector2(2.0, 1.0), "level": 3, "sprite": "pua_bench", "h": 0.7},
+	"sarawak_painted_cabinet": {"name": "Painted Cabinet", "style": "sarawak", "kind": "floor", "cost": 280, "beauty": 3, "size": Vector2(1.8, 1.0), "level": 5, "sprite": "painted_cabinet", "h": 1.7},
+	"sarawak_dish_cabinet": {"name": "Dish Dresser", "style": "sarawak", "kind": "floor", "cost": 260, "beauty": 3, "size": Vector2(1.8, 1.0), "level": 5, "sprite": "dish_cabinet", "h": 1.8},
+	"sarawak_drinks_station": {"name": "Drinks Station", "style": "sarawak", "kind": "floor", "cost": 320, "beauty": 3, "size": Vector2(1.9, 1.0), "level": 6, "sprite": "drinks_station", "h": 1.6},
+	"sarawak_buffet_counter": {"name": "Buffet Counter", "style": "sarawak", "kind": "floor", "cost": 380, "beauty": 4, "size": Vector2(2.4, 1.1), "level": 6, "sprite": "buffet_counter", "h": 1.5},
+	"sarawak_feather_stand": {"name": "Hornbill Feather Stand", "style": "sarawak", "kind": "floor", "cost": 200, "beauty": 3, "size": Vector2(1.0, 1.0), "level": 5, "sprite": "feather_stand", "h": 1.7},
+	"sarawak_ingan_basket": {"name": "Ingan Basket", "style": "sarawak", "kind": "floor", "cost": 65, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "ingan_basket", "h": 1.1},
+	"sarawak_lidded_basket": {"name": "Lidded Basket", "style": "sarawak", "kind": "floor", "cost": 60, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "lidded_basket", "h": 0.9},
+	"sarawak_gong_stand": {"name": "Gong Stand", "style": "sarawak", "kind": "floor", "cost": 300, "beauty": 4, "size": Vector2(1.8, 1.0), "level": 6, "sprite": "gong_stand", "h": 1.8},
+	"sarawak_bell_stand": {"name": "Bell Stand", "style": "sarawak", "kind": "floor", "cost": 220, "beauty": 3, "size": Vector2(1.4, 1.0), "level": 5, "sprite": "bell_stand", "h": 1.8},
+	"sarawak_fern_planter": {"name": "Fern Planter Box", "style": "sarawak", "kind": "floor", "cost": 70, "beauty": 1, "size": Vector2(1.8, 0.9), "level": 2, "sprite": "fern_planter", "h": 1.0},
+	"sarawak_hibiscus_planter": {"name": "Hibiscus Planter Box", "style": "sarawak", "kind": "floor", "cost": 85, "beauty": 2, "size": Vector2(1.8, 0.9), "level": 3, "sprite": "hibiscus_planter", "h": 1.0},
+	"sarawak_palm_planter": {"name": "Palm Planter Box", "style": "sarawak", "kind": "floor", "cost": 75, "beauty": 1, "size": Vector2(1.8, 0.9), "level": 2, "sprite": "palm_planter", "h": 1.0},
+	"sarawak_carved_railing": {"name": "Carved Railing", "style": "sarawak", "kind": "floor", "cost": 90, "beauty": 1, "size": Vector2(2.0, 0.5), "level": 3, "sprite": "carved_railing", "h": 1.1},
+	"sarawak_carved_gate": {"name": "Carved Gate", "style": "sarawak", "kind": "floor", "cost": 110, "beauty": 2, "size": Vector2(2.0, 0.5), "level": 4, "sprite": "carved_gate", "h": 1.2},
+	"sarawak_rattan_screen": {"name": "Rattan Folding Screen", "style": "sarawak", "kind": "floor", "cost": 140, "beauty": 2, "size": Vector2(2.2, 0.6), "level": 3, "sprite": "rattan_screen", "h": 1.8},
+	"sarawak_kenyalang_panel": {"name": "Kenyalang Carved Panel", "style": "sarawak", "kind": "wall", "cost": 300, "beauty": 4, "size": Vector2(3.2, 0.2), "level": 6, "sprite": "kenyalang_panel", "h": 0.7, "y": 2.9},
+	"sarawak_carved_panel": {"name": "Carved Wood Panel", "style": "sarawak", "kind": "wall", "cost": 180, "beauty": 3, "size": Vector2(0.9, 0.2), "level": 4, "sprite": "carved_panel", "h": 2.2, "y": 1.9},
+	"sarawak_woven_panel": {"name": "Woven Rattan Panel", "style": "sarawak", "kind": "wall", "cost": 110, "beauty": 2, "size": Vector2(0.9, 0.2), "level": 2, "sprite": "woven_panel", "h": 2.2, "y": 1.9},
+	"sarawak_pua_weave": {"name": "Pua Kumbu Weave", "style": "sarawak", "kind": "wall", "cost": 150, "beauty": 2, "size": Vector2(0.8, 0.2), "level": 3, "sprite": "pua_weave", "h": 2.2, "y": 1.9},
+	"sarawak_pua_hanging_a": {"name": "Pua Kumbu Hanging", "style": "sarawak", "kind": "wall", "cost": 120, "beauty": 2, "size": Vector2(0.7, 0.2), "level": 2, "sprite": "pua_hanging_a", "h": 1.6, "y": 2.0},
+	"sarawak_pua_hanging_b": {"name": "Pua Kumbu Hanging II", "style": "sarawak", "kind": "wall", "cost": 120, "beauty": 2, "size": Vector2(0.7, 0.2), "level": 2, "sprite": "pua_hanging_b", "h": 1.6, "y": 2.0},
+	"sarawak_sun_disc": {"name": "Woven Sun Disc", "style": "sarawak", "kind": "wall", "cost": 130, "beauty": 2, "size": Vector2(1.1, 0.2), "level": 3, "sprite": "sun_disc", "h": 1.1, "y": 2.2},
+	"sarawak_woven_fan": {"name": "Woven Fan", "style": "sarawak", "kind": "wall", "cost": 90, "beauty": 1, "size": Vector2(1.1, 0.2), "level": 2, "sprite": "woven_fan", "h": 0.9, "y": 2.3},
+	"sarawak_terendak_hat": {"name": "Terendak Hat", "style": "sarawak", "kind": "wall", "cost": 80, "beauty": 1, "size": Vector2(1.1, 0.2), "level": 1, "sprite": "terendak_hat", "h": 0.7, "y": 2.4},
+	"sarawak_buffalo_horns": {"name": "Buffalo Horns", "style": "sarawak", "kind": "wall", "cost": 160, "beauty": 2, "size": Vector2(1.0, 0.2), "level": 4, "sprite": "buffalo_horns", "h": 0.8, "y": 2.6},
+	"sarawak_terabai_shield_a": {"name": "Terabai Shield", "style": "sarawak", "kind": "wall", "cost": 140, "beauty": 2, "size": Vector2(0.5, 0.2), "level": 3, "sprite": "terabai_shield_a", "h": 1.4, "y": 2.0},
+	"sarawak_terabai_shield_b": {"name": "Terabai Shield II", "style": "sarawak", "kind": "wall", "cost": 140, "beauty": 2, "size": Vector2(0.5, 0.2), "level": 3, "sprite": "terabai_shield_b", "h": 1.4, "y": 2.0},
+	"sarawak_terabai_shield_c": {"name": "Terabai Shield III", "style": "sarawak", "kind": "wall", "cost": 140, "beauty": 2, "size": Vector2(0.5, 0.2), "level": 3, "sprite": "terabai_shield_c", "h": 1.4, "y": 2.0},
+	"sarawak_spirit_paddle_a": {"name": "Carved Paddle", "style": "sarawak", "kind": "wall", "cost": 70, "beauty": 1, "size": Vector2(0.3, 0.2), "level": 2, "sprite": "spirit_paddle_a", "h": 1.5, "y": 2.0},
+	"sarawak_spirit_paddle_b": {"name": "Carved Paddle II", "style": "sarawak", "kind": "wall", "cost": 70, "beauty": 1, "size": Vector2(0.3, 0.2), "level": 2, "sprite": "spirit_paddle_b", "h": 1.5, "y": 2.0},
+	"sarawak_rattan_dome_lamp": {"name": "Rattan Dome Lamp", "style": "sarawak", "kind": "ceiling", "cost": 90, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "rattan_dome_lamp", "h": 0.8, "y": 2.8, "fx": "light", "light": [0.0, 3.1, 0.0]},
+	"sarawak_rattan_lantern": {"name": "Rattan Lantern", "style": "sarawak", "kind": "ceiling", "cost": 80, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "rattan_lantern", "h": 1.0, "y": 2.6, "fx": "light", "light": [0.0, 2.9, 0.0]},
+	"sarawak_belian_lantern": {"name": "Belian Lantern", "style": "sarawak", "kind": "ceiling", "cost": 100, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 3, "sprite": "belian_lantern", "h": 1.0, "y": 2.6, "fx": "light", "light": [0.0, 2.9, 0.0]},
+	"sarawak_hanging_fern": {"name": "Hanging Fern", "style": "sarawak", "kind": "ceiling", "cost": 60, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "hanging_fern", "h": 1.3, "y": 2.4},
+	"sarawak_hanging_hibiscus": {"name": "Hanging Hibiscus", "style": "sarawak", "kind": "ceiling", "cost": 75, "beauty": 2, "size": Vector2(1.0, 1.0), "level": 2, "sprite": "hanging_hibiscus", "h": 1.2, "y": 2.5},
+	"sarawak_bamboo_chimes": {"name": "Bamboo Wind Chimes", "style": "sarawak", "kind": "ceiling", "cost": 50, "beauty": 1, "size": Vector2(1.0, 1.0), "level": 1, "sprite": "bamboo_chimes", "h": 1.0, "y": 2.6},
+	"sarawak_pua_rug": {"name": "Pua Kumbu Rug", "style": "sarawak", "kind": "rug", "cost": 90, "beauty": 1, "size": Vector2(3.0, 2.0), "level": 2, "sprite": "pua_rug"},
+	"sarawak_pua_runner": {"name": "Diamond Weave Rug", "style": "sarawak", "kind": "rug", "cost": 85, "beauty": 1, "size": Vector2(2.4, 2.4), "level": 2, "sprite": "pua_runner"},
+	"sarawak_round_woven_rug": {"name": "Round Woven Rug", "style": "sarawak", "kind": "rug", "cost": 80, "beauty": 1, "size": Vector2(2.6, 2.6), "level": 2, "sprite": "round_woven_rug"},
+	"sarawak_tasselled_rug": {"name": "Tasselled Rug", "style": "sarawak", "kind": "rug", "cost": 95, "beauty": 1, "size": Vector2(3.0, 2.0), "level": 3, "sprite": "tasselled_rug"},
+	"sarawak_rattan_mat": {"name": "Rattan Mat", "style": "sarawak", "kind": "rug", "cost": 50, "beauty": 1, "size": Vector2(3.0, 3.0), "level": 1, "sprite": "rattan_mat"},
 }
 
 ## Seat models placed around each table (the parasol table has its seats built in).
@@ -99,7 +170,7 @@ const TABLE_SEAT_MODEL := {
 
 const TABS := [
 	["tables", "Tables"], ["bistro", "Bistro"], ["japanese", "Japanese"], ["oldstyle", "Old Style"],
-	["italian", "Italian"], ["french", "French"], ["shared", "Extras"], ["surfaces", "Walls & Floors"],
+	["italian", "Italian"], ["french", "French"], ["sarawak", "Sarawak"], ["shared", "Extras"], ["surfaces", "Walls & Floors"],
 ]
 
 ## Wall and floor finishes for the dining room (textures from the asset pack). Each counts as 3 style points.
@@ -109,6 +180,7 @@ const WALLS := {
 	"italian": {"name": "Rustic Brick", "cost": 350, "level": 3},
 	"japanese": {"name": "Shoji Panels", "cost": 350, "level": 4},
 	"oldstyle": {"name": "Damask Wallpaper", "cost": 400, "level": 5},
+	"sarawak": {"name": "Belian & Pua Kumbu", "cost": 380, "level": 3},
 }
 const FLOORS := {
 	"bistro": {"name": "Wood Planks", "cost": 0, "level": 1},
@@ -116,6 +188,7 @@ const FLOORS := {
 	"italian": {"name": "Terracotta Tiles", "cost": 350, "level": 3},
 	"japanese": {"name": "Tatami Mats", "cost": 350, "level": 4},
 	"oldstyle": {"name": "Herringbone Parquet", "cost": 400, "level": 5},
+	"sarawak": {"name": "Woven Rattan", "cost": 380, "level": 3},
 }
 
 const UPGRADES := {
@@ -147,6 +220,36 @@ const THEMED_DISHES := {
 	"ramen": {"name": "Ramen Bowl", "style": "japanese", "needs": 4, "price": 22, "cook": 6.0, "unlock": 300, "model": "food_ramen"},
 	"sushi": {"name": "Sushi Platter", "style": "japanese", "needs": 8, "price": 28, "cook": 5.5, "unlock": 380, "model": "food_sushi"},
 	"tea": {"name": "Afternoon Tea", "style": "oldstyle", "needs": 6, "price": 32, "cook": 5.0, "unlock": 420, "model": "food_afternoon_tea"},
+	# Sarawak dishes (pictures cut from the food sheet; "icon" = assets/sarawak/food/<icon>.png)
+	"sarawak_laksa": {"name": "Sarawak Laksa", "style": "sarawak", "needs": 0, "price": 18, "cook": 5.0, "unlock": 150, "icon": "sarawak_laksa"},
+	"kolo_mee": {"name": "Kolo Mee", "style": "sarawak", "needs": 0, "price": 14, "cook": 3.5, "unlock": 120, "icon": "kolo_mee"},
+	"kampua_mee": {"name": "Kampua Mee", "style": "sarawak", "needs": 0, "price": 14, "cook": 3.5, "unlock": 130, "icon": "kampua_mee"},
+	"kuih_cincin": {"name": "Kuih Cincin", "style": "sarawak", "needs": 0, "price": 9, "cook": 2.5, "unlock": 90, "icon": "kuih_cincin"},
+	"ais_kacang": {"name": "Ais Kacang", "style": "sarawak", "needs": 0, "price": 10, "cook": 2.5, "unlock": 100, "icon": "ais_kacang"},
+	"midin_belacan": {"name": "Midin Belacan", "style": "sarawak", "needs": 3, "price": 13, "cook": 3.0, "unlock": 160, "icon": "midin_belacan"},
+	"blue_nasi_lemak": {"name": "Blue Nasi Lemak", "style": "sarawak", "needs": 3, "price": 16, "cook": 4.0, "unlock": 200, "icon": "blue_nasi_lemak"},
+	"roti_jala": {"name": "Roti Jala", "style": "sarawak", "needs": 3, "price": 12, "cook": 3.0, "unlock": 150, "icon": "roti_jala"},
+	"onde_onde": {"name": "Onde-onde", "style": "sarawak", "needs": 3, "price": 9, "cook": 2.5, "unlock": 110, "icon": "onde_onde"},
+	"sago_gula_apong": {"name": "Sago Gula Apong", "style": "sarawak", "needs": 3, "price": 10, "cook": 2.5, "unlock": 120, "icon": "sago_gula_apong"},
+	"umai": {"name": "Umai", "style": "sarawak", "needs": 6, "price": 20, "cook": 3.5, "unlock": 260, "icon": "umai"},
+	"terung_dayak": {"name": "Terung Dayak Curry", "style": "sarawak", "needs": 6, "price": 16, "cook": 4.5, "unlock": 220, "icon": "terung_dayak"},
+	"cangkuk_manis_egg": {"name": "Cangkuk Manis with Egg", "style": "sarawak", "needs": 6, "price": 14, "cook": 3.5, "unlock": 180, "icon": "cangkuk_manis_egg"},
+	"pucuk_ubi": {"name": "Pucuk Ubi Masak Lemak", "style": "sarawak", "needs": 6, "price": 15, "cook": 4.5, "unlock": 200, "icon": "pucuk_ubi"},
+	"kuih_seri_muka": {"name": "Kuih Seri Muka", "style": "sarawak", "needs": 6, "price": 11, "cook": 3.0, "unlock": 140, "icon": "kuih_seri_muka"},
+	"manok_pansoh": {"name": "Manok Pansoh", "style": "sarawak", "needs": 9, "price": 28, "cook": 7.0, "unlock": 380, "icon": "manok_pansoh"},
+	"bubur_pedas": {"name": "Bubur Pedas", "style": "sarawak", "needs": 9, "price": 16, "cook": 5.0, "unlock": 240, "icon": "bubur_pedas"},
+	"ikan_masak_asam": {"name": "Ikan Masak Asam", "style": "sarawak", "needs": 9, "price": 24, "cook": 6.0, "unlock": 320, "icon": "ikan_masak_asam"},
+	"rebung_sambal": {"name": "Rebung Sambal", "style": "sarawak", "needs": 9, "price": 15, "cook": 4.0, "unlock": 220, "icon": "rebung_sambal"},
+	"tebaloi": {"name": "Tebaloi", "style": "sarawak", "needs": 9, "price": 8, "cook": 2.0, "unlock": 100, "icon": "tebaloi"},
+	"sarawak_chicken_curry": {"name": "Sarawak Chicken Curry", "style": "sarawak", "needs": 12, "price": 24, "cook": 6.0, "unlock": 340, "icon": "sarawak_chicken_curry"},
+	"ikan_masak_kuning": {"name": "Ikan Masak Kuning", "style": "sarawak", "needs": 12, "price": 24, "cook": 6.0, "unlock": 340, "icon": "ikan_masak_kuning"},
+	"lemang": {"name": "Lemang", "style": "sarawak", "needs": 12, "price": 14, "cook": 5.5, "unlock": 260, "icon": "lemang"},
+	"pulut_panggang": {"name": "Pulut Panggang", "style": "sarawak", "needs": 12, "price": 12, "cook": 4.0, "unlock": 200, "icon": "pulut_panggang"},
+	"bak_chang": {"name": "Bak Chang", "style": "sarawak", "needs": 12, "price": 13, "cook": 4.5, "unlock": 220, "icon": "bak_chang"},
+	"pansoh_roast_chicken": {"name": "Pansoh Roast Chicken", "style": "sarawak", "needs": 15, "price": 34, "cook": 8.5, "unlock": 520, "icon": "pansoh_roast_chicken"},
+	"kek_lapis": {"name": "Kek Lapis Sarawak", "style": "sarawak", "needs": 15, "price": 16, "cook": 4.0, "unlock": 360, "icon": "kek_lapis"},
+	"caramel_pudding": {"name": "Caramel Pudding", "style": "sarawak", "needs": 15, "price": 11, "cook": 3.0, "unlock": 180, "icon": "caramel_pudding"},
+	"pandan_coconut_kuih": {"name": "Pandan Coconut Kuih", "style": "sarawak", "needs": 15, "price": 10, "cook": 2.5, "unlock": 150, "icon": "pandan_coconut_kuih"},
 }
 
 const ACHIEVEMENTS := [
@@ -158,6 +261,7 @@ const ACHIEVEMENTS := [
 	{"id": "belle_epoque", "name": "Belle Epoque", "desc": "Reach 12 Old Style points", "money": 300},
 	{"id": "bella_italia", "name": "Bella Italia", "desc": "Reach 12 Italian style points", "money": 300},
 	{"id": "tres_chic", "name": "Tres Chic", "desc": "Reach 12 French style points", "money": 300},
+	{"id": "selamat_datang", "name": "Selamat Datang", "desc": "Reach 12 Sarawak style points", "money": 300},
 	{"id": "fusion", "name": "Fusion Cuisine", "desc": "Have 4+ points in all four new styles", "money": 500},
 	{"id": "west_wing", "name": "Room to Grow", "desc": "Open the West Wing", "money": 200},
 	{"id": "grand_hall", "name": "Grand Hall", "desc": "Open the Grand Hall", "money": 400},

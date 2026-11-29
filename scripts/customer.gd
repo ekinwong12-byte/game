@@ -146,6 +146,8 @@ func serve(food: Node3D) -> void:
 		react("heart")
 	elif patience < 0.4:
 		react("meh")
+	elif randf() < 0.5:
+		react("served")
 
 
 func _finish_meal() -> void:

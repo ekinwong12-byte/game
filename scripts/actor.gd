@@ -142,14 +142,15 @@ const MAX_REACTIONS := 6
 ## Which drawn bubbles each reaction can show (assets/ui/reactions, cut from the reaction sheet by
 ## tools/cut_reactions.py); one is picked at random so it doesn't get repetitive.
 const REACTION_ICONS := {
-	"heart": ["heart_burst", "hearts", "love_eyes", "happy"],   # enjoying the meal
-	"meh": ["neutral"],                                          # served, but slowly
-	"star": ["stars", "thumbs_up"],                              # the table was served fast
-	"storm": ["angry", "storm"],                                 # leaving angry
-	"levelup": ["sparkles", "music"],                            # staff level-up
-	"question": ["think_question", "think_dots"],                # reading the menu
-	"alert": ["alert"],                                          # waiting too long for food
-	"dizzy": ["dizzy", "crying"],                                # waiting too long in the queue
+	"heart": ["heart_bubble", "hearts_bubble", "heart_sparkle", "face_happy", "face_yummy", "love_eyes"],   # enjoying the meal
+	"meh": ["neutral", "face_sleep"],                                           # served, but slowly
+	"star": ["star_bubble", "stars3", "star_spin", "face_starry", "thumbs_up"], # the table was served fast
+	"storm": ["cloud_angry", "cloud_storm", "angry"],                           # leaving angry
+	"levelup": ["sparkles2", "star_spin", "music"],                             # staff level-up
+	"question": ["think_question", "think_dots", "cutlery2", "question2"],      # reading the menu
+	"alert": ["hourglass", "alert2"],                                           # waiting too long for food
+	"dizzy": ["cloud_dizzy", "cloud_cry", "cloud_rain"],                        # waiting too long in the queue
+	"served": ["cloche", "soup"],                                               # food arrives
 }
 static var _reaction_tex := {}
 
