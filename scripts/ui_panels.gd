@@ -26,7 +26,7 @@ var settings_panel: PanelContainer
 var master_slider: HSlider
 var music_slider: HSlider
 var sfx_slider: HSlider
-var fullscreen_box: CheckBox
+var fullscreen_on := false
 var card: PanelContainer
 var card_target: Node3D
 var card_title: Label
@@ -46,7 +46,7 @@ var _hint_shown := false
 var _hint_timer := 0.0
 var _game_time := 0.0
 var rotate_hint: Label
-var quality_box: OptionButton
+var quality_mode := 0
 var ui_size_slider: HSlider
 var _refit: Array = []
 
@@ -63,7 +63,7 @@ func setup(g) -> void:
 	_build_hints()
 	_build_touch_controls()
 	_apply_audio_settings()
-	game.perf.set_mode(quality_box.selected)
+	game.perf.set_mode(quality_mode)
 
 
 # ================================================================ speed
@@ -172,12 +172,8 @@ func show_title(has_save: bool) -> void:
 	var new_b: Button = game._button(tr("New Game"), Vector2(380, 54))
 	new_b.add_theme_font_size_override("font_size", 20)
 	if has_save:
-		var confirm := ConfirmationDialog.new()
-		confirm.dialog_text = tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased.")
-		confirm.ok_button_text = tr("Start over")
-		confirm.confirmed.connect(game._new_game)
-		title_layer.add_child(confirm)
-		new_b.pressed.connect(confirm.popup_centered)
+		new_b.pressed.connect(func(): confirm(title_layer, tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."),
+			tr("Start over"), game._new_game))
 	else:
 		new_b.pressed.connect(_start_game)
 	vb.add_child(new_b)
@@ -212,46 +208,27 @@ func _start_game() -> void:
 func _build_settings() -> void:
 	settings_panel = _panel(tr("SETTINGS"))
 	var vb: VBoxContainer = settings_panel.get_child(0)
-	var lang_row := HBoxContainer.new()
-	var lang_label: Label = game._label(tr("Language"), 16, Color("f3e6d3"))
-	lang_label.custom_minimum_size = Vector2(150, 0)
-	lang_row.add_child(lang_label)
-	var lang_box := OptionButton.new()
-	for l in Loc.LANGUAGES:
-		lang_box.add_item({"en": "English", "zh_CN": "简体中文", "zh_TW": "繁體中文"}[l[0]])
-	lang_box.selected = Loc.index_of(Loc.language)
-	lang_box.item_selected.connect(_change_language)
-	lang_row.add_child(lang_box)
-	vb.add_child(lang_row)
+	# choices are rows of buttons, not drop-down lists: drop-downs open a separate popup window,
+	# which doesn't take taps reliably everywhere (e.g. a game running inside the Android editor)
+	_choice_row(vb, tr("Language"), ["English", "简体中文", "繁體中文"], Loc.index_of(Loc.language), _change_language)
 	master_slider = _slider(vb, tr("Master volume"), float(settings.get_value("audio", "master", 1.0)))
 	master_slider.value_changed.connect(_on_volume_changed)
 	music_slider = _slider(vb, tr("Music volume"), float(settings.get_value("audio", "music", 0.8)))
 	sfx_slider = _slider(vb, tr("Effects volume"), float(settings.get_value("audio", "sfx", 0.9)))
 	music_slider.value_changed.connect(_on_volume_changed)
 	sfx_slider.value_changed.connect(_on_volume_changed)
-	fullscreen_box = CheckBox.new()
-	fullscreen_box.text = tr("Fullscreen")
-	fullscreen_box.add_theme_color_override("font_color", Color("f3e6d3"))
-	fullscreen_box.button_pressed = bool(settings.get_value("video", "fullscreen", false))
-	fullscreen_box.toggled.connect(func(on):
-		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	fullscreen_on = bool(settings.get_value("video", "fullscreen", false))
+	_choice_row(vb, tr("Fullscreen"), [tr("Off"), tr("On")], 1 if fullscreen_on else 0, func(i):
+		fullscreen_on = i == 1
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen_on else DisplayServer.WINDOW_MODE_WINDOWED)
 		_save_settings())
-	if fullscreen_box.button_pressed and not game.demo:
+	if fullscreen_on and not game.demo:
 		DisplayServer.window_set_mode.call_deferred(DisplayServer.WINDOW_MODE_FULLSCREEN)
-	vb.add_child(fullscreen_box)
-	var q_row := HBoxContainer.new()
-	var q_label: Label = game._label(tr("Graphics"), 16, Color("f3e6d3"))
-	q_label.custom_minimum_size = Vector2(150, 0)
-	q_row.add_child(q_label)
-	quality_box = OptionButton.new()
-	for t in PerfTuner.MODE_NAMES:
-		quality_box.add_item(tr(t))
-	quality_box.selected = int(settings.get_value("video", "graphics", 0))   # Auto by default
-	quality_box.item_selected.connect(func(i):
+	quality_mode = clampi(int(settings.get_value("video", "graphics", 0)), 0, 3)   # Auto by default
+	_choice_row(vb, tr("Graphics"), PerfTuner.MODE_NAMES.map(func(t): return tr(t)), quality_mode, func(i):
+		quality_mode = i
 		game.perf.set_mode(i)
 		_save_settings())
-	q_row.add_child(quality_box)
-	vb.add_child(q_row)
 	var detected: Label = game._label(game.perf.describe(), 12, Color(0.85, 0.8, 0.72))
 	vb.add_child(detected)
 	ui_size_slider = _slider(vb, tr("UI size"), float(settings.get_value("video", "ui_size", 0.5)))
@@ -280,13 +257,81 @@ func _build_settings() -> void:
 		game.show_toast(tr("Tutorial hints will show again")))
 	vb.add_child(replay)
 	var new_b: Button = game._button(tr("New Game (erase everything)"))
-	var confirm := ConfirmationDialog.new()
-	confirm.dialog_text = tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased.")
-	confirm.ok_button_text = tr("Start over")
-	confirm.confirmed.connect(game._new_game)
-	game.hud.add_child(confirm)
-	new_b.pressed.connect(confirm.popup_centered)
+	new_b.pressed.connect(func(): confirm(game.hud, tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."),
+		tr("Start over"), game._new_game))
 	vb.add_child(new_b)
+
+
+## A label and a row of buttons, one per option; the chosen one is highlighted. Wraps onto more
+## lines on narrow screens.
+func _choice_row(parent: Container, text: String, options: Array, selected: int, on_pick: Callable) -> HFlowContainer:
+	var row := HBoxContainer.new()
+	var l: Label = game._label(text, 16, Color("f3e6d3"))
+	l.custom_minimum_size = Vector2(150, 0)
+	row.add_child(l)
+	var flow := HFlowContainer.new()
+	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	row.add_child(flow)
+	var group := ButtonGroup.new()
+	for i in options.size():
+		var b: Button = game._button(str(options[i]), Vector2(0, 38))
+		b.toggle_mode = true
+		b.button_group = group
+		b.button_pressed = i == selected
+		b.add_theme_stylebox_override("pressed", game._style(Color("f5a62b"), 12, Color("ffd98a")))
+		b.add_theme_stylebox_override("hover_pressed", game._style(Color("f5a62b"), 12, Color("ffd98a")))
+		b.add_theme_color_override("font_pressed_color", Color("432b25"))
+		b.add_theme_color_override("font_hover_pressed_color", Color("432b25"))
+		b.pressed.connect(func(): on_pick.call(i))
+		flow.add_child(b)
+	parent.add_child(row)
+	return flow
+
+
+## A yes/no question drawn inside the HUD (not a separate popup window, which some devices don't
+## let you tap). Dims everything behind it; "Cancel" or tapping outside closes it.
+func confirm(layer: Node, question: String, ok_text: String, on_ok: Callable) -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.process_mode = Node.PROCESS_MODE_ALWAYS
+	layer.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(center)
+	var p := PanelContainer.new()
+	var sb: StyleBoxFlat = game._style(Color(0.12, 0.08, 0.06, 0.98), 18, Color("e0a84a"))
+	sb.set_content_margin_all(22)
+	p.add_theme_stylebox_override("panel", sb)
+	center.add_child(p)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 16)
+	p.add_child(vb)
+	var q: Label = game._label(question, 18, Color("fff1da"))
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	vb.add_child(q)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	vb.add_child(row)
+	var no: Button = game._button(tr("Cancel"), Vector2(150, 48))
+	no.add_theme_stylebox_override("normal", game._style(Color("c0392b"), 12, Color("ff9b8a")))
+	no.pressed.connect(dim.queue_free)
+	row.add_child(no)
+	var yes: Button = game._button(ok_text, Vector2(150, 48))
+	yes.add_theme_stylebox_override("normal", game._style(Color("5d9b25"), 12, Color("b8e986")))
+	yes.pressed.connect(func():
+		dim.queue_free()
+		on_ok.call())
+	row.add_child(yes)
+	dim.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			if not p.get_global_rect().has_point(e.position):
+				dim.queue_free())
 
 
 ## Switching language saves the game and reloads the scene, so every panel is rebuilt in it.
@@ -355,8 +400,8 @@ func _save_settings() -> void:
 	settings.set_value("audio", "master", master_slider.value)
 	settings.set_value("audio", "music", music_slider.value)
 	settings.set_value("audio", "sfx", sfx_slider.value)
-	settings.set_value("video", "fullscreen", fullscreen_box.button_pressed)
-	settings.set_value("video", "graphics", quality_box.selected)
+	settings.set_value("video", "fullscreen", fullscreen_on)
+	settings.set_value("video", "graphics", quality_mode)
 	settings.set_value("video", "ui_size", ui_size_slider.value)
 	settings.set_value("tutorial", "hints_done", hints_done)
 	settings.set_value("general", "language", Loc.language)
@@ -689,7 +734,8 @@ func _panel(title_text: String) -> PanelContainer:
 ## Centres a panel on screen, shrinking it if it is bigger than the screen, and brings it to
 ## the front. Runs again next frame, once the panel's contents have been laid out.
 func _center(p: Control, again := true) -> void:
-	if not p.visible:
+	# the deferred second pass can arrive after the scene was reloaded (language switch)
+	if not is_instance_valid(p) or not p.is_inside_tree() or not p.visible:
 		return
 	p.reset_size()
 	var vp: Vector2 = game.get_viewport().get_visible_rect().size

@@ -208,7 +208,7 @@ func _ready() -> void:
 	weather = WeatherSystem.new()
 	add_child(weather)
 	weather.setup(self)
-	perf.set_mode(ui.quality_box.selected)
+	perf.set_mode(ui.quality_mode)
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
@@ -1431,10 +1431,16 @@ func _update_daylight() -> void:
 	var t := clampf((h - 6.0) / 14.0, 0.0, 1.0)
 	var elev := maxf(sin(t * PI) * 62.0, 12.0)
 	var yaw := lerpf(105.0, -75.0, t)
-	if night > 0.55:
-		elev = 48.0
-		yaw = 25.0
-	sun.rotation_degrees = Vector3(-elev, yaw, 0)
+	# at night the "sun" is the moon, high in the south; blend there gradually (a sudden jump made
+	# every shadow pop)
+	var moon := smoothstep(0.35, 0.75, night)
+	elev = lerpf(elev, 48.0, moon)
+	yaw = lerpf(yaw, 25.0, moon)
+	# move the light in small steps: a light that turns a little every frame makes shadow edges
+	# shimmer, which looks like flickering (especially on phones)
+	var want := Vector3(-elev, yaw, 0)
+	if sun.rotation_degrees.distance_to(want) > 2.5:
+		sun.rotation_degrees = want
 	var day_sky := Color("9ccbe6").lerp(Color("f2b48c"), golden)
 	env.background_color = day_sky.lerp(Color("1b2440"), night)
 	env.ambient_light_color = Color("fff1dc").lerp(Color("8fa0d0"), night)

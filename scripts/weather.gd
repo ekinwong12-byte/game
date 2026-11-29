@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 	_fade(_birds_snd, lerpf(-15.0, -80.0, night) if birdy else -80.0, delta)
 	_fade(_crickets_snd, lerpf(-80.0, -19.0, night) if s in ["Summer", "Spring"] and weather != "Rain" else -80.0, delta)
 	# lightning
-	flash = maxf(flash - delta * 5.0, 0.0)
+	flash = maxf(flash - delta * 3.0, 0.0)
 	if weather == "Storm":
 		_next_flash -= delta
 		if _next_flash <= 0.0:
@@ -136,8 +136,9 @@ func apply_atmosphere(env: Environment, sun: DirectionalLight3D) -> void:
 	env.fog_light_color = Color(0.78, 0.8, 0.84).lerp(Color(0.2, 0.22, 0.3), game.night_amount())
 	env.fog_density = {"Fog": 0.011, "Snow": 0.005, "Rain": 0.0028, "Storm": 0.0045}.get(weather, 0.0)
 	if flash > 0.0:
-		env.ambient_light_energy += flash * 1.2
-		env.background_color = env.background_color.lerp(Color(0.9, 0.92, 1.0), flash * 0.6)
+		# a soft glow rather than a full-screen strobe
+		env.ambient_light_energy += flash * 0.4
+		env.background_color = env.background_color.lerp(Color(0.9, 0.92, 1.0), flash * 0.3)
 
 
 # ----------------------------------------------------------------- helpers

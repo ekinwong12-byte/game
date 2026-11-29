@@ -161,6 +161,8 @@ Master volume
 Music volume
 Effects volume
 Fullscreen
+Off
+On
 Graphics
 UI size
 Restaurant name
@@ -168,6 +170,7 @@ Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close pane
 Replay tutorial hints
 Tutorial hints will show again
 New Game (erase everything)
+Cancel
 %s  -  Level %d%s
   (max)
 XP %d  (%d to next level)

@@ -28,6 +28,10 @@ var _last_us := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	fov = 34.0
+	# the camera is always 13-70 m away, so a tight depth range gives phones (with less precise
+	# depth buffers) enough precision to keep floors, rugs and shadows from fighting (flickering)
+	near = 1.0
+	far = 320.0
 	_apply()
 
 

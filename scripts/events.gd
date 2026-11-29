@@ -29,7 +29,8 @@ func _process(delta: float) -> void:
 			t.call.call()
 	if game.power_out:
 		_flicker += delta
-		game.env.ambient_light_energy *= 0.55 + 0.25 * absf(sin(_flicker * 17.0))
+		# a slow, gentle dim pulse (a fast strobe was uncomfortable and read as a rendering bug)
+		game.env.ambient_light_energy *= 0.6 + 0.08 * sin(_flicker * 2.2)
 
 
 func _plan_day() -> void:
