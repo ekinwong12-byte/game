@@ -22,6 +22,9 @@ var _cars: Array = []                        # {"node", "lane", "speed"}
 var _season_props := {"Spring": [], "Summer": [], "Autumn": [], "Winter": []}
 var _flowers: Array = []
 var _sale_signs: Array = []
+var _parasols: Array = []
+const PARASOLS := {"italian": ["italian"], "japanese": ["japanese"], "french": ["french"],
+	"oldstyle": ["vintage", "british"], "sarawak": ["standard", "rainbow"], "bistro": ["standard", "blue"]}
 const PLOTS := {"west_wing": -16.0, "grand_hall": -24.0, "terrace": -33.0}
 
 
@@ -39,6 +42,7 @@ func build(g) -> void:
 	_trees_everywhere()
 	_seasonal_props()
 	Sarawak.build(self)
+	set_parasol_theme("bistro")
 
 
 func _city(model: String, pos: Vector3, rot_y := 0.0, s := S) -> Node3D:
@@ -143,10 +147,16 @@ func _garden() -> void:
 		game.place("table_round_A_small_decorated", p, 0.0, 1.0).reparent(self)
 		for side in [-1.0, 1.0]:
 			game.place("chair_A", p + Vector3(side * 1.4, 0, 0), side * -PI / 2).reparent(self)
-		var pole := Outfits._part(Outfits._cyl(0.05, 0.05, 3.0), Color("8a8a8a"), p + Vector3(0, 1.5, 0))
-		add_child(pole)
-		var canopy := Outfits._part(Outfits._cyl(0.05, 1.6, 0.6), Color("e2574c") if p.z < 4 else Color("3fa7a0"), p + Vector3(0, 3.0, 0))
+		var canopy := Sprite3D.new()      # illustrated standing parasol, themed by set_parasol_theme
+		canopy.centered = false
+		canopy.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		canopy.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+		canopy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		canopy.shaded = true
+		canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(canopy)
+		canopy.position = p
+		_parasols.append(canopy)
 		_season_props["Summer"].append(canopy)
 		_season_props["Spring"].append(canopy)
 	# low hedge around the garden
@@ -334,3 +344,18 @@ func _process(delta: float) -> void:
 			node.position.x = -52.0
 		elif node.position.x < -52.0:
 			node.position.x = 52.0
+
+
+## The garden parasols take the restaurant's main style (Italian, Japanese, French, vintage/British;
+## plain canvas otherwise).
+func set_parasol_theme(style: String) -> void:
+	var names: Array = PARASOLS.get(style, PARASOLS.bistro)
+	for i in _parasols.size():
+		var s: Sprite3D = _parasols[i]
+		var path := "res://assets/ui/parasols/%s.png" % names[i % names.size()]
+		if not ResourceLoader.exists(path):
+			continue
+		var tex: Texture2D = load(path)
+		s.texture = tex
+		s.pixel_size = 3.4 / float(tex.get_height())   # 3.4 m tall, base on the ground at the table
+		s.offset = Vector2(-tex.get_width() * 0.5, 0)

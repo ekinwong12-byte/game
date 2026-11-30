@@ -1813,6 +1813,8 @@ func _rebuild_table_vases() -> void:
 
 
 func _update_awning_style() -> void:
+	if neighborhood:
+		neighborhood.set_parasol_theme(dominant_style())
 	if not "awning" in upgrades or _awning_style == dominant_style():
 		return
 	_build_upgrade("awning")

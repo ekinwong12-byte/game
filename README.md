@@ -257,8 +257,9 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 - **Dish of the Day:** a random dish each day costs 30% more and is ordered twice as often.
 - **Real-time sun:** the sun rises over the street, passes high over the restaurant at noon and
   sets in the west, so shadows swing round and stretch through the day.
-- **Umbrellas:** in rain, storms and snow, guests outside carry an open umbrella; it folds away
-  as they step inside.
+- **Umbrellas:** in rain, storms and snow, guests outside carry an open umbrella (27 illustrated
+  designs, themed by the restaurant's main style); it folds away as they step inside. The garden
+  tables have illustrated parasols in the same theme.
 - **Sunset:** the light turns golden and then dusky through the evening, and the lamps
   and fairy lights come on.
 
@@ -364,6 +365,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/localization.gd`: the `Loc` autoload (language choice, translations, Chinese fonts)
 - `tools/i18n_extract.py`, `tools/i18n_zh_cn.py`, `tools/make_cjk_fonts.sh`: translation keys, Chinese text and fonts
 - `tools/make_build_sfx.py`: the build-mode sounds
+- `tools/cut_illustrated.py`: cuts the illustrated asset sheets (`art_src/illustrated`) into guest umbrellas, garden parasols, build-card pictures and menu pictures; `tools/make_dish_icons.gd` renders menu pictures for the dishes the menu board doesn't show
 - `tools/cut_reactions.py`: cuts the 57 reaction speech and thought bubbles out of the green-screen sheet `art_src/reactions_green.png`
 - `tools/make_icon.gd` and `tools/make_icon.py`: render the head chef and build the game icon (`icon.png`, `icon.ico`); the title screen uses the same art
 - `scripts/camera_rig.gd`: camera zoom and pan

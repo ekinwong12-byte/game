@@ -183,10 +183,19 @@ func leave(angry: bool) -> void:
 
 
 # ------------------------------------------------------------------ umbrella
-## In rain, storms and snow, guests outside hold an open umbrella. It folds away as they step
-## inside (and while they sit at an open-air table it stays up), and opens again when they leave.
-const UMBRELLA_COLORS := [Color("d8343a"), Color("2f6fc9"), Color("f2b630"), Color("3d9a5b"), Color("8c4fc4"),
-	Color("e8742f"), Color("1f2a36"), Color("e85d9a")]
+## In rain, storms and snow, guests outside hold an open umbrella (drawn art from the umbrella
+## sheets, assets/ui/umbrellas). The designs follow the restaurant's main style (Sarawak motifs,
+## the Italian, Japanese, French or vintage/British designs), mixed with everyday ones. It folds
+## away as they step inside, stays up at open-air tables, and opens again when they leave.
+const UMBRELLA_SETS := {
+	"sarawak": ["sarawak_iban", "sarawak_rattan", "sarawak_flag", "sarawak_bidayuh", "sarawak_hibiscus", "sarawak_motif",
+		"sarawak_flag2", "sarawak_rattan2", "sarawak_attap", "sarawak_pua", "sarawak_hibiscus2", "sarawak_hornbill",
+		"sarawak_lace", "sarawak_flag3", "sarawak_orchid", "sarawak_pua_fringe", "sarawak_gold"],
+	"italian": ["italian"], "japanese": ["japanese"], "french": ["french"], "oldstyle": ["vintage", "british"],
+	"bistro": ["cute", "rainbow"],
+}
+const UMBRELLA_EVERYDAY := ["black", "clear", "rainbow", "blue", "cute"]
+static var _umb_tex := {}
 var _umbrella: Node3D
 var _umb_open := 0.0
 
@@ -216,54 +225,38 @@ func _update_umbrella(delta: float) -> void:
 		_umbrella = null
 		return
 	var k: float = model.scale.x if model else 1.0
-	# held in the right hand, canopy over the head; it bobs a little while walking
+	# handle in the hand, canopy over the head; bobs a little while walking. Folding squeezes it
+	# narrow and lowers it, like closing the ribs.
 	var bob := sin(_anim_time * 9.0) * 0.03 if is_walking() else 0.0
-	_umbrella.position = Vector3(-0.3 * k, 1.0 * k + bob, 0.1 * k)
-	_umbrella.rotation = Vector3(-0.12, 0, 0.12)
-	var canopy: Node3D = _umbrella.get_child(0)
 	var o := ease(_umb_open, -2.0)
-	canopy.scale = Vector3(0.15 + 0.85 * o, 0.6 + 0.4 * o, 0.15 + 0.85 * o) * k
-	canopy.position.y = (1.7 - 0.4 * (1.0 - o)) * k
-	_umbrella.get_child(1).scale = Vector3.ONE * k
+	_umbrella.position = Vector3(-0.15 * k, (1.2 - 0.3 * (1.0 - o)) * k + bob, 0.05 * k)
+	_umbrella.scale = Vector3(0.25 + 0.75 * o, 1.0, 1.0) * k
+
+
+static func _umbrella_texture(name: String) -> Texture2D:
+	if not _umb_tex.has(name):
+		var p := "res://assets/ui/umbrellas/%s.png" % name
+		_umb_tex[name] = load(p) if ResourceLoader.exists(p) else null
+	return _umb_tex[name]
 
 
 func _make_umbrella() -> Node3D:
+	var style: String = game.dominant_style() if game.has_method("dominant_style") else "bistro"
+	var pool: Array = UMBRELLA_SETS.get(style, [])
+	var pick: String = pool.pick_random() if not pool.is_empty() and randf() < 0.7 else UMBRELLA_EVERYDAY.pick_random()
 	var root := Node3D.new()
-	var col: Color = UMBRELLA_COLORS.pick_random()
-	var canopy := Node3D.new()
-	root.add_child(canopy)
-	var cloth := MeshInstance3D.new()
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.02
-	cone.bottom_radius = 0.95
-	cone.height = 0.32
-	cone.radial_segments = 8
-	cone.rings = 1
-	cloth.mesh = cone
-	var m := StandardMaterial3D.new()
-	m.albedo_color = col
-	m.roughness = 0.6
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	cloth.material_override = m
-	canopy.add_child(cloth)
-	# lighter panels on alternate segments
-	var stripe := MeshInstance3D.new()
-	var cone2 := cone.duplicate()
-	cone2.bottom_radius = 0.96
-	cone2.radial_segments = 4
-	stripe.mesh = cone2
-	var m2 := m.duplicate()
-	m2.albedo_color = col.lightened(0.35)
-	stripe.material_override = m2
-	stripe.scale = Vector3(1, 0.98, 1)
-	stripe.rotation.y = PI / 8.0
-	canopy.add_child(stripe)
-	var tip := Outfits._part(Outfits._sphere(0.04), Color("2b2b2b"), Vector3(0, 0.19, 0))
-	canopy.add_child(tip)
-	var stick := Node3D.new()
-	root.add_child(stick)
-	stick.add_child(Outfits._part(Outfits._cyl(0.018, 0.018, 1.6), Color("3a3a3a"), Vector3(0, 0.9, 0)))
-	stick.add_child(Outfits._part(Outfits._cyl(0.03, 0.03, 0.14), Color("5a3a22"), Vector3(0, 0.05, 0)))
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var tex := _umbrella_texture(pick)
+	if tex == null:
+		return root
+	var s := Sprite3D.new()
+	s.texture = tex
+	s.pixel_size = 1.9 / float(tex.get_height())       # about 1.9 m from hook to tip
+	s.centered = false
+	s.offset = Vector2(-tex.get_width() * 0.5, 0)       # handle at the hand
+	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	s.shaded = false
+	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(s)
 	return root

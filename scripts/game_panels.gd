@@ -158,6 +158,13 @@ func _refresh_menu() -> void:
 			_dish_row(d, pts)
 
 
+## Menu pictures: illustrated (assets/ui/dishes, from the menu board art) where there is one,
+## else a rendered picture of the dish (tools/make_dish_icons.gd).
+func _menu_picture(d: String) -> Texture2D:
+	var p := "res://assets/ui/dishes/%s.png" % d
+	return load(p) if ResourceLoader.exists(p) else null
+
+
 func _dish_row(d: String, pts: Dictionary) -> void:
 	var info: Dictionary = game.DISHES[d]
 	var st: String = info.get("style", "")
@@ -166,7 +173,7 @@ func _dish_row(d: String, pts: Dictionary) -> void:
 		desc += tr("   %s style %d/%d") % [tr(STYLE_NAMES[st]), mini(pts[st], int(info.needs)), int(info.needs)]
 	if d == game.special_dish:
 		desc += tr("   (today's special, +30%)")
-	var pic: Texture2D = Art.dish_texture(info.icon) if info.has("icon") else null
+	var pic: Texture2D = Art.dish_texture(info.icon) if info.has("icon") else _menu_picture(d)
 	if d in game.unlocked:
 		_row(menu_list, tr(info.name), desc, tr("On the menu"), false, Callable(), 0, pic)
 		return
