@@ -105,7 +105,9 @@ func _row(box: Container, title: String, desc: String, action: String, enabled: 
 		pic.texture = icon
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(64, 64)
+		# wide pictures (the expansion floor plans) get more width, up to 2:1
+		var aspect := clampf(float(icon.get_width()) / maxf(icon.get_height(), 1.0), 1.0, 2.0)
+		pic.custom_minimum_size = Vector2(64 * aspect, 64)
 		pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb.add_child(pic)
 	var vb := VBoxContainer.new()

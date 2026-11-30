@@ -1,6 +1,7 @@
 extends SceneTree
 ## Renders the pictures for the Upgrades & Expansions panel (assets/ui/upgrades/<id>.png, 128 px,
-## transparent) from the game's own models. Run (needs a display, e.g. xvfb-run):
+## transparent) from the game's own models. (The expansion pictures are floor plans drawn by
+## tools/make_expansion_icons.py.) Run (needs a display, e.g. xvfb-run):
 ##   godot --rendering-driver opengl3 -s tools/make_upgrade_icons.gd
 const KF := "res://addons/kaykit_furniture_bits/gltf/"
 const JOBS := [
@@ -9,8 +10,6 @@ const JOBS := [
 	["host", "pack", "shared_host_stand"], ["fairy_lights", "item", "japanese_lantern_string"],
 	["music", "pack", "shared_jukebox"], ["dishwasher", "pack", "shared_dishwasher"],
 	["espresso", "pack", "shared_espresso_machine"], ["prep", "pack", "shared_prep_station"],
-	["west_wing", "item", "bistro_round_table"], ["grand_hall", "item", "oldstyle_chandelier"],
-	["terrace", "item", "shared_parasol_table"],
 ]
 var vp: SubViewport
 var cam: Camera3D
