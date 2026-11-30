@@ -335,30 +335,15 @@ static func dish_sprite(icon: String) -> Node3D:
 ## floor and ceiling pieces stand upright and turn to face the camera (2.5D), wall pieces hang
 ## flat on the wall, rugs lie flat on the floor.
 static func _sprite_item(it: Dictionary, r: Node3D) -> void:
-	if false and SARAWAK_3D.has(str(it.sprite)):   # superseded by the Sarawak model set below
+	if SARAWAK_3D.has(str(it.sprite)) and ResourceLoader.exists(MODELS3D + SARAWAK_3D[it.sprite] + ".glb"):
 		var m := pack_model(SARAWAK_3D[it.sprite])
 		m.scale = Vector3.ONE * float(it.h) / 0.76    # the planters are 0.7-0.77 m tall
-		r.add_child(m)
-		return
-	var kind: String = it.kind
-	if kind != "rug" and SARAWAK_GLB.has(str(it.sprite)):
-		var h: float = it.h
-		var m := sarawak_model(str(it.sprite), h)
-		match kind:
-			"wall":
-				m.position = Vector3(0, float(it.y) - h * 0.5, float(SARAWAK_GLB[it.sprite][1]) * 0.5 + 0.02)   # back on the wall
-			"ceiling":
-				m.position = Vector3(0, float(it.y), 0)
-				var cord := MeshInstance3D.new()
-				cord.mesh = Outfits._cyl(0.012, 0.012, 1.4)
-				cord.material_override = Outfits._mat(Color("3a2a1c"))
-				cord.position = Vector3(0, float(it.y) + h + 0.7, 0)
-				r.add_child(cord)
 		r.add_child(m)
 		return
 	var tex := _tex(SARAWAK_DECOR + str(it.sprite) + ".png")
 	if tex == null:
 		return
+	var kind: String = it.kind
 	if kind == "rug":
 		var q := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
@@ -486,92 +471,3 @@ static func _with_normals(mesh: Mesh) -> Mesh:
 ## Sarawak decor pieces that have a real 3D model in the pack (shown instead of the drawing).
 const SARAWAK_3D := {"bunga_raya_pot": "decor/hibiscus_planter", "pink_orchids": "decor/orchid_planter",
 	"potted_palm": "decor/tropical_planter"}
-
-
-# ------------------------------------------------------------------ Sarawak GLB models (assets/sarawak/models)
-## The 60 Sarawak models: textured cut-out solids made from the decor artwork, each normalised to
-## 1 unit. Per piece: [file, depth in metres]. Height comes from the catalogue ("h"); the depth is
-## set per piece so the sides stay short (the source models are very thick, which smears the side
-## colours); the base sits on the floor and the piece is centred on its spot.
-const SARAWAK_MODELS := "res://assets/sarawak/models/"
-const SARAWAK_GLB := {
-	"totem_pole": ["01_carved_pillar", 0.45], "kenyalang_statue": ["02_hornbill", 0.4], "lantern_post": ["03_wall_lantern", 0.2],
-	"floor_lantern": ["04_ornate_lantern", 0.5], "potted_palm": ["05_green_flower", 0.5], "heliconia_pot": ["06_heliconia", 0.4],
-	"bunga_raya_pot": ["07_red_flower", 0.5], "yellow_orchids": ["08_yellow_orchid", 0.35], "pink_orchids": ["09_pink_flower", 0.45],
-	"leafy_pot": ["10_tropical_plant", 0.5], "wide_planter": ["11_broadleaf_pot", 0.55], "low_planter": ["12_low_planter", 0.55],
-	"stump_table": ["13_carved_display", 0.9], "rattan_sofa": ["14_red_sofa", 0.75], "rattan_loveseat": ["15_woven_sofa", 0.75],
-	"carved_chair": ["16_carved_chair", 0.45], "rattan_chair": ["17_rattan_chair", 0.45], "bamboo_chair": ["18_bamboo_chair", 0.45],
-	"rattan_armchair": ["19_woven_armchair", 0.55], "rattan_drum_stool": ["20_woven_stool", 0.5], "carved_drum": ["21_carved_stool", 0.55],
-	"bamboo_stool": ["22_bamboo_stool", 0.4], "woven_drum": ["23_patterned_drum", 0.55], "pua_bench": ["24_patterned_bench", 0.5],
-	"painted_cabinet": ["25_service_counter", 0.55], "dish_cabinet": ["26_dish_cabinet", 0.55], "drinks_station": ["27_drink_dispenser", 0.65],
-	"buffet_counter": ["28_food_display", 0.8], "feather_stand": ["29_feather_ornament", 0.22], "ingan_basket": ["30_woven_jar", 0.5],
-	"lidded_basket": ["31_lidded_jar", 0.5], "gong_stand": ["32_gong", 0.3], "bell_stand": ["33_bell", 0.3],
-	"fern_planter": ["34_leaf_planter", 0.6], "hibiscus_planter": ["35_hibiscus_planter", 0.6], "palm_planter": ["36_tropical_planter", 0.6],
-	"carved_railing": ["37_carved_railing", 0.12], "carved_gate": ["38_carved_railing_alt", 0.12], "rattan_screen": ["39_folding_screen", 0.1],
-	"kenyalang_panel": ["40_hornbill_trim", 0.1], "carved_panel": ["41_carved_panel", 0.1], "woven_panel": ["42_woven_panel", 0.08],
-	"pua_weave": ["43_textile_panel", 0.05], "pua_hanging_a": ["44_hanging_textile", 0.05], "pua_hanging_b": ["45_hanging_textile_alt", 0.05],
-	"sun_disc": ["46_round_shield", 0.08], "woven_fan": ["47_woven_fan", 0.05], "terendak_hat": ["48_woven_hat", 0.14],
-	"buffalo_horns": ["49_horn_ornament", 0.3], "terabai_shield_a": ["50_shield_gold", 0.1], "terabai_shield_b": ["51_shield_red", 0.1],
-	"terabai_shield_c": ["52_shield_black", 0.1], "spirit_paddle_a": ["53_hanging_paddle", 0.06], "spirit_paddle_b": ["54_hanging_paddle_alt", 0.06],
-	"rattan_dome_lamp": ["55_pendant_dome", 0.6], "rattan_lantern": ["56_pendant_woven", 0.45], "belian_lantern": ["57_pendant_lantern", 0.45],
-	"hanging_fern": ["58_hanging_greenery", 0.4], "hanging_hibiscus": ["59_hanging_flowers", 0.4], "bamboo_chimes": ["60_wind_chime", 0.12],
-}
-static var _flat_meshes := {}
-const SIDE_STRIP := 0.22   # how far into the drawing (in UV) the side faces reach
-
-
-## The model for a Sarawak piece, `h` tall and `depth` deep, base on y = 0, centred, front +Z.
-static func sarawak_model(sprite: String, h: float) -> Node3D:
-	var root := Node3D.new()
-	var entry: Array = SARAWAK_GLB.get(sprite, [])
-	if entry.is_empty() or not ResourceLoader.exists(SARAWAK_MODELS + entry[0] + ".glb"):
-		return root
-	var n: Node3D = _load(SARAWAK_MODELS + entry[0] + ".glb").instantiate()
-	var box := AABB()
-	var first := true
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
-		var mat: Material = mi.get_active_material(0)
-		mi.mesh = _flat_normals(mi.mesh)
-		mi.material_override = mat
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		var b: AABB = mi.transform * mi.get_aabb()
-		box = b if first else box.merge(b)
-		first = false
-	var k := h / maxf(box.size.y, 0.001)
-	var depth_k := float(entry[1]) / maxf(box.size.z, 0.001)
-	n.scale = Vector3(k, k, depth_k)
-	n.position = Vector3(-box.get_center().x * k, -box.position.y * k, -box.get_center().z * depth_k)
-	root.add_child(n)
-	return root
-
-
-## The source meshes have no normals: give them flat (per-face) normals, once per mesh.
-static func _flat_normals(mesh: Mesh) -> Mesh:
-	if mesh == null:
-		return mesh
-	if _flat_meshes.has(mesh):
-		return _flat_meshes[mesh]
-	var out := ArrayMesh.new()
-	var mid_z := mesh.get_aabb().get_center().z
-	for s in mesh.get_surface_count():
-		var st := SurfaceTool.new()
-		st.create_from(mesh, s)
-		st.deindex()
-		st.generate_normals()
-		var arr := st.commit_to_arrays()
-		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
-		var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
-		var uv: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
-		if uv.size() == v.size():
-			# Side faces of the extrusion all sample one edge pixel, which smears into stripes.
-			# Pull the UVs of their rear edge inward (towards the middle of the drawing), so each
-			# side shows a strip of the carving or weave running in from that edge instead.
-			for i in v.size():
-				if absf(n[i].z) < 0.5 and v[i].z < mid_z:
-					var inward := (Vector2(0.5, 0.5) - uv[i])
-					if inward.length() > 0.001:
-						uv[i] += inward.normalized() * SIDE_STRIP
-			arr[Mesh.ARRAY_TEX_UV] = uv
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	_flat_meshes[mesh] = out
-	return out
