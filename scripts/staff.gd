@@ -13,8 +13,11 @@ var order: Dictionary = {}
 var task: Dictionary = {}
 var cook_total := 1.0
 var cook_left := 0.0
-var _pan: Node3D
+var _pan: Node3D               # the pot / pan / cutting board on the stove while cooking
 var _timer := 0.0
+var fire: Node3D               # a pan fire on this chef's stove (tap it to put it out)
+var _fire_left := 0.0
+var _uses_steam := true
 var xp := 0
 var level := 1
 
@@ -55,26 +58,45 @@ func _chef_tick(delta: float) -> void:
 				return
 			order = o
 			state = "cooking"
-			cook_total = game.cook_time(o.dish) * cook_mult()
+			# specialists (sushi master, pizza maker, grill master...) cook their kind of dish faster
+			cook_total = game.cook_time(o.dish) * cook_mult() * Kitchen.speed_for(data, o.dish)
 			cook_left = cook_total
 			rotation.y = PI
 			set_pose("Interact")
-			_pan = game.make_model("pan_A")
+			# what's cooking shows on the stove: a pot for noodles and curries, a pan for the grill,
+			# a cutting board for sushi and salads, a baking tray, a bowl for cold desserts
+			var tool: Array = Kitchen.tool_for(o.dish)
+			_uses_steam = tool[1]
+			_pan = game.make_model(tool[0])
 			game.add_child(_pan)
 			_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
 			if steam:
-				steam.emitting = true
+				steam.emitting = _uses_steam
 		"cooking":
+			# the guest has gone (walked out, or sent home): stop and take the next order
+			if not game._order_alive(order):
+				_stop_cooking()
+				return
+			if fire:
+				_fire_left -= delta
+				if _fire_left <= 0.0:
+					# nobody put it out: it burns out and the dish is ruined
+					put_out_fire(false)
+				return
 			if game.power_out:
 				if steam:
 					steam.emitting = false
 				return
-			if steam and not steam.emitting and cook_left > 0.0:
+			if steam and _uses_steam and not steam.emitting and cook_left > 0.0:
 				steam.emitting = true
+			# mishap: now and then a pan catches fire (less often for experienced chefs)
+			if _uses_steam and cook_left > 0.5 and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
+				_start_fire()
+				return
 			cook_left -= delta
 			if cook_left > 0.0:
 				return
-			var slot: int = game.reserve_pass_slot()
+			var slot: int = game.reserve_pass_slot(stove_x)
 			if slot < 0:
 				cook_left = 0.0  # wait for space on the pass
 				set_pose("Idle")
@@ -87,7 +109,44 @@ func _chef_tick(delta: float) -> void:
 			order.slot = slot
 			carry(game.make_plate(order.dish))
 			state = "to_pass"
-			walk([Vector3(game.PASS_SLOTS[slot], 0, game.PASS_Z - 1.45)])
+			walk([Vector3(game.pass_x[slot], 0, game.PASS_Z - 1.45)])
+
+
+func _stop_cooking() -> void:
+	if _pan:
+		_pan.queue_free()
+		_pan = null
+	if steam:
+		steam.emitting = false
+	if fire:
+		fire.queue_free()
+		fire = null
+	order = {}
+	state = "idle"
+	set_pose("Idle")
+
+
+func _start_fire() -> void:
+	fire = game.make_fire(Vector3(stove_x - 0.45, 1.3, game.STOVE_Z + 0.25))
+	_fire_left = 9.0
+	if steam:
+		steam.emitting = false
+	set_pose("Idle")
+	react("alert")
+	game.on_pan_fire(self)
+
+
+## Out goes the fire: tapped in time the chef carries on; left to burn out, the dish is ruined
+## and has to be cooked again.
+func put_out_fire(tapped: bool) -> void:
+	if fire == null:
+		return
+	fire.queue_free()
+	fire = null
+	set_pose("Interact")
+	if not tapped:
+		cook_left = cook_total
+		game.on_dish_burnt(self)
 
 
 func _on_arrived() -> void:
@@ -107,6 +166,12 @@ func _on_arrived() -> void:
 		"to_pickup":
 			carry(game.take_from_pass(task.item))
 			var c = task.item.customer
+			# mishap: a slippery plate (less often for experienced waiters); the dish is made again
+			if is_instance_valid(c) and c.state == "waiting_food" and randf() < game.drop_chance() * (1.0 - 0.15 * (level - 1)):
+				game.plate_dropped(self, drop(), {"customer": c, "dish": c.dish})
+				task = {}
+				_go_home()
+				return
 			if is_instance_valid(c) and c.state == "waiting_food":
 				state = "delivering"
 				walk(game.route(position, c.seat.stand_waiter))
@@ -150,7 +215,7 @@ func _waiter_tick(delta: float) -> void:
 	if not item.is_empty():
 		task = {"item": item}
 		state = "to_pickup"
-		walk(game.route(position, Vector3(game.PASS_SLOTS[item.slot], 0, game.PASS_Z + 1.3)))
+		walk(game.route(position, Vector3(game.pass_x[item.slot], 0, game.PASS_Z + 1.3)))
 		return
 	var t: Dictionary = game.claim_dirty_table()
 	if not t.is_empty():

@@ -229,6 +229,23 @@ edit `tools/i18n_zh_cn.py` and run it with `opencc-python-reimplemented` install
 missing a translation. The Chinese fonts (Noto Sans SC/TC, SIL Open Font License) are cut
 down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add under 1 MB.
 
+## Kitchen
+
+- **Most urgent first:** free chefs cook the order whose guest has the least patience left (VIPs
+  and the food critic jump ahead), and waiters carry the most urgent plate first.
+- **Order tickets** above the pass show the dishes waiting for a chef, turning red as the guest
+  gets impatient.
+- **No wasted cooking:** a chef stops at once if the guest walks out or is sent home.
+- **The pass grows** with each wing (6 plate spots, 14 with both wings); chefs use the nearest spot.
+- **Cooking tools** match the dish: a pot for noodles, soups and curries, a pan for the grill, a
+  cutting board for sushi and salads, a baking tray, a bowl for cold desserts.
+- **Specialist chefs** (sushi master, pizza maker, pastry chefs, grill masters...) cook their kind
+  of dish 30% faster; head chefs are 10% faster at everything. Shown on the chef's card.
+- **Pantry:** every dish uses one portion (120 portions, +60 per wing). It is refilled overnight
+  ($3 a portion, "Groceries" on the day summary); **Restock** refills it during the day for 50% more.
+- **Mishaps** (from day 2, occasional): a pan can catch fire (tap the stove to put it out, or the
+  dish burns and the rating dips) and a waiter can drop a plate (the dish is made again).
+
 ## Sarawak style
 
 A sixth decorating style from Sarawak, Malaysia (Build > **Sarawak**): 63 hand-drawn pieces

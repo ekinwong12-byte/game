@@ -88,6 +88,12 @@ Too slow!
 The critic walked out. A scathing review hurts your rating!
 Rave review from the critic! +$150 and a rating boost
 The critic found it a bit slow. Mixed review.
+The pantry is empty! Tap Restock to keep cooking.
+Pan fire! Tap the stove to put it out.
+Burnt!
+Oops!
+Fire out!
+Restocked!
 %s! More guests, and they pay +20%%
 Restaurant level %d!  +$%d%s
    %d new items to build
@@ -102,6 +108,7 @@ Food sales
 Tips
 Rent & upkeep
 Staff wages
+Groceries
 Rating
 Weather
 Tomorrow: %s, %s (%s)
@@ -128,6 +135,8 @@ Hire Waiter
 faster, $15/day
 Better Stoves
 cook 20% faster
+Restock
+pantry %d/%d
 Menu
 %d of %d dishes
 Upgrades
@@ -145,8 +154,10 @@ GOAL %d of %d
 %s      Reward: $%d
 Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
 open
+Full
 MAXED
 waiting
+Pantry empty!
 Music: Off
 Clean!
 This device: %s (%s)
@@ -185,6 +196,8 @@ Cancel
   (max)
 XP %d  (%d to next level)
 Cooks %d%% faster from experience
+Specialty: %s (cooks them 30%% faster)
+Head chef: cooks everything 10% faster
 Walks %d%% faster from experience
 Speed x%.2f
 Train to level %d   ($%d)
@@ -559,6 +572,12 @@ Low (older phones)
 low-end
 mid-range
 high-end
+Noodles & soups
+Curries & stews
+Grill & roast
+Raw & salads
+Baking & desserts
+Cold drinks & desserts
 Critic
 A celebrity
 Head Chef Classic

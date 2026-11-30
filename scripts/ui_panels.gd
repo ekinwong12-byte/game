@@ -522,6 +522,11 @@ func update_card() -> void:
 			lines.append(tr("XP %d  (%d to next level)") % [s.xp, s.xp_to_next()])
 		if s.role == "chef":
 			lines.append(tr("Cooks %d%% faster from experience") % int(round((1.0 - s.cook_mult()) * 100)))
+			var spec := Kitchen.specialty(s.data)
+			if spec != "":
+				lines.append(tr("Specialty: %s (cooks them 30%% faster)") % tr(Kitchen.KINDS[spec]))
+			elif str(s.data.get("subcategory", "")) == "head_chef":
+				lines.append(tr("Head chef: cooks everything 10% faster"))
 		else:
 			lines.append(tr("Walks %d%% faster from experience") % int(round(6 * (s.level - 1))))
 		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))

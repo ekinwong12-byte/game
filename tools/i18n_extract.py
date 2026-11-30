@@ -65,6 +65,9 @@ def keys():
         line = pt.split('const %s := ' % const)[1].split('\n')[0]
         for m in re.finditer(r'"([^"]+)"', line):
             add(m.group(1))
+    kt = (ROOT / 'scripts/kitchen.gd').read_text(encoding='utf-8')
+    for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', kt.split('const KINDS := {')[1].split('}')[0]):
+        add(m.group(1))
     for k in ('Critic', 'A celebrity', 'Guest', 'food'):
         add(k)
     chars = json.loads((ROOT / 'assets/characters/models_catalog.json').read_text(encoding='utf-8'))['models']

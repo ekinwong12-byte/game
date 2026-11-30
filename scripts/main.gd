@@ -14,7 +14,6 @@ const SAVE_VERSION := 3
 const STOVE_SLOTS := [-2.0, 2.0, -6.0, 6.0, -10.0, -14.0, -18.0, -22.0]
 const STOVE_Z := -8.7
 const PASS_Z := -4.5
-const PASS_SLOTS := [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
 const ENTRY := Vector3(10.6, 0, 4)
 const DOOR_OUT := Vector3(13.6, 0, 4)
 const SPAWN := Vector3(34, 0, 12.3)
@@ -91,8 +90,14 @@ var chefs: Array = []
 var waiters: Array = []
 var customers: Array = []
 var orders: Array = []
+var stock := Kitchen.BASE_PANTRY      # pantry portions (one per dish cooked)
+var groceries_today := 0              # paid for rush restocks today (shown in the summary)
+var _stock_warned_ms := -100000
+var _last_groceries := 0
 var pass_items: Array = []
-var pass_used := [false, false, false, false, false, false]
+## The pass grows with the restaurant: 6 plate spots, 4 more with each wing (see _pass_layout).
+var pass_x: Array = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
+var pass_used: Array = [false, false, false, false, false, false]
 var queue: Array = []
 var today := {}
 var spawn_timer := 2.0
@@ -476,24 +481,27 @@ func _rebuild_room() -> void:
 		_room_wall(east, Vector3(12, 0, z), -PI / 2)
 	for p in [Vector3(min_x, 0, -10), Vector3(12, 0, -10)]:
 		_room_place("pillar_B", p, 0, 0.9)
-	# the pass and kitchen counters
-	for px in [-3, -1, 1, 3]:
+	# the pass (longer with each wing) and kitchen counters
+	var pass_tables := _pass_layout()
+	for px in pass_tables:
 		_room_place("kitchentable_A", Vector3(px, 0, PASS_Z))
+	var pass_left: float = pass_tables.min() - 1.0
 	x = min_x + 1.0
-	while x < -4.0:
+	while x < pass_left:
 		_room_place("kitchencounter_straight_A", Vector3(x, 0, PASS_Z), PI)
 		x += 2.0
 	for cx in [5, 7, 9, 11]:
 		_room_place("kitchencounter_straight_A", Vector3(cx, 0, PASS_Z), PI)
-	_room_place("jar_A_large", Vector3(-9, 1.0, PASS_Z))
+	if pass_left - 2.0 > min_x + 1.0:
+		_room_place("jar_A_large", Vector3(pass_left - 2.0, 1.0, PASS_Z))
 	_room_place("papertowel", Vector3(8.6, 1.0, PASS_Z))
 	_room_place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
 	_room_place("fridge_A_decorated", Vector3(min_x + 1.7, 0, -9.0))
 	_room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
-	_room_place("crate_tomatoes", Vector3(min_x + 1.2, 0, -6.3), PI / 2, 0.75)
 	_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
 	_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
-	_room_place("crate_potatoes", Vector3(10.8, 0, -5.4), 0, 0.75)
+	_pantry_props.clear()
+	_update_pantry.call_deferred()
 	# warm ceiling lights spread over the dining room
 	x = min_x + 5.5
 	while x < 12.0:
@@ -753,7 +761,7 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 	var check: Array = []
 	for s in waiter_homes():
 		check.append(s)
-	for px in PASS_SLOTS:
+	for px in pass_x:
 		check.append(Vector3(px, 0, PASS_Z + 1.3))
 	var tmp_tables: Array = []
 	for r in placed:
@@ -1081,6 +1089,7 @@ func _process(delta: float) -> void:
 	if demo:
 		_autopilot(delta)
 	_time += delta
+	_mishap_quiet = maxf(_mishap_quiet - delta, 0.0)
 	_update_rush()
 	# lighting, goals and the HUD don't need updating every frame (real time, so they keep
 	# working while paused)
@@ -1385,46 +1394,247 @@ func place_order(c: Customer) -> void:
 	orders.append({"customer": c, "dish": c.dish})
 
 
+## How urgent a guest's order is (lower = cook first): the less patience left, the sooner; VIPs and
+## the food critic jump ahead.
+func order_urgency(c) -> float:
+	var u: float = c.patience
+	if c.party.vip:
+		u -= 0.35
+	if c.party.tag == "critic":
+		u -= 0.5
+	return u
+
+
+func _order_alive(o: Dictionary) -> bool:
+	return is_instance_valid(o.customer) and o.customer.state == "waiting_food" and DISHES.has(o.get("dish", ""))
+
+
+## The most urgent waiting order for a free chef (uses one pantry portion).
 func take_order() -> Dictionary:
 	if power_out:
 		return {}
-	while not orders.is_empty():
-		var o: Dictionary = orders.pop_front()
-		if is_instance_valid(o.customer) and o.customer.state == "waiting_food":
-			return o
-	return {}
+	orders = orders.filter(_order_alive)
+	if orders.is_empty():
+		return {}
+	if stock <= 0:
+		var now := Time.get_ticks_msec()
+		if now - _stock_warned_ms > 20000:
+			_stock_warned_ms = now
+			event_banner(tr("The pantry is empty! Tap Restock to keep cooking."))
+		return {}
+	var best: Dictionary = orders[0]
+	for o in orders:
+		if order_urgency(o.customer) < order_urgency(best.customer):
+			best = o
+	orders.erase(best)
+	stock -= 1
+	_update_pantry()
+	return best
+
+
+# ------------------------------------------------------------- kitchen mishaps
+## Pan fires and dropped plates: never more than one fire at a time, and a quiet spell after each
+## mishap, so they stay occasional surprises rather than a chore. Not on the first day.
+var _mishap_quiet := 30.0
+
+
+func fire_rate() -> float:
+	if day < 2 or _mishap_quiet > 0.0 or demo or chefs.any(func(c): return c.fire != null):
+		return 0.0
+	return 0.006     # per second of cooking
+
+
+func drop_chance() -> float:
+	return 0.0 if day < 2 or _mishap_quiet > 0.0 or demo else 0.03
+
+
+func make_fire(pos: Vector3) -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	root.position = pos
+	var flame := CPUParticles3D.new()
+	flame.amount = 26
+	flame.lifetime = 0.6
+	flame.direction = Vector3.UP
+	flame.spread = 18.0
+	flame.gravity = Vector3(0, 1.6, 0)
+	flame.initial_velocity_min = 0.8
+	flame.initial_velocity_max = 1.4
+	flame.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	flame.emission_sphere_radius = 0.18
+	flame.scale_amount_min = 0.6
+	flame.scale_amount_max = 1.1
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.85, 0.3, 1.0))
+	ramp.add_point(0.5, Color(1.0, 0.4, 0.1, 0.9))
+	ramp.set_color(ramp.get_point_count() - 1, Color(0.25, 0.2, 0.2, 0.0))
+	flame.color_ramp = ramp
+	var m := SphereMesh.new()
+	m.radius = 0.12
+	m.height = 0.24
+	m.radial_segments = 6
+	m.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.vertex_color_use_as_albedo = true
+	m.material = mat
+	flame.mesh = m
+	root.add_child(flame)
+	var light := OmniLight3D.new()
+	light.light_color = Color("ff8a3a")
+	light.light_energy = 1.6
+	light.omni_range = 4.0
+	light.position.y = 0.4
+	root.add_child(light)
+	return root
+
+
+func on_pan_fire(chef) -> void:
+	sfx("build_deny")
+	show_toast(tr("Pan fire! Tap the stove to put it out."))
+
+
+func on_dish_burnt(chef) -> void:
+	_mishap_quiet = 45.0
+	rating = maxf(rating - 0.03, 1.0)
+	popup_text(chef.global_position + Vector3(0, 2.4, 0), tr("Burnt!"), Color("ff7a5a"), 0.9)
+
+
+func plate_dropped(waiter, plate: Node3D, o: Dictionary) -> void:
+	_mishap_quiet = 30.0
+	sfx("plate")
+	popup_text(waiter.global_position + Vector3(0, 2.4, 0), tr("Oops!"), Color("ffd166"), 0.8)
+	if plate:
+		add_child(plate)
+		plate.global_position = waiter.global_position + Vector3(0, 1.0, 0.4)
+		var tw := create_tween()
+		tw.tween_property(plate, "global_position:y", 0.05, 0.25).set_ease(Tween.EASE_IN)
+		tw.parallel().tween_property(plate, "rotation:z", 1.4, 0.25)
+		tw.tween_interval(0.6)
+		tw.tween_property(plate, "scale", Vector3.ONE * 0.01, 0.3)
+		tw.tween_callback(plate.queue_free)
+	# the dish is made again, first in line (it uses another portion from the pantry)
+	requeue(o)
+
+
+## A tap on a burning stove puts the fire out.
+func _try_put_out_fire(screen_pos: Vector2) -> bool:
+	for c in chefs:
+		if c.fire and camera.unproject_position(c.fire.global_position).distance_to(screen_pos) < 80.0 * _touch_scale():
+			var where: Vector3 = c.fire.global_position + Vector3(0, 1.0, 0)
+			c.put_out_fire(true)
+			_mishap_quiet = 45.0
+			popup_text(where, tr("Fire out!"), Color("9be7ff"), 0.8)
+			sfx("click")
+			return true
+	return false
+
+
+## A dish that has to be made again (dropped plate, burnt pan): back to the front of the queue.
+func requeue(o: Dictionary) -> void:
+	if _order_alive(o):
+		orders.push_front({"customer": o.customer, "dish": o.dish})
+
+
+func pantry_cap() -> int:
+	return Kitchen.BASE_PANTRY + Kitchen.PANTRY_PER_EXPANSION * expansions.size()
+
+
+func rush_restock_cost() -> int:
+	return int(ceil((pantry_cap() - stock) * Kitchen.PORTION_COST * Kitchen.RUSH_MULT))
+
+
+## Rush delivery during the day (the pantry is refilled for free... at normal price at closing).
+func restock_now() -> void:
+	var cost := rush_restock_cost()
+	if cost <= 0 or money < cost:
+		return
+	money -= cost
+	groceries_today += cost
+	stock = pantry_cap()
+	_update_pantry()
+	popup_text(Vector3(min_x + 1.5, 1.6, -6.3), tr("Restocked!"), Color("9be7a0"), 0.9)
+
+
+## The crates in the kitchen show how full the pantry is (empty crates when it runs low).
+var _pantry_props: Array = []
+var _pantry_full := true
+
+
+func _update_pantry() -> void:
+	var full := stock > pantry_cap() / 4
+	if full == _pantry_full and not _pantry_props.is_empty():
+		return
+	_pantry_full = full
+	for p in _pantry_props:
+		if is_instance_valid(p):
+			p.queue_free()
+	_pantry_props.clear()
+	if room_root == null:
+		return
+	var spots := [[Vector3(min_x + 1.2, 0, -6.3), PI / 2, "crate_tomatoes"], [Vector3(10.8, 0, -5.4), 0.0, "crate_potatoes"]]
+	for sp in spots:
+		var n := make_model(sp[2] if full else "crate")
+		room_root.add_child(n)
+		n.position = sp[0]
+		n.rotation.y = sp[1]
+		n.scale = Vector3.ONE * 0.75
+		_pantry_props.append(n)
 
 
 func cook_time(dish: String) -> float:
 	return DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0)
 
 
-func reserve_pass_slot() -> int:
-	for i in pass_used.size():
-		if not pass_used[i]:
-			pass_used[i] = true
-			return i
-	return -1
+## Pass tables for the current size (x of each), and the plate spots on them. Each wing adds
+## two tables (four plate spots); plates already on the pass keep their spots.
+func _pass_layout() -> Array:
+	var wings := ["west_wing", "grand_hall"].filter(func(e): return e in expansions).size()
+	var tables_x: Array = [-3.0, -1.0, 1.0, 3.0]
+	for k in wings:
+		tables_x.append(-5.0 - 4.0 * k)
+		tables_x.append(-7.0 - 4.0 * k)
+	pass_x = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
+	for k in wings * 4:
+		pass_x.append(-3.5 - k)
+	while pass_used.size() < pass_x.size():
+		pass_used.append(false)
+	return tables_x
+
+
+## Reserves the free plate spot nearest to `near_x` (the chef's stove), or -1 if the pass is full.
+func reserve_pass_slot(near_x := 0.0) -> int:
+	var best := -1
+	for i in pass_x.size():
+		if i < pass_used.size() and not pass_used[i] and (best < 0 or absf(pass_x[i] - near_x) < absf(pass_x[best] - near_x)):
+			best = i
+	if best >= 0:
+		pass_used[best] = true
+	return best
 
 
 func put_on_pass(plate: Node3D, order: Dictionary) -> void:
 	add_child(plate)
-	plate.position = Vector3(PASS_SLOTS[order.slot], 1.0, PASS_Z)
+	plate.position = Vector3(pass_x[order.slot], 1.0, PASS_Z)
 	pass_items.append({"node": plate, "customer": order.customer, "slot": order.slot, "claimed": false})
 
 
+## The plate a free waiter should take: dishes for guests who left are cleared away, and the
+## most urgent guest's plate goes first.
 func claim_pass_item() -> Dictionary:
-	for it in pass_items:
-		if it.claimed:
-			continue
-		if not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
+	for it in pass_items.duplicate():
+		if not it.claimed and not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
 			it.node.queue_free()
 			pass_used[it.slot] = false
 			pass_items.erase(it)
-			return {}
-		it.claimed = true
-		return it
-	return {}
+	var best: Dictionary = {}
+	for it in pass_items:
+		if not it.claimed and (best.is_empty() or order_urgency(it.customer) < order_urgency(best.customer)):
+			best = it
+	if not best.is_empty():
+		best.claimed = true
+	return best
 
 
 func take_from_pass(it: Dictionary) -> Node3D:
@@ -1637,7 +1847,14 @@ func wages() -> int:
 
 func _end_day() -> void:
 	clear_guests()   # closing time: everyone goes home; tomorrow starts with fresh guests
-	var costs := rent() + wages()
+	# groceries: the pantry is refilled overnight at the normal price
+	var delivery := (pantry_cap() - stock) * Kitchen.PORTION_COST
+	stock = pantry_cap()
+	_update_pantry()
+	var groceries := delivery + groceries_today
+	groceries_today = 0
+	_last_groceries = groceries
+	var costs := rent() + wages() + delivery
 	money -= costs
 	var net: int = today.revenue + today.tips - costs
 	sfx("register")
@@ -1692,7 +1909,7 @@ func _show_summary(costs: int, net: int) -> void:
 	var rows := [
 		[tr("Guests served"), str(today.served)], [tr("Guests lost"), str(today.lost)], [tr("VIP parties"), str(today.vips)],
 		[tr("Food sales"), "$%d" % today.revenue], [tr("Tips"), "$%d" % today.tips],
-		[tr("Rent & upkeep"), "-$%d" % rent()], [tr("Staff wages"), "-$%d" % wages()],
+		[tr("Rent & upkeep"), "-$%d" % rent()], [tr("Staff wages"), "-$%d" % wages()], [tr("Groceries"), "-$%d" % _last_groceries],
 		[tr("Rating"), "%.1f  ->  %.1f" % [today.rating_start, rating]], [tr("Weather"), weather.icon_text()],
 	]
 	for r in rows:
@@ -1853,6 +2070,7 @@ func buy_expansion(index: int) -> void:
 		return
 	money -= e.cost
 	expansions.append(e.id)
+	stock += Kitchen.PANTRY_PER_EXPANSION   # the bigger pantry comes stocked
 	min_x = minf(min_x, e.min_x)
 	sfx("register")
 	# a soft fade while the builders knock through the wall
@@ -1900,7 +2118,7 @@ func _save_game() -> void:
 		return
 	var items: Array = placed.map(func(r): return {"id": r.id, "x": snappedf(r.pos.x, 0.01), "z": snappedf(r.pos.z, 0.01), "rot": r.rot, "yaw": snappedf(r.yaw, 0.0001)})
 	_write_save({"version": SAVE_VERSION, "name": restaurant_name, "money": money, "rating": rating, "day": day,
-		"day_clock": day_clock, "served_total": served_total, "unlocked": unlocked, "cook_level": cook_level,
+		"day_clock": day_clock, "served_total": served_total, "unlocked": unlocked, "cook_level": cook_level, "stock": stock,
 		"marketing_level": marketing_level, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
 		"chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters), "today": today, "debt_days": debt_days,
 		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else "",
@@ -1946,6 +2164,7 @@ func _load_game() -> bool:
 	if unlocked.is_empty():
 		unlocked.append("burger")
 	cook_level = int(data.get("cook_level", 0))
+	stock = int(data.get("stock", pantry_cap()))
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
 	service_ema = float(data.get("service", 0.75))
@@ -2083,6 +2302,8 @@ func _shop_defs() -> Array:
 			"cost": int(90 * pow(1.7, waiters.size() - 1)), "max": waiters.size() >= homes},
 		{"id": "cook", "title": tr("Better Stoves"), "desc": tr("cook 20% faster"),
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
+		{"id": "restock", "title": tr("Restock"), "desc": tr("pantry %d/%d") % [stock, pantry_cap()],
+			"cost": rush_restock_cost(), "max": stock >= pantry_cap()},
 		{"id": "menu", "title": tr("Menu"), "desc": tr("%d of %d dishes") % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
 		{"id": "upgrades", "title": tr("Upgrades"), "desc": tr("expand & improve"), "cost": 0, "max": false},
 		{"id": "ads", "title": tr("Marketing"), "desc": tr("more guests"),
@@ -2120,6 +2341,9 @@ func buy(id: String) -> void:
 			"ads":
 				marketing_level += 1
 				show_toast(tr("Bought: Marketing"))
+			"restock":
+				money += d.cost   # restock_now charges it
+				restock_now()
 		sfx("coin")
 		_save_game()
 		_refresh_hud()
@@ -2415,7 +2639,7 @@ func _refresh_hud() -> void:
 	info_label.text = tr("Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d") % [
 		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + tr(rush).to_upper() + "!") if rush != "" else "",
 		weather.icon_text() if weather else "", today.served, today.lost,
-		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages()]
+		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages() + (pantry_cap() - stock) * Kitchen.PORTION_COST]
 	if goal_title:
 		_refresh_goal_widget()
 	stars.queue_redraw()
@@ -2425,7 +2649,7 @@ func _refresh_hud() -> void:
 			b.text = "%s\n%s\n%s" % [d.title, d.desc, tr("open")]
 			b.disabled = false
 			continue
-		b.text = "%s\n%s\n%s" % [d.title, d.desc, tr("MAXED") if d.max else "$%d" % d.cost]
+		b.text = "%s\n%s\n%s" % [d.title, d.desc, (tr("Full") if d.id == "restock" else tr("MAXED")) if d.max else "$%d" % d.cost]
 		b.disabled = d.max or money < d.cost
 
 
@@ -2470,6 +2694,7 @@ func _draw_overlay() -> void:
 	for p in queue:
 		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
 		overlay.draw_string(font, lp + Vector2(-23, 22), tr("waiting"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	_draw_tickets(font)
 	for ch in chefs:
 		if ch.state == "cooking":
 			var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
@@ -2478,6 +2703,36 @@ func _draw_overlay() -> void:
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
 			overlay.draw_rect(Rect2(r.position, Vector2(w * (1.0 - ch.cook_left / ch.cook_total), 8)), Color("ffb03a"))
 			overlay.draw_string(font, p + Vector2(-w / 2, -6), tr(DISHES[ch.order.dish].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+
+
+## Order tickets above the pass: the dishes waiting for a chef, most urgent first (the next one a
+## free chef will cook is on the left). The ticket turns red as its guest runs out of patience.
+func _draw_tickets(font: Font) -> void:
+	var waiting := orders.filter(_order_alive)
+	if waiting.is_empty():
+		return
+	waiting.sort_custom(func(a, b): return order_urgency(a.customer) < order_urgency(b.customer))
+	var centre := camera.unproject_position(Vector3(0, 2.7, PASS_Z))
+	var size := 34.0 * _touch_scale()
+	var gap := 4.0
+	var shown := mini(waiting.size(), 8)
+	var x0 := centre.x - (shown * (size + gap)) * 0.5
+	for i in shown:
+		var o: Dictionary = waiting[i]
+		var r := Rect2(x0 + i * (size + gap), centre.y - size, size, size)
+		var p: float = clampf(o.customer.patience, 0.0, 1.0)
+		overlay.draw_rect(r.grow(2), Color(0.12, 0.08, 0.06, 0.85))
+		overlay.draw_rect(r, Color("fff6e2").lerp(Color("ff7a6a"), 1.0 - p))
+		var tex := Kitchen.dish_icon(self, o.dish)
+		if tex:
+			overlay.draw_texture_rect(tex, r.grow(-2), false)
+		if o.customer.party.vip:
+			overlay.draw_string(font, r.position + Vector2(1, 11), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("d9a62a"))
+	if waiting.size() > shown:
+		overlay.draw_string(font, Vector2(x0 + shown * (size + gap) + 2, centre.y - size * 0.35), "+%d" % (waiting.size() - shown),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
+	if stock <= 0:
+		overlay.draw_string(font, Vector2(x0, centre.y - size - 8), tr("Pantry empty!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ff8a7a"))
 
 
 func show_toast(text: String, hold := 2.2) -> void:
@@ -2562,6 +2817,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if camera.drag_distance > 14.0:
 			camera.drag_distance = 0.0
+			return
+		if _try_put_out_fire(event.position):
 			return
 		var best: Node3D = null
 		var best_d := 42.0 * _touch_scale()
