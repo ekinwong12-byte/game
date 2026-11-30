@@ -257,9 +257,10 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 - **Dish of the Day:** a random dish each day costs 30% more and is ordered twice as often.
 - **Real-time sun:** the sun rises over the street, passes high over the restaurant at noon and
   sets in the west, so shadows swing round and stretch through the day.
-- **Umbrellas:** in rain, storms and snow, guests outside carry an open umbrella (27 illustrated
-  designs, themed by the restaurant's main style); it folds away as they step inside. The garden
-  tables have illustrated parasols in the same theme.
+- **Umbrellas:** in rain, storms and snow, guests outside carry an open umbrella (3D models from
+  `assets/models3d/umbrellas`, themed by the restaurant's main style); it folds away as they step inside. The garden
+  tables have 3D parasols in the same theme. (`assets/models3d` holds the whole GLB model pack;
+  only the umbrellas, parasols and three Sarawak planters are used, the rest is left out of exports.)
 - **Sunset:** the light turns golden and then dusky through the evening, and the lamps
   and fairy lights come on.
 

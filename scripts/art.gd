@@ -335,6 +335,11 @@ static func dish_sprite(icon: String) -> Node3D:
 ## floor and ceiling pieces stand upright and turn to face the camera (2.5D), wall pieces hang
 ## flat on the wall, rugs lie flat on the floor.
 static func _sprite_item(it: Dictionary, r: Node3D) -> void:
+	if SARAWAK_3D.has(str(it.sprite)) and ResourceLoader.exists(MODELS3D + SARAWAK_3D[it.sprite] + ".glb"):
+		var m := pack_model(SARAWAK_3D[it.sprite])
+		m.scale = Vector3.ONE * float(it.h) / 0.76    # the planters are 0.7-0.77 m tall
+		r.add_child(m)
+		return
 	var tex := _tex(SARAWAK_DECOR + str(it.sprite) + ".png")
 	if tex == null:
 		return
@@ -427,3 +432,42 @@ static func _sarawak_table(id: String, r: Node3D) -> void:
 		chair.rotation.y = atan2(st.dir.x, st.dir.z)
 		for mi in chair.find_children("*", "MeshInstance3D", true, false):
 			mi.material_override = rattan
+
+
+# ------------------------------------------------------------------ GLB model pack (assets/models3d)
+## The model pack's meshes carry vertex colours but no normals or materials: each mesh is given
+## smooth-shaded normals once (cached) and the shared vertex-colour material.
+const MODELS3D := "res://assets/models3d/"
+static var _lit_meshes := {}
+
+
+static func pack_model(rel: String, shadows := true) -> Node3D:
+	var path := MODELS3D + rel + ".glb"
+	if not ResourceLoader.exists(path):
+		return Node3D.new()
+	var n: Node3D = _load(path).instantiate()
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		mi.mesh = _with_normals(mi.mesh)
+		mi.material_override = vertex_color_material()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return n
+
+
+static func _with_normals(mesh: Mesh) -> Mesh:
+	if mesh == null:
+		return mesh
+	if _lit_meshes.has(mesh):
+		return _lit_meshes[mesh]
+	var out := ArrayMesh.new()
+	for s in mesh.get_surface_count():
+		var st := SurfaceTool.new()
+		st.create_from(mesh, s)
+		st.generate_normals()
+		st.commit(out)
+	_lit_meshes[mesh] = out
+	return out
+
+
+## Sarawak decor pieces that have a real 3D model in the pack (shown instead of the drawing).
+const SARAWAK_3D := {"bunga_raya_pot": "decor/hibiscus_planter", "pink_orchids": "decor/orchid_planter",
+	"potted_palm": "decor/tropical_planter"}

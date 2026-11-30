@@ -187,15 +187,10 @@ func leave(angry: bool) -> void:
 ## sheets, assets/ui/umbrellas). The designs follow the restaurant's main style (Sarawak motifs,
 ## the Italian, Japanese, French or vintage/British designs), mixed with everyday ones. It folds
 ## away as they step inside, stays up at open-air tables, and opens again when they leave.
-const UMBRELLA_SETS := {
-	"sarawak": ["sarawak_iban", "sarawak_rattan", "sarawak_flag", "sarawak_bidayuh", "sarawak_hibiscus", "sarawak_motif",
-		"sarawak_flag2", "sarawak_rattan2", "sarawak_attap", "sarawak_pua", "sarawak_hibiscus2", "sarawak_hornbill",
-		"sarawak_lace", "sarawak_flag3", "sarawak_orchid", "sarawak_pua_fringe", "sarawak_gold"],
-	"italian": ["italian"], "japanese": ["japanese"], "french": ["french"], "oldstyle": ["vintage", "british"],
-	"bistro": ["cute", "rainbow"],
-}
-const UMBRELLA_EVERYDAY := ["black", "clear", "rainbow", "blue", "cute"]
-static var _umb_tex := {}
+## Handheld umbrella models (assets/models3d/umbrellas) by the restaurant's main style.
+const UMBRELLA_THEME := {"sarawak": "sarawak", "italian": "italian", "japanese": "japanese", "french": "french",
+	"oldstyle": "old_style", "bistro": "bistro"}
+const UMBRELLA_EVERYDAY := ["normal", "rainbow"]
 var _umbrella: Node3D
 var _umb_open := 0.0
 
@@ -225,38 +220,16 @@ func _update_umbrella(delta: float) -> void:
 		_umbrella = null
 		return
 	var k: float = model.scale.x if model else 1.0
-	# handle in the hand, canopy over the head; bobs a little while walking. Folding squeezes it
-	# narrow and lowers it, like closing the ribs.
+	# held in the hand with the canopy over the head; bobs a little while walking. Folding
+	# narrows the canopy and lowers it, like closing the ribs.
 	var bob := sin(_anim_time * 9.0) * 0.03 if is_walking() else 0.0
 	var o := ease(_umb_open, -2.0)
-	_umbrella.position = Vector3(-0.15 * k, (1.2 - 0.3 * (1.0 - o)) * k + bob, 0.05 * k)
-	_umbrella.scale = Vector3(0.25 + 0.75 * o, 1.0, 1.0) * k
-
-
-static func _umbrella_texture(name: String) -> Texture2D:
-	if not _umb_tex.has(name):
-		var p := "res://assets/ui/umbrellas/%s.png" % name
-		_umb_tex[name] = load(p) if ResourceLoader.exists(p) else null
-	return _umb_tex[name]
+	_umbrella.position = Vector3(-0.2 * k, (1.35 - 0.3 * (1.0 - o)) * k + bob, 0.1 * k)
+	_umbrella.rotation = Vector3(-0.1, 0, 0.1)
+	_umbrella.scale = Vector3(0.25 + 0.75 * o, 1.0, 0.25 + 0.75 * o) * 1.5 * k
 
 
 func _make_umbrella() -> Node3D:
 	var style: String = game.dominant_style() if game.has_method("dominant_style") else "bistro"
-	var pool: Array = UMBRELLA_SETS.get(style, [])
-	var pick: String = pool.pick_random() if not pool.is_empty() and randf() < 0.7 else UMBRELLA_EVERYDAY.pick_random()
-	var root := Node3D.new()
-	var tex := _umbrella_texture(pick)
-	if tex == null:
-		return root
-	var s := Sprite3D.new()
-	s.texture = tex
-	s.pixel_size = 1.9 / float(tex.get_height())       # about 1.9 m from hook to tip
-	s.centered = false
-	s.offset = Vector2(-tex.get_width() * 0.5, 0)       # handle at the hand
-	s.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-	s.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	s.shaded = false
-	s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	root.add_child(s)
-	return root
+	var theme: String = UMBRELLA_THEME.get(style, "bistro") if randf() < 0.7 else UMBRELLA_EVERYDAY.pick_random()
+	return Art.pack_model("umbrellas/%s_handheld" % theme)

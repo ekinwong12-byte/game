@@ -24,7 +24,7 @@ var _flowers: Array = []
 var _sale_signs: Array = []
 var _parasols: Array = []
 const PARASOLS := {"italian": ["italian"], "japanese": ["japanese"], "french": ["french"],
-	"oldstyle": ["vintage", "british"], "sarawak": ["standard", "rainbow"], "bistro": ["standard", "blue"]}
+	"oldstyle": ["old_style"], "sarawak": ["sarawak"], "bistro": ["bistro", "rainbow"]}
 const PLOTS := {"west_wing": -16.0, "grand_hall": -24.0, "terrace": -33.0}
 
 
@@ -147,13 +147,7 @@ func _garden() -> void:
 		game.place("table_round_A_small_decorated", p, 0.0, 1.0).reparent(self)
 		for side in [-1.0, 1.0]:
 			game.place("chair_A", p + Vector3(side * 1.4, 0, 0), side * -PI / 2).reparent(self)
-		var canopy := Sprite3D.new()      # illustrated standing parasol, themed by set_parasol_theme
-		canopy.centered = false
-		canopy.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		canopy.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
-		canopy.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		canopy.shaded = true
-		canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var canopy := Node3D.new()        # parasol model, themed by set_parasol_theme
 		add_child(canopy)
 		canopy.position = p
 		_parasols.append(canopy)
@@ -351,11 +345,13 @@ func _process(delta: float) -> void:
 func set_parasol_theme(style: String) -> void:
 	var names: Array = PARASOLS.get(style, PARASOLS.bistro)
 	for i in _parasols.size():
-		var s: Sprite3D = _parasols[i]
-		var path := "res://assets/ui/parasols/%s.png" % names[i % names.size()]
-		if not ResourceLoader.exists(path):
+		var holder: Node3D = _parasols[i]
+		var want: String = names[i % names.size()]
+		if holder.get_meta("theme", "") == want:
 			continue
-		var tex: Texture2D = load(path)
-		s.texture = tex
-		s.pixel_size = 3.4 / float(tex.get_height())   # 3.4 m tall, base on the ground at the table
-		s.offset = Vector2(-tex.get_width() * 0.5, 0)
+		holder.set_meta("theme", want)
+		for c in holder.get_children():
+			c.queue_free()
+		var m := Art.pack_model("umbrellas/%s_parasol" % want)
+		m.scale = Vector3.ONE * 1.3     # 3.4 m tall, 2.8 m across: shades the table and chairs
+		holder.add_child(m)
