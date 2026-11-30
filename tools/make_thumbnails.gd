@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders a 160x160 thumbnail of every buildable item for the Build menu.
 ## Run (needs a display, e.g. xvfb-run):
-##   godot --rendering-driver opengl3 -s tools/make_thumbnails.gd
+##   godot --rendering-driver opengl3 -s tools/make_thumbnails.gd [-- --only=id1,id2]
 ## Writes res://assets/thumbnails/<id>.png, then run `godot --headless --import`.
 
 const SIZE := 160
@@ -41,6 +41,11 @@ func _initialize() -> void:
 	for kind in ["walls", "floors"]:
 		for style in (Catalog.WALLS if kind == "walls" else Catalog.FLOORS):
 			ids.append("surface_%s_%s" % [kind, style])
+	# --only=id1,id2: just these (e.g. after adding new items)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			var only := a.substr(7).split(",")
+			ids = ids.filter(func(x): return x in only)
 
 
 func _bounds(n: Node) -> AABB:
@@ -95,8 +100,8 @@ func _process(_d: float) -> bool:
 	return false
 
 
-const WALL_TILE := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0}
-const FLOOR_TILE := {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0}
+const WALL_TILE := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0, "sarawak": 3.6}
+const FLOOR_TILE := {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0, "sarawak": 2.5}
 
 
 ## A little room corner showing one wall or floor finish (the other surface stays bistro).
@@ -140,6 +145,8 @@ func _surface(id: String) -> void:
 			mi.material_override = m
 	cam.fov = 40.0
 	var target := Vector3(-0.4, 0.9 if kind == "walls" else 0.2, -0.4)
+	if id == "surface_walls_sarawak":
+		target.y = 1.5   # show the pua kumbu band along the top of the wall
 	var dir := Vector3(1.0, 0.75 if kind == "walls" else 1.3, 1.0).normalized()
 	cam.position = target + dir * 5.2
 	cam.look_at(target)
