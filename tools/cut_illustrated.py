@@ -8,8 +8,7 @@ Writes:
   assets/ui/umbrellas/<name>.png   guest umbrellas (international sheet: labels painted out first;
                                    Sarawak sheet: 12 more Sarawak designs)
   assets/ui/parasols/<name>.png    standing parasols for the outdoor dining tables
-  assets/thumbnails/<id>.png       illustrated build-shop cards (tables, floors, shoji wall, pizza
-                                   oven) that replace the rendered ones
+  assets/thumbnails/<id>.png       the illustrated pizza-oven build card
   assets/ui/dishes/<id>.png        illustrated menu pictures for the dishes on the menu board
 Green is keyed out by tools/cut_green_sheet.py; the menu food sits on the brown board, so it is
 cut with a soft oval mask.
@@ -32,11 +31,10 @@ SARAWAK_UMBRELLAS = ['sarawak_motif', 'sarawak_flag2', 'sarawak_rattan2', 'saraw
                      'sarawak_pua_fringe', 'sarawak_gold']
 # international_3D.png pieces, in cut_green_sheet reading order (- = not used)
 I3D = ['-', '-', '-', 'parasol_french', 'parasol_standard', '-', 'parasol_british', 'parasol_vintage', '-', '-',
-       'thumb_italian_trattoria_table', 'thumb_japanese_low_table', 'thumb_french_cafe_table', 'thumb_bistro_round_table',
+       '-', '-', '-', '-',   # table cards: the rendered pictures are kept
        '-', 'thumb_italian_pizza_oven', '-', '-', '-', '-',
-       '-', 'thumb_surface_walls_japanese', '-', '-', '-', '-', '-', '-', '-', '-',
-       '-', '-', 'thumb_surface_floors_italian', 'thumb_surface_floors_bistro', 'thumb_surface_floors_french',
-       'thumb_surface_floors_oldstyle']
+       '-', '-', '-', '-', '-', '-', '-', '-', '-', '-',
+       '-', '-', '-', '-', '-', '-']   # wall/floor cards: the rendered room corners are kept
 # parasol pairs that touch on the sheet: (name, box)
 PARASOL_BOXES = [('parasol_italian', (1340, 4, 1508, 172)), ('parasol_japanese', (1505, 4, 1672, 172)),
                  ('parasol_blue', (1330, 495, 1505, 660)), ('parasol_rainbow', (1500, 495, 1672, 660))]
