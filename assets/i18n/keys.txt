@@ -1,3 +1,9 @@
+Clear guests
+Send every guest home so tables can be moved or sold
+No guests to send home
+Send all guests home?\nThey leave without paying, but your rating stays the same.
+Send home
+%d guests sent home. Tables are free to move.
 Undo
 Rotate (R)
 Move
@@ -11,6 +17,7 @@ Apply (owned)
 %s: %s
 Walls
 Floor
+Guests are using that table. Press Clear guests to free it.
 No room to rotate it there
 Drag it where you like, then tap it or press Buy
 No free space for this. Try rotating it (R), moving furniture or expanding.
@@ -31,7 +38,6 @@ Undone:
 Can't undo (%s): something is in the way or in use
 Put here
 Buy $%d
-Guests are using that table
 Style points:  %s      Ambience %d      $%d
 OPEN\ntoday
 A food critic is coming: %s! Serve them fast for a rave review.

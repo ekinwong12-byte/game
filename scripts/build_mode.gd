@@ -90,6 +90,18 @@ func _build_ui() -> void:
 		b.pressed.connect(set_tab.bind(t[0]))
 		tabs_row.add_child(b)
 		tab_buttons[t[0]] = b
+	var btn_clear: Button = game._button(tr("Clear guests"), Vector2(0, 38))
+	btn_clear.tooltip_text = tr("Send every guest home so tables can be moved or sold")
+	btn_clear.pressed.connect(func():
+		if game.customers.is_empty():
+			hint.text = tr("No guests to send home")
+			return
+		game.ui.confirm(game.hud, tr("Send all guests home?\nThey leave without paying, but your rating stays the same."),
+			tr("Send home"), func():
+				var n: int = game.clear_guests()
+				game.sfx("build_sell")
+				hint.text = tr("%d guests sent home. Tables are free to move.") % n))
+	top.add_child(btn_clear)
 	btn_undo = game._button(tr("Undo"), Vector2(0, 38))
 	btn_undo.pressed.connect(undo)
 	top.add_child(btn_undo)
@@ -356,7 +368,7 @@ func rotate() -> void:
 	elif not selected.is_empty():
 		var old_rot: int = selected.rot
 		if not game.rotate_item(selected):
-			hint.text = tr("No room to rotate it there")
+			hint.text = tr("Guests are using that table. Press Clear guests to free it.") if game._table_busy(selected) else tr("No room to rotate it there")
 		else:
 			_remember({"type": "rotate", "rec": selected, "rot": old_rot})
 
@@ -793,7 +805,7 @@ func move_selected() -> void:
 	var rec := selected
 	_select({})
 	if not game.pick_up(rec):
-		hint.text = tr("Guests are using that table")
+		hint.text = tr("Guests are using that table. Press Clear guests to free it.")
 		return
 	var rot: int = rec.rot
 	rec["undo_pos"] = rec.pos   # where it came from, for Undo
@@ -809,7 +821,7 @@ func sell_selected() -> void:
 	_select({})
 	var step := {"type": "sell", "rec": rec, "id": rec.id, "pos": rec.pos, "rot": rec.rot, "refund": game.sell_value(rec)}
 	if not game.sell_item(rec):
-		hint.text = tr("Guests are using that table")
+		hint.text = tr("Guests are using that table. Press Clear guests to free it.")
 	else:
 		_remember(step)
 	_update_info()

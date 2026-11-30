@@ -151,6 +151,16 @@ func serve(food: Node3D) -> void:
 		react("served")
 
 
+## Removed straight away (Clear guests / closing time): takes its plate and order bubble along.
+func vanish() -> void:
+	_clear_icon()
+	if _food and is_instance_valid(_food):
+		_food.queue_free()
+	_food = null
+	state = "leave"
+	queue_free()
+
+
 func _finish_meal() -> void:
 	if _food:
 		_food.queue_free()

@@ -735,6 +735,13 @@ ZH = {
     "Pandan Coconut Kuih": "班兰椰丝糕",
     "Selamat Datang": "欢迎光临",
     "Reach 12 Sarawak style points": "砂拉越风格达到 12 分",
+    "Clear guests": "清空客人",
+    "Send every guest home so tables can be moved or sold": "请所有客人离开，以便移动或出售餐桌",
+    "No guests to send home": "现在没有客人",
+    "Send all guests home?\nThey leave without paying, but your rating stays the same.": "请所有客人离开吗？\n他们不会付钱，但你的评分不会降低。",
+    "Send home": "请他们离开",
+    "%d guests sent home. Tables are free to move.": "已请 %d 位客人离开，现在可以移动餐桌了。",
+    "Guests are using that table. Press Clear guests to free it.": "这张桌子有客人在用。按「清空客人」即可空出。",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

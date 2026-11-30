@@ -1330,6 +1330,28 @@ func customer_gone(c: Customer) -> void:
 	customers.erase(c)
 
 
+## Sends every guest home at once and frees every table (dirty plates cleared too), so tables
+## can be moved, turned or sold. No rating loss and no "lost guests": used by Build's
+## "Clear guests" button and at closing time, so each day starts with an empty restaurant.
+func clear_guests() -> int:
+	var n := 0
+	for c in customers.duplicate():
+		if is_instance_valid(c):
+			c.vanish()
+			n += 1
+	customers.clear()
+	queue.clear()
+	orders.clear()
+	for t in tables:
+		t.party = null
+		t.claimed = false
+		for d in t.dirty:
+			if is_instance_valid(d):
+				d.queue_free()
+		t.dirty.clear()
+	return n
+
+
 func claim_dirty_table() -> Dictionary:
 	for t in tables:
 		if not t.dirty.is_empty() and not t.claimed and t.party == null:
@@ -1614,6 +1636,7 @@ func wages() -> int:
 
 
 func _end_day() -> void:
+	clear_guests()   # closing time: everyone goes home; tomorrow starts with fresh guests
 	var costs := rent() + wages()
 	money -= costs
 	var net: int = today.revenue + today.tips - costs
