@@ -158,6 +158,12 @@ func _refresh_menu() -> void:
 			_dish_row(d, pts)
 
 
+## Upgrade and expansion pictures (rendered by tools/make_upgrade_icons.gd).
+func _upgrade_picture(id: String) -> Texture2D:
+	var p := "res://assets/ui/upgrades/%s.png" % id
+	return load(p) if ResourceLoader.exists(p) else null
+
+
 ## Menu pictures: illustrated (assets/ui/dishes, from the menu board art) where there is one,
 ## else a rendered picture of the dish (tools/make_dish_icons.gd).
 func _menu_picture(d: String) -> Texture2D:
@@ -188,13 +194,13 @@ func _refresh_upgrades() -> void:
 	for i in Catalog.EXPANSIONS.size():
 		var e: Dictionary = Catalog.EXPANSIONS[i]
 		if e.id in game.expansions:
-			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Open"), false, Callable())
+			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Open"), false, Callable(), 0, _upgrade_picture(e.id))
 			continue
 		var needs_prev: bool = (e.id == "terrace" and not "grand_hall" in game.expansions) or \
 			(i > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[i - 1].id in game.expansions)
 		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
 		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
-			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost))
+			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
 	for cat in ["Exterior & Service", "Kitchen"]:
 		_section(upgrades_list, tr(cat))
 		for id in Catalog.UPGRADES:
@@ -202,10 +208,10 @@ func _refresh_upgrades() -> void:
 			if u.cat != cat:
 				continue
 			if id in game.upgrades:
-				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable())
+				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable(), 0, _upgrade_picture(id))
 				continue
 			var label: String = (tr("Level %d") % u.level) if game.level < u.level else "$%d" % u.cost
-			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost))
+			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost), _upgrade_picture(id))
 
 
 func _refresh_achievements() -> void:
