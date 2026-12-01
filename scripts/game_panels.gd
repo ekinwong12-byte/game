@@ -181,6 +181,12 @@ func _dish_row(d: String, pts: Dictionary) -> void:
 		desc += tr("   %s style %d/%d") % [tr(STYLE_NAMES[st]), mini(pts[st], int(info.needs)), int(info.needs)]
 	if d == game.special_dish:
 		desc += tr("   (today's special, +30%)")
+	if d in game.unlocked:
+		# recipe mastery: cooked 40 times -> +20% price and a star better
+		if game.is_mastered(d):
+			desc += "   " + tr("Mastered: +20% price, +1 star")
+		else:
+			desc += "   " + tr("Mastery %d/%d") % [int(game.dish_cooked.get(d, 0)), game.MASTERY]
 	var pic: Texture2D = Art.dish_texture(info.icon) if info.has("icon") else _menu_picture(d)
 	if d in game.unlocked:
 		_row(menu_list, tr(info.name), desc, tr("On the menu"), false, Callable(), 0, pic)
@@ -203,11 +209,27 @@ func _refresh_upgrades() -> void:
 		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
 		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
 			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
-	for cat in ["Exterior & Service", "Kitchen", "Prestige"]:
+	for cat in ["Exterior & Service", "Kitchen", "Kitchen staff", "Prestige"]:
 		_section(upgrades_list, tr(cat))
+		if cat == "Kitchen":
+			var lay: Button = game._button(tr("Kitchen layout: move stoves and stations"), Vector2(0, 40))
+			lay.pressed.connect(func(): game.kitchen_panels.show_layout())
+			upgrades_list.add_child(lay)
 		for id in Catalog.UPGRADES:
 			var u: Dictionary = Catalog.UPGRADES[id]
 			if u.cat != cat:
+				continue
+			if id in Kitchen.STATIONS and id in game.upgrades:
+				# cooking stations have levels 1-3
+				var lv: int = game.station_level(id)
+				var title := "%s   %s" % [tr(u.name), tr("Level %d") % lv]
+				var info := tr("level 2: 30% faster, level 3: 40% faster and one star better")
+				if lv >= game.STATION_MAX:
+					_row(upgrades_list, title, tr(u.desc).replace("20%", "40%") + "   " + tr("+1 star"), tr("Max"), false, Callable(), 0, _upgrade_picture(id))
+				else:
+					var need: int = game.next_level_needs(id)
+					var lab: String = (tr("Level %d") % need) if game.level < need else tr("Level %d  $%d") % [lv + 1, game.next_level_cost(id)]
+					_row(upgrades_list, title, info, lab, game.level >= need, game.buy_upgrade.bind(id), game.next_level_cost(id), _upgrade_picture(id))
 				continue
 			if id in game.upgrades:
 				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable(), 0, _upgrade_picture(id))

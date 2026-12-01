@@ -225,6 +225,9 @@ func _ready() -> void:
 	panels = GamePanels.new()
 	add_child(panels)
 	panels.setup(self)
+	kitchen_panels = KitchenPanels.new()
+	add_child(kitchen_panels)
+	kitchen_panels.setup(self)
 	build = BuildMode.new()
 	add_child(build)
 	build.setup(self)
@@ -263,7 +266,7 @@ func rebuild_ui() -> void:
 	var at_title: bool = ui.title_layer != null
 	if at_title:
 		ui.title_layer.free()
-	for n in [build, panels, ui, hud]:
+	for n in [build, kitchen_panels, panels, ui, hud]:
 		if is_instance_valid(n):
 			n.free()
 	_build_hud()
@@ -273,6 +276,9 @@ func rebuild_ui() -> void:
 	panels = GamePanels.new()
 	add_child(panels)
 	panels.setup(self)
+	kitchen_panels = KitchenPanels.new()
+	add_child(kitchen_panels)
+	kitchen_panels.setup(self)
 	build = BuildMode.new()
 	add_child(build)
 	build.setup(self)
@@ -362,7 +368,7 @@ func all_actors() -> Array:
 	var fr := Engine.get_process_frames()
 	if fr != _actors_frame:
 		_actors_frame = fr
-		_actors = customers + chefs + waiters + bussers
+		_actors = customers + chefs + waiters + bussers + helpers
 	return _actors
 
 
@@ -370,6 +376,8 @@ func _reset_today() -> void:
 	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
 	for w in waiters:
 		w.tips_today = 0
+	for c in chefs:
+		c.day_stats = {"cooked": 0, "stars": 0, "fires": 0, "burnt": 0}
 	special_dish = _pick_special()
 
 
@@ -1020,8 +1028,35 @@ func seat_count() -> int:
 	return n
 
 
+## The back wall of the kitchen: stoves and cooking stations can swap places (Kitchen layout).
+const STATION_GAPS := {"wok": 0.0, "steamer": -4.0, "charcoal_grill": 4.0, "stone_oven": -8.0}
+var kitchen_layout := {}      # "s0".. (stove by hire order) or station id -> x on the back wall
+var stove_nodes := {}         # stove index -> its model
+
+
+func base_stove_count() -> int:
+	return STOVE_SLOTS.filter(func(x): return x > min_x + 3.0).size()
+
+
+func stove_pos(i: int) -> float:
+	return float(kitchen_layout.get("s%d" % i, STOVE_SLOTS[i]))
+
+
+func station_x(id: String) -> float:
+	return float(kitchen_layout.get(id, STATION_GAPS.get(id, 0.0)))
+
+
+## Where chefs cook: one place per stove, two with the Kitchen Extension (the second cook uses the
+## right-hand burners).
 func stove_slots() -> Array:
-	return STOVE_SLOTS.filter(func(x): return x > min_x + 3.0)
+	var n := base_stove_count()
+	var out: Array = []
+	for i in n:
+		out.append(stove_pos(i))
+	if "kitchen_ext" in upgrades:
+		for i in n:
+			out.append(stove_pos(i) + 0.9)
+	return out
 
 
 func waiter_homes() -> Array:
@@ -1045,9 +1080,16 @@ func hire_chef(model_id := "") -> bool:
 	var entry := factory.entry_by_id(model_id)
 	if entry.is_empty():
 		entry = factory.pick_entry("chefs", false, _staff_ids(chefs))
-	var x: float = slots[chefs.size()]
-	place("stove_multi", Vector3(x, 0, STOVE_Z))
+	var n := base_stove_count()
+	var i := chefs.size()
+	var x: float = slots[i]
 	var chef := Staff.new()
+	chef.stove_index = i % n
+	chef.second = i >= n
+	if not chef.second:
+		stove_nodes[chef.stove_index] = place("stove_multi", Vector3(x, 0, STOVE_Z))
+		if "extractor_hood" in upgrades:
+			_build_upgrade.call_deferred("extractor_hood")
 	add_child(chef)
 	chef.stove_x = x
 	chef.begin(self, "chef", Vector3(x, 0, STOVE_Z + 1.55), entry)
@@ -1055,6 +1097,50 @@ func hire_chef(model_id := "") -> bool:
 	chefs.append(chef)
 	staff_hired[entry.get("id", "")] = true
 	return true
+
+
+## The things along the kitchen's back wall that can swap places: stoves and cooking stations.
+func kitchen_wall_items() -> Array:
+	var out: Array = []
+	for i in stove_nodes:
+		out.append({"key": "s%d" % i, "x": stove_pos(i), "kind": "stove"})
+	for id in STATION_GAPS:
+		if id in upgrades:
+			out.append({"key": id, "x": station_x(id), "kind": id})
+	out.sort_custom(func(a, b): return a.x < b.x)
+	return out
+
+
+func swap_kitchen(a: String, b: String) -> void:
+	var xa: float = stove_pos(int(a.substr(1))) if a.begins_with("s") and not a in STATION_GAPS else station_x(a)
+	var xb: float = stove_pos(int(b.substr(1))) if b.begins_with("s") and not b in STATION_GAPS else station_x(b)
+	kitchen_layout[a] = xb
+	kitchen_layout[b] = xa
+	_apply_kitchen_layout()
+	sfx("build_place")
+	_save_game()
+
+
+func _apply_kitchen_layout() -> void:
+	for i in stove_nodes:
+		if is_instance_valid(stove_nodes[i]):
+			stove_nodes[i].position.x = stove_pos(i)
+	for c in chefs:
+		var x: float = stove_pos(c.stove_index) + (0.9 if c.second else 0.0)
+		c.stove_x = x
+		c.home = Vector3(x, 0, STOVE_Z + 1.55)
+		if c.steam:
+			c.steam.global_position = Vector3(x - 0.45, 1.35, STOVE_Z + 0.25)
+		if c._pan:
+			c._pan.global_position.x = x - 0.45
+		if c.state in ["idle", "wiping", "returning"]:
+			c.position = c.home
+			c.state = "idle"
+	for id in STATION_GAPS:
+		if id in upgrades:
+			_build_upgrade(id)
+	if "extractor_hood" in upgrades:
+		_build_upgrade("extractor_hood")
 
 
 ## The busser (Upgrades > Kitchen): one of the runners or servers, based at the end of the pass.
@@ -1103,7 +1189,10 @@ func train_staff(s: Staff) -> void:
 
 
 func staff_leveled(s: Staff) -> void:
-	show_toast(tr("%s reached level %d!") % [s.display_name(), s.level])
+	if s.perk_pending():
+		show_toast(tr("%s reached level %d and can pick a perk: tap them!") % [s.display_name(), s.level], 3.5)
+	else:
+		show_toast(tr("%s reached level %d!") % [s.display_name(), s.level])
 	sfx("register")
 	_save_game()
 
@@ -1168,6 +1257,7 @@ func _process(delta: float) -> void:
 	if demo:
 		_autopilot(delta)
 	_time += delta
+	_cool_pass_plates()
 	_mishap_quiet = maxf(_mishap_quiet - delta, 0.0)
 	_update_rush()
 	# lighting, goals and the HUD don't need updating every frame (real time, so they keep
@@ -1361,6 +1451,10 @@ func member_finished(c: Customer) -> void:
 			price += 4
 		if "wine_cellar" in upgrades:
 			price += 6
+		if is_mastered(m.dish):
+			price = int(price * 1.2)
+		if m.flair:
+			price = int(price * 1.15)          # a chef with the Flair perk plated it
 		price += m.extra                       # drinks / dessert the waiter sold
 		# tip: service speed, dish stars (1-3), the waiter's experience; VIP servers charm VIPs
 		var q_mult: float = [0.85, 1.0, 1.25][clampi(m.quality, 1, 3) - 1]
@@ -1585,6 +1679,13 @@ func _warn_stock(group: String) -> void:
 func dish_quality(chef, dish: String) -> int:
 	var spec := Kitchen.specialty(chef.data)
 	var q := Kitchen.quality(chef.level, spec != "" and spec == Kitchen.kind(dish), kitchen_dirt)
+	var k := Kitchen.kind(dish)
+	for st in Kitchen.STATIONS:
+		if station_level(st) >= 3 and (Kitchen.STATIONS[st] == k or (st == "cold_prep" and k == "cold")):
+			q += 1     # a top-level station: one star better
+	if is_mastered(dish):
+		q += 1         # a mastered recipe: one star better
+	q = clampi(q, 1, 3)
 	return maxi(q, 2) if "copper_cookware" in upgrades else q
 
 
@@ -1592,7 +1693,8 @@ func dish_quality(chef, dish: String) -> int:
 ## Cooking makes the kitchen messier (less so with the Dishwasher); idle chefs wipe their
 ## stations and the busser scrubs. Above 60% mess chefs are slower and food loses a star.
 func add_dirt(amount: float) -> void:
-	kitchen_dirt = clampf(kitchen_dirt + amount * (0.6 if "dishwasher" in upgrades else 1.0), 0.0, 1.0)
+	amount *= (0.6 if "dishwasher" in upgrades else 1.0) * (0.7 if "extractor_hood" in upgrades else 1.0)
+	kitchen_dirt = clampf(kitchen_dirt + amount, 0.0, 1.0)
 
 
 func clean_kitchen(amount: float) -> void:
@@ -1666,7 +1768,7 @@ var _mishap_quiet := 30.0
 func fire_rate() -> float:
 	if day < 2 or _mishap_quiet > 0.0 or demo or chefs.any(func(c): return c.fire != null):
 		return 0.0
-	return 0.006     # per second of cooking
+	return 0.006 * (0.4 if "extractor_hood" in upgrades else 1.0)     # per second of cooking
 
 
 func drop_chance() -> float:
@@ -1746,6 +1848,36 @@ func on_pan_fire(chef) -> void:
 	show_toast(tr("Pan fire! Tap the stove to put it out."))
 
 
+## Fire Sprinklers: a short burst of water puts the pan fire out.
+func on_sprinkler(pos: Vector3) -> void:
+	var water := CPUParticles3D.new()
+	water.amount = 40
+	water.lifetime = 0.7
+	water.one_shot = true
+	water.explosiveness = 0.6
+	water.direction = Vector3.DOWN
+	water.spread = 25.0
+	water.initial_velocity_min = 2.0
+	water.initial_velocity_max = 3.5
+	water.gravity = Vector3(0, -6, 0)
+	water.scale_amount_min = 0.5
+	water.scale_amount_max = 0.9
+	var m := SphereMesh.new()
+	m.radius = 0.04
+	m.height = 0.08
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.6, 0.85, 1.0, 0.8)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.material = mat
+	water.mesh = m
+	add_child(water)
+	water.global_position = pos + Vector3(0, 1.4, 0)
+	water.emitting = true
+	get_tree().create_timer(1.5).timeout.connect(water.queue_free)
+	popup_text(pos + Vector3(0, 1.0, 0), tr("Sprinkler!"), Color("9fd3ff"), 0.6)
+
+
 func on_dish_burnt(chef) -> void:
 	_mishap_quiet = 45.0
 	food_review = lerpf(food_review, FOOD_SCORE[0], REVIEW_RATE)   # a burnt dish: a poor food review
@@ -1790,7 +1922,8 @@ func requeue(o: Dictionary) -> void:
 
 
 func pantry_cap() -> int:
-	return Kitchen.BASE_PANTRY + Kitchen.PANTRY_PER_EXPANSION * expansions.size()
+	var cap := Kitchen.BASE_PANTRY + Kitchen.PANTRY_PER_EXPANSION * expansions.size()
+	return int(cap * (1.5 if "walk_in_fridge" in upgrades else 1.0))
 
 
 func group_cap(g: String) -> int:
@@ -1886,7 +2019,11 @@ func cook_time(dish: String) -> float:
 	var k := Kitchen.kind(dish)
 	for st in Kitchen.STATIONS:
 		if st in upgrades and (Kitchen.STATIONS[st] == k or (st == "cold_prep" and k == "cold")):
-			t *= 0.8
+			t *= [0.8, 0.7, 0.6][station_level(st) - 1]
+	if "sous_chef" in upgrades:
+		t *= 0.85
+	if "prep_cook" in upgrades:
+		t *= 0.9
 	if kitchen_dirt > 0.6:
 		t *= 1.0 + 0.3 * (kitchen_dirt - 0.6) / 0.4     # a messy kitchen slows everyone down
 	return t
@@ -1925,11 +2062,40 @@ func reserve_pass_slot(near_x := 0.0) -> int:
 	return best
 
 
+## Recipe mastery: a dish cooked 40 times is mastered: +20% price and one star better.
+const MASTERY := 40
+var dish_cooked := {}
+
+
+func is_mastered(dish: String) -> bool:
+	return int(dish_cooked.get(dish, 0)) >= MASTERY
+
+
+## A chef finished a batch: count it for mastery and for the chef's day report.
+func on_dishes_cooked(chef, dish: String, n: int, q: int) -> void:
+	var before := is_mastered(dish)
+	dish_cooked[dish] = int(dish_cooked.get(dish, 0)) + n
+	chef.day_stats.cooked += n
+	chef.day_stats.stars += q * n
+	if not before and is_mastered(dish):
+		event_banner(tr("Recipe mastered: %s! +20%% price and one star better") % tr(DISHES[dish].name))
+
+
+## Plates waiting on the pass cool down: after 12 s (36 s under Heat Lamps) a dish loses a star.
+func _cool_pass_plates() -> void:
+	var limit := 36.0 if "heat_lamps" in upgrades else 12.0
+	for it in pass_items:
+		if not it.get("cooled", false) and _time - float(it.since) > limit and is_instance_valid(it.node):
+			it.cooled = true
+			it.quality = maxi(1, int(it.quality) - 1)
+			popup_text(it.node.global_position + Vector3(0, 0.6, 0), tr("Cold!"), Color("9fd3ff"), 0.5)
+
+
 func put_on_pass(plate: Node3D, order: Dictionary) -> void:
 	add_child(plate)
 	plate.position = Vector3(pass_x[order.slot], 1.0, PASS_Z)
 	pass_items.append({"node": plate, "customer": order.customer, "slot": order.slot, "claimed": false,
-		"quality": order.get("quality", 2), "since": _time})
+		"quality": order.get("quality", 2), "since": _time, "flair": order.get("flair", false)})
 	sfx_near("pass_ding", plate.global_position)
 
 
@@ -2231,7 +2397,16 @@ func wages() -> int:
 		total += 20.0 * (1.0 + 0.25 * (c.level - 1))
 	for w in waiters:
 		total += 15.0 * (1.0 + 0.25 * (w.level - 1))
+	for id in HELPER_WAGES:
+		if id in upgrades:
+			total += HELPER_WAGES[id]
 	return int(total)
+
+
+## Kitchen staff hired from Upgrades > Kitchen staff, and what they earn a day.
+const HELPER_WAGES := {"kitchen_porter": 15, "prep_cook": 20, "sous_chef": 30}
+var helpers: Array = []
+var kitchen_panels: KitchenPanels
 
 
 func _end_day() -> void:
@@ -2310,6 +2485,25 @@ func _show_summary(costs: int, net: int) -> void:
 		var v := _label(r[1], 17, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
+	# the kitchen's day: each chef's dishes, average stars and mishaps
+	var cooks := chefs.filter(func(c): return c.day_stats.cooked > 0 or c.day_stats.fires > 0)
+	if not cooks.is_empty():
+		var kh := _label(tr("Kitchen"), 16, UI_ACCENT)
+		vb.add_child(kh)
+		var kg := GridContainer.new()
+		kg.columns = 2
+		kg.add_theme_constant_override("h_separation", 24)
+		vb.add_child(kg)
+		for c in cooks:
+			kg.add_child(_label(c.display_name(), 15, UI_TEXT))
+			var line := tr("%d dishes   avg %.1f stars") % [c.day_stats.cooked, float(c.day_stats.stars) / maxf(c.day_stats.cooked, 1)]
+			if c.day_stats.fires > 0:
+				line += "   " + tr("%d fires") % c.day_stats.fires
+			if c.day_stats.burnt > 0:
+				line += "   " + tr("%d burnt") % c.day_stats.burnt
+			var v := _label(line, 15, UI_MUTED)
+			v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			kg.add_child(v)
 	var fc := weather.season_for_day(day + 1)
 	var forecast := _label(tr("Tomorrow: %s, %s (%s)") % [tr(fc), tr(weather.tomorrow).to_lower(), tr(weather.EFFECTS[weather.tomorrow].text)], 15, Color("bfe3ff"))
 	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2372,8 +2566,38 @@ func _close_summary() -> void:
 
 
 # ================================================================ upgrades
+## Cooking stations (wok, steamer, grill, cold prep, stone oven) have levels 1-3: each level cooks
+## that kind of dish faster (20 / 30 / 40%), and level 3 adds a star.
+const STATION_MAX := 3
+var upgrade_levels := {}
+
+
+func station_level(id: String) -> int:
+	return int(upgrade_levels.get(id, 1)) if id in upgrades else 0
+
+
+func next_level_cost(id: String) -> int:
+	return int(Catalog.UPGRADES[id].cost * [1.0, 2.5, 5.0][clampi(station_level(id), 0, 2)])
+
+
+func next_level_needs(id: String) -> int:
+	return int(Catalog.UPGRADES[id].level) + 3 * station_level(id)
+
+
 func buy_upgrade(id: String) -> void:
 	var u: Dictionary = Catalog.UPGRADES[id]
+	if id in Kitchen.STATIONS and id in upgrades:
+		var lv := station_level(id)
+		if lv >= STATION_MAX or money < next_level_cost(id) or level < next_level_needs(id):
+			return
+		money -= next_level_cost(id)
+		upgrade_levels[id] = lv + 1
+		_build_upgrade(id)
+		add_xp(15)
+		show_toast(tr("%s: level %d") % [tr(u.name), lv + 1])
+		sfx("coin")
+		_save_game()
+		return
 	if id in upgrades or money < u.cost or level < u.level:
 		return
 	money -= u.cost
@@ -2425,6 +2649,74 @@ func _build_upgrade(id: String) -> void:
 				_hire_busser(Vector3(-4.6, 0, PASS_Z + 1.3))
 		"wok", "steamer", "charcoal_grill", "stone_oven", "cold_prep":
 			nodes = _build_station(id)
+		"extractor_hood":
+			for i in stove_nodes:
+				var hood := make_model("extractorhood")
+				add_child(hood)
+				# shorter than the model (it would hide the back wall), hanging just over the stove
+				hood.scale = Vector3(0.9, 0.55, 0.8)
+				hood.position = Vector3(stove_pos(i), 1.05, STOVE_Z - 0.95)
+				nodes.append(hood)
+		"heat_lamps":
+			# a warm lamp bar over the pass
+			var x0: float = pass_x.min() - 0.6
+			var x1: float = pass_x.max() + 0.6
+			var bar := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(x1 - x0, 0.05, 0.12)
+			var mat := StandardMaterial3D.new()
+			mat.albedo_color = Color("8a7d70")
+			mat.metallic = 0.6
+			bm.material = mat
+			bar.mesh = bm
+			bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(bar)
+			bar.position = Vector3((x0 + x1) * 0.5, 2.15, PASS_Z)
+			nodes.append(bar)
+			var glow_mat := StandardMaterial3D.new()
+			glow_mat.albedo_color = Color("ffb46a")
+			glow_mat.emission_enabled = true
+			glow_mat.emission = Color("ff9a3a")
+			glow_mat.emission_energy_multiplier = 2.0
+			var x := x0 + 0.5
+			while x < x1:
+				var bulb := MeshInstance3D.new()
+				var sm := CylinderMesh.new()
+				sm.top_radius = 0.06
+				sm.bottom_radius = 0.2
+				sm.height = 0.18
+				sm.material = glow_mat
+				bulb.mesh = sm
+				bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				add_child(bulb)
+				bulb.position = Vector3(x, 2.02, PASS_Z)
+				nodes.append(bulb)
+				x += 1.0
+			var light := OmniLight3D.new()
+			light.light_color = Color("ffa860")
+			light.light_energy = 0.9
+			light.omni_range = maxf((x1 - x0) * 0.6, 3.0)
+			add_child(light)
+			light.position = Vector3((x0 + x1) * 0.5, 1.8, PASS_Z)
+			nodes.append(light)
+		"walk_in_fridge":
+			nodes = [_upgrade_model_rb("fridge_B", Vector3(min_x + 1.7, 0, -6.6), PI / 2, 0.8)]
+		"sprinkler":
+			# a fire extinguisher on the wall and sprinkler heads over the stoves
+			var ext := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.13
+			cm.bottom_radius = 0.13
+			cm.height = 0.55
+			var red := StandardMaterial3D.new()
+			red.albedo_color = Color("d6332a")
+			cm.material = red
+			ext.mesh = cm
+			add_child(ext)
+			ext.position = Vector3(min_x + 3.1, 1.2, -9.35)
+			nodes = [ext]
+		"kitchen_porter", "prep_cook", "sous_chef":
+			_hire_helper(id)
 	upgrade_nodes[id] = nodes
 	for n in nodes:
 		if n is Node3D:
@@ -2444,18 +2736,18 @@ func _build_station(id: String) -> Array:
 		return n
 	match id:
 		"wok":
-			root.position = Vector3(0, 0, STOVE_Z)
+			root.position = Vector3(station_x("wok"), 0, STOVE_Z)
 			rb.call("stove_single", Vector3.ZERO, 0.95)
 			var pan: Node3D = rb.call("pan_006", Vector3(0.2, 1.15, 0.2), 1.3)
 			pan.rotation.y = 0.6
 			Art.steam(pan, Vector3(0, 0.3, 0)).emitting = true
 		"steamer":
-			root.position = Vector3(-4, 0, STOVE_Z)
+			root.position = Vector3(station_x("steamer"), 0, STOVE_Z)
 			rb.call("kitchencounter_straight_B", Vector3.ZERO, 0.95)
 			var pot: Node3D = rb.call("pot_large", Vector3(0, 0.95, 0), 0.55)
 			Art.steam(pot, Vector3(0, 0.8, 0)).emitting = true
 		"charcoal_grill":
-			root.position = Vector3(4, 0, STOVE_Z)
+			root.position = Vector3(station_x("charcoal_grill"), 0, STOVE_Z)
 			rb.call("stove_single", Vector3.ZERO, 0.95)
 			rb.call("food_ingredient_steak", Vector3(-0.2, 1.17, 0.15), 0.45)
 			var glow := OmniLight3D.new()
@@ -2465,7 +2757,7 @@ func _build_station(id: String) -> Array:
 			glow.position = Vector3(0, 1.4, 0.3)
 			root.add_child(glow)
 		"stone_oven":
-			root.position = Vector3(-8, 0, STOVE_Z)
+			root.position = Vector3(station_x("stone_oven"), 0, STOVE_Z)
 			rb.call("oven", Vector3.ZERO, 0.95)
 			if is_instance_valid(_towelrail):
 				_towelrail.visible = false
@@ -2476,6 +2768,33 @@ func _build_station(id: String) -> Array:
 			rb.call("food_ingredient_lettuce", Vector3(-0.2, 0.08, 0), 0.5)
 			rb.call("knife", Vector3(0.3, 0.1, 0.1), 0.8)
 	return [root]
+
+
+func _upgrade_model_rb(model: String, pos: Vector3, yaw: float, sc: float) -> Node3D:
+	var n := make_model(model)
+	add_child(n)
+	n.position = pos
+	n.rotation.y = yaw
+	n.scale = Vector3.ONE * maxf(sc, 0.001)
+	n.visible = sc > 0.0
+	return n
+
+
+## Kitchen staff (Upgrades > Kitchen staff): a porter at the sink, a prep cook at the counter by the
+## pass, and a sous chef who goes to help whichever chef is busiest.
+func _hire_helper(id: String) -> void:
+	for h in helpers:
+		if is_instance_valid(h) and h.helper_kind == id:
+			return
+	var pool: String = "waitstaff" if id == "kitchen_porter" else "chefs"
+	var entry: Dictionary = factory.pick_entry(pool, false, _staff_ids(chefs + waiters + helpers))
+	var spot: Vector3 = {"kitchen_porter": Vector3(9.6, 0, -7.75), "prep_cook": Vector3(min_x + 3.0, 0, PASS_Z - 1.25),
+		"sous_chef": Vector3(0.0, 0, STOVE_Z + 2.6)}[id]
+	var h := Staff.new()
+	h.helper_kind = id
+	add_child(h)
+	h.begin(self, "helper", spot, entry)
+	helpers.append(h)
 
 
 func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
@@ -2612,7 +2931,8 @@ func _save_game() -> void:
 		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "placed": items, "expansions": expansions,
 		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
-		"service": service_ema, "food_review": food_review, "buzz": buzz})
+		"service": service_ema, "food_review": food_review, "buzz": buzz,
+		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked})
 
 
 func _load_game() -> bool:
@@ -2679,6 +2999,18 @@ func _load_game() -> bool:
 			for s in os_.get(k, []):
 				if not s in owned_surfaces[k]:
 					owned_surfaces[k].append(s)
+	var ul = data.get("upgrade_levels", {})
+	if ul is Dictionary:
+		for k in ul:
+			upgrade_levels[k] = clampi(int(ul[k]), 1, STATION_MAX)
+	var kl = data.get("kitchen_layout", {})
+	if kl is Dictionary:
+		for k in kl:
+			kitchen_layout[k] = float(kl[k])
+	var dc = data.get("dish_cooked", {})
+	if dc is Dictionary:
+		for k in dc:
+			dish_cooked[k] = int(dc[k])
 	for u in data.get("upgrades", []):
 		if Catalog.UPGRADES.has(u) and not u in upgrades:
 			upgrades.append(u)
@@ -2723,7 +3055,7 @@ func _migrate_old_save(data: Dictionary) -> void:
 
 
 func _staff_saves(list: Array) -> Array:
-	return list.map(func(s): return {"id": s.data.get("id", ""), "xp": s.xp})
+	return list.map(func(s): return {"id": s.data.get("id", ""), "xp": s.xp, "perks": s.perks})
 
 
 func _load_staff(saved, hire: Callable, limit: int) -> void:
@@ -2737,6 +3069,9 @@ func _load_staff(saved, hire: Callable, limit: int) -> void:
 			break
 		if it is Dictionary:
 			list.back().set_progress(int(it.get("xp", 0)))
+			for pk in it.get("perks", []):
+				if pk in Staff.PERKS and not pk in list.back().perks:
+					list.back().perks.append(pk)
 
 
 func _notification(what: int) -> void:
@@ -2824,6 +3159,9 @@ func buy(id: String) -> void:
 		if d.id != id:
 			continue
 		if d.max or money < d.cost:
+			return
+		if id in ["chef", "waiter"] and not demo:
+			kitchen_panels.show_candidates(id, d.cost)   # choose from three candidates
 			return
 		money -= d.cost
 		match id:
@@ -3566,15 +3904,19 @@ var _status_icons := {}
 
 ## Small icons over the waiters' heads: carrying a plate, taking an order, cleaning a table.
 func _draw_staff_status() -> void:
-	for w in waiters + bussers:
+	for w in waiters + bussers + chefs:
 		var icon := ""
-		match w.state:
-			"delivering", "to_pickup":
-				icon = "cloche"
-			"to_order", "taking_order":
-				icon = "think_scribble"
-			"to_clean", "cleaning", "scrubbing", "to_scrub":
-				icon = "sparkle"
+		if w.role == "chef":
+			if w.perk_pending():
+				icon = "star_bubble"   # this chef can pick a perk (tap them)
+		else:
+			match w.state:
+				"delivering", "to_pickup":
+					icon = "cloche"
+				"to_order", "taking_order":
+					icon = "think_scribble"
+				"to_clean", "cleaning", "scrubbing", "to_scrub":
+					icon = "sparkle"
 		if icon == "":
 			continue
 		if not _status_icons.has(icon):

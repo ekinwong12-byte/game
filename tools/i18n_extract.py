@@ -73,8 +73,9 @@ def keys():
     for m in re.finditer(r'"([^"]+)"', ev.split('const FESTIVALS := ')[1].split('\n')[0]):
         add(m.group(1))
     st = (ROOT / 'scripts/staff.gd').read_text(encoding='utf-8')
-    for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', st.split('const SPEC_NAMES := {')[1].split('}')[0]):
-        add(m.group(1))
+    for const in ('SPEC_NAMES', 'PERKS'):
+        for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', st.split('const %s := {' % const)[1].split('}')[0]):
+            add(m.group(1))
     for k in ('Critic', 'A celebrity', 'Guest', 'food'):
         add(k)
     chars = json.loads((ROOT / 'assets/characters/models_catalog.json').read_text(encoding='utf-8'))['models']

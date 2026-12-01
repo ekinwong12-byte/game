@@ -63,6 +63,8 @@ Sarawak dishes  (decorate in Sarawak style to unlock more)
 sells for $%d, cooks in %.1fs
    %s style %d/%d
    (today's special, +30%)
+Mastered: +20% price, +1 star
+Mastery %d/%d
 On the menu
 Add  $%d
 Needs style
@@ -70,6 +72,11 @@ Expand the restaurant
 Open
 Locked
    (+$200/day rent)
+Kitchen layout: move stoves and stations
+level 2: 30% faster, level 3: 40% faster and one star better
++1 star
+Max
+Level %d  $%d
 Owned
 %s   Restaurant level %d   (%d / %d XP)
 Reviews
@@ -77,6 +84,19 @@ News & events
 Overall
 Style points  (6+ = +5% tips, 12+ = +10%)
 Achievements  (%d of %d)
+HIRE A CHEF
+HIRE A SERVER
+Pick one: more experienced staff cook or walk faster but cost more and earn more.
+Specialty: %s
+Head chef: cooks everything 10% faster
+All-rounder
+Wage $%d/day
+Hire  $%d
+Hired chef: 
+Hired server: 
+KITCHEN LAYOUT
+The kitchen's back wall, left to right. Tap two things to swap their places.
+Stove
 Bistro Tycoon
 Welcome back to %s! Day %d, %s
 Day 1 - %s is open!
@@ -88,6 +108,7 @@ Must be inside the dining room
 Keep the door and service spots clear
 Overlaps %s
 That would block a path or a seat
+%s reached level %d and can pick a perk: tap them!
 %s reached level %d!
 VIP arriving: 
 Too busy!
@@ -100,10 +121,13 @@ Out of %s! Tap Restock to keep cooking.
 + coffee
 + dessert
 Pan fire! Tap the stove to put it out.
+Sprinkler!
 Burnt!
 Oops!
 Fire out!
 Restocked!
+Recipe mastered: %s! +20%% price and one star better
+Cold!
 %s! More guests, and they pay +20%%
 Restaurant level %d!  +$%d%s
    %d new items to build
@@ -121,6 +145,10 @@ Staff wages
 Groceries
 Rating
 Weather
+Kitchen
+%d dishes   avg %.1f stars
+%d fires
+%d burnt
 Tomorrow: %s, %s (%s)
 Profit today:  %s$%d
 You're in debt (day %d of %d)! Get back above $0, or the bank closes your restaurant.
@@ -129,6 +157,7 @@ BANKRUPT
 Three days in debt: the bank has taken over.\nYou keep your Guestbook, achievements and restaurant level,\nbut start again in a small dining room.
 Start again
 Day %d - %s is open!
+%s: level %d
 Upgrade: 
 %s is open! More room to build and decorate.
 New on the menu: 
@@ -153,8 +182,6 @@ Upgrades
 expand & improve
 Marketing
 more guests
-Hired chef: 
-Hired server: 
 Bought: Better Stoves
 Bought: Marketing
 Less
@@ -166,7 +193,6 @@ GOAL %d of %d
 Day %d
 Served %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
 Full
-Max
 Kitchen %d%% clean
 waiting
 Out of %s!
@@ -235,12 +261,13 @@ Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close pane
 Replay tutorial hints
 Tutorial hints will show again
 New Game (erase everything)
+Pick a perk:
 %s  -  Level %d%s
   (max)
 XP %d  (%d to next level)
 Cooks %d%% faster from experience
+Today: %d dishes
 Specialty: %s (cooks them 30%% faster)
-Head chef: cooks everything 10% faster
 Walks %d%% faster from experience
 Tips today $%d
 Speed x%.2f
@@ -441,6 +468,14 @@ Charcoal Grill
 Cold Prep Counter
 Stone Oven
 Prep Station
+Heat Lamps
+Fire Sprinklers
+Extractor Hoods
+Walk-in Fridge
+Kitchen Extension
+Kitchen Porter
+Prep Cook
+Sous Chef
 Second Busser
 Copper Cookware
 Wine Cellar
@@ -526,6 +561,14 @@ grill & roast dishes cook 20% faster
 sushi, salads & cold desserts 20% faster
 baking & desserts cook 20% faster
 cooking 12% faster
+plates stay hot on the pass 3x longer
+pan fires go out by themselves
+60% fewer pan fires, 30% less mess
+the pantry holds 50% more
+a second cook at every stove
+washes up all day: the kitchen stays clean ($15/day)
+prepares ingredients: every dish 10% faster ($20/day)
+helps the busiest chef: everyone cooks 15% faster ($30/day)
 another busser for busy dining rooms
 every dish 2+ stars, cooking 10% faster
 every guest adds a $6 drink
@@ -561,7 +604,7 @@ Reach restaurant level 20
 Meet 38 different guests
 Reach a 4.9 star rating
 Exterior & Service
-Kitchen
+Kitchen staff
 Prestige
 Tables
 Walls & Floors
@@ -665,6 +708,9 @@ Host: the queue waits 20% longer
 VIP server: +25% tips from VIPs
 Sommelier: sells wine with meals
 Barista: sells coffee with meals
+Quick hands: cooks 12% faster
+Careful: never starts a pan fire
+Flair: guests pay 15% more for their dishes
 Critic
 A celebrity
 Head Chef Classic
@@ -790,7 +836,6 @@ Celebrity Chef & Host
 Head Chef
 Line Chef
 Pastry Chef
-Sous Chef
 Specialty Chef
 Prep Chef
 Beverage Chef

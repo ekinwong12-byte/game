@@ -29,6 +29,17 @@ var _second: Node3D             # waiter: a second plate in the other hand
 var tips_today := 0             # waiter: tips from the guests they served today
 var xp := 0
 var level := 1
+var stove_index := 0            # chef: which stove (Kitchen layout can move it)
+var second := false             # chef: the second cook at the stove (Kitchen Extension)
+var day_stats := {"cooked": 0, "stars": 0, "fires": 0, "burnt": 0}   # chef: today, for the summary
+var perks: Array = []           # chef: perks picked at levels 3 and 5
+var helper_kind := ""           # helper: kitchen_porter, prep_cook or sous_chef
+var _anim_t := 0.0
+var _knife: Node3D
+
+## Chef perks, one to pick at level 3 and another at level 5.
+const PERKS := {"fast": "Quick hands: cooks 12% faster", "careful": "Careful: never starts a pan fire",
+	"flair": "Flair: guests pay 15% more for their dishes"}
 
 const LEVEL_XP := [0, 10, 25, 50, 100, 170, 260, 380]   # total XP needed for levels 1-8
 const MAX_LEVEL := 5           # without the Staff Academy (Prestige upgrade): up to 8
@@ -54,12 +65,25 @@ func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
 	game = g
 	role = r
 	home = home_pos
-	base_speed = 3.6 if role == "chef" else 4.2
+	base_speed = 3.6 if role in ["chef", "helper"] else 4.2
 	setup_character(entry)
 	_apply_level()
 	position = home
 	arrived.connect(_on_arrived)
 	rotation.y = PI if role == "chef" else 0.0
+	if role == "helper":
+		rotation.y = PI if helper_kind == "kitchen_porter" else 0.0
+		set_pose("Use_Item" if helper_kind == "prep_cook" else "Interact")
+
+
+## A chef can pick a perk at level 3 and another at level 5.
+func perk_pending() -> bool:
+	return role == "chef" and ((level >= 3 and perks.size() < 1) or (level >= 5 and perks.size() < 2))
+
+
+func add_perk(p: String) -> void:
+	if perk_pending() and p in PERKS and not p in perks:
+		perks.append(p)
 
 
 func is_cooking() -> bool:
@@ -76,6 +100,7 @@ func _process(delta: float) -> void:
 		"chef": _chef_tick(delta)
 		"waiter": _waiter_tick(delta)
 		"busser": _busser_tick(delta)
+		"helper": _helper_tick(delta)
 
 
 # ---------------------------------------------------------------- chef
@@ -130,6 +155,14 @@ func _start_cooking(o: Dictionary) -> void:
 	_pan = game.make_model(tool[0])
 	game.add_child(_pan)
 	_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
+	_anim_t = 0.0
+	# the chef's move matches the tool: tossing a pan, stirring a pot, chopping on the board
+	set_pose("Use_Item" if tool[0].begins_with("pan") or tool[0] == "cuttingboard" else "Interact")
+	if tool[0] == "cuttingboard":
+		_knife = game.make_model("knife")
+		_pan.add_child(_knife)
+		_knife.position = Vector3(0.15, 0.15, 0.0)
+		_knife.rotation = Vector3(0, 0, -PI / 2)
 	if steam:
 		steam.emitting = _uses_steam
 	_chop_t = 0.0
@@ -144,13 +177,17 @@ func _cook(delta: float) -> void:
 	order = batch[0]
 	if fire:
 		_fire_left -= delta
-		if _fire_left <= 0.0:
+		if "sprinkler" in game.upgrades and _fire_left < 7.0:
+			game.on_sprinkler(fire.global_position)
+			put_out_fire(true)     # the sprinkler puts it out after a moment
+		elif _fire_left <= 0.0:
 			put_out_fire(false)   # nobody put it out: it burns out and the dish is ruined
 		return
 	if game.power_out:
 		if steam:
 			steam.emitting = false
 		return
+	_animate_tool(delta)
 	if steam and _uses_steam and not steam.emitting and cook_left > 0.0:
 		steam.emitting = true
 	if Kitchen.kind(order.dish) == "raw":
@@ -159,7 +196,7 @@ func _cook(delta: float) -> void:
 			_chop_t = 1.6
 			game.sfx_near("chop", global_position)
 	# mishap: now and then a pan catches fire (less often for experienced chefs)
-	if _uses_steam and cook_left > 0.5 and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
+	if _uses_steam and cook_left > 0.5 and not "careful" in perks and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
 		_start_fire()
 		return
 	cook_left -= delta
@@ -187,13 +224,46 @@ func _cook(delta: float) -> void:
 	for i in batch.size():
 		batch[i].slot = slots[i]
 		batch[i].quality = q
+		batch[i].flair = "flair" in perks
+	game.on_dishes_cooked(self, order.dish, batch.size(), q)
+	if _knife:
+		_knife.queue_free()
+		_knife = null
 	game.add_dirt(0.016 * batch.size())
 	carry(game.make_plate(order.dish))
 	state = "to_pass"
 	walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
 
 
+## Little motions on the stove: a pan is tossed now and then, a pot gently bubbles and turns,
+## the knife chops on the cutting board.
+func _animate_tool(delta: float) -> void:
+	if _pan == null:
+		return
+	_anim_t += delta
+	var base_y := 1.22
+	var tool: String = Kitchen.tool_for(order.dish)[0]
+	if tool.begins_with("pan"):
+		var ph := fmod(_anim_t, 1.6)
+		if ph < 0.45:
+			var k := sin(ph / 0.45 * PI)
+			_pan.position.y = base_y + 0.12 * k
+			_pan.rotation.z = -0.35 * k
+		else:
+			_pan.position.y = base_y
+			_pan.rotation.z = 0.0
+	elif tool.begins_with("pot"):
+		_pan.rotation.y += delta * 0.8
+		_pan.position.y = base_y + 0.015 * sin(_anim_t * 9.0)
+	elif _knife:
+		_knife.position.y = 0.15 + 0.1 * absf(sin(_anim_t * 7.0))
+		_knife.position.x = 0.15 + 0.08 * sin(_anim_t * 1.3)
+
+
 func _stop_cooking() -> void:
+	if _knife:
+		_knife.queue_free()
+		_knife = null
 	if _pan:
 		_pan.queue_free()
 		_pan = null
@@ -211,6 +281,7 @@ func _stop_cooking() -> void:
 func _start_fire() -> void:
 	fire = game.make_fire(Vector3(stove_x - 0.45, 1.3, game.STOVE_Z + 0.25))
 	_fire_left = 9.0
+	day_stats.fires += 1
 	if steam:
 		steam.emitting = false
 	set_pose("Idle")
@@ -228,6 +299,7 @@ func put_out_fire(tapped: bool) -> void:
 	set_pose("Interact")
 	if not tapped:
 		cook_left = cook_total
+		day_stats.burnt += 1
 		game.on_dish_burnt(self)
 
 
@@ -343,6 +415,7 @@ func _waiter_arrived() -> void:
 			if _alive(c):
 				face_toward(c.global_position)
 				c.quality = int(it.get("quality", 2))
+				c.flair = bool(it.get("flair", false))
 				c.served_by = self
 				c.serve(plate)
 				add_xp(1)
@@ -413,6 +486,27 @@ func _next_delivery() -> void:
 	walk(game.route(position, task.items[0].customer.seat.stand_waiter))
 
 
+# -------------------------------------------------------------- kitchen helpers
+## Porter: washes up at the sink (the kitchen keeps clean). Prep cook: chops at the counter by the
+## pass (every dish 10% faster, see Main.cook_time). Sous chef: walks over to help the chef with
+## the most work (everyone 15% faster).
+func _helper_tick(delta: float) -> void:
+	match helper_kind:
+		"kitchen_porter":
+			game.clean_kitchen(delta * 0.006)
+		"sous_chef":
+			_timer -= delta
+			if _timer <= 0.0 and path.is_empty():
+				_timer = randf_range(6.0, 9.0)
+				var busy: Array = game.chefs.filter(func(c): return c.state == "cooking")
+				if not busy.is_empty():
+					var c = busy.pick_random()
+					walk(game.route(position, Vector3(c.stove_x + 0.75, 0, game.STOVE_Z + 1.6)))
+	if path.is_empty() and pose == "":
+		rotation.y = PI if helper_kind != "prep_cook" else 0.0
+		set_pose("Use_Item" if helper_kind == "prep_cook" else "Interact")
+
+
 # -------------------------------------------------------------- busser
 ## A busser clears dirty tables and, when the kitchen gets messy, scrubs the dishes at the pass.
 func _busser_tick(delta: float) -> void:
@@ -465,6 +559,7 @@ func role_title() -> String:
 	match role:
 		"chef": return tr("Chef")
 		"busser": return tr("Busser")
+		"helper": return tr(Catalog.UPGRADES[helper_kind].name)
 	return tr("Server")
 
 
@@ -474,7 +569,7 @@ func max_level() -> int:
 
 ## Chefs cook 8% faster per level up to 5, then 4% per Academy level.
 func cook_mult() -> float:
-	return 1.0 - 0.08 * mini(level - 1, 4) - 0.04 * maxi(level - 5, 0)
+	return (1.0 - 0.08 * mini(level - 1, 4) - 0.04 * maxi(level - 5, 0)) * (0.88 if "fast" in perks else 1.0)
 
 
 func xp_to_next() -> int:

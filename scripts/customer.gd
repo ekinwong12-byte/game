@@ -13,6 +13,7 @@ var patience := 1.0
 var _warned := false    # shown the "running out of patience" bubble already
 var quality := 2        # stars of the dish served (1-3, from the chef)
 var extra := 0          # $ of drinks or dessert the waiter sold with the meal
+var flair := false      # cooked by a chef with the Flair perk: worth 15% more
 var served_by: Node3D   # the waiter who brought the food (gets credit for the tip)
 var _wait_order := 0.0  # how long this guest has been waiting for a waiter
 var _timer := 0.0

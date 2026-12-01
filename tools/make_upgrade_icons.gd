@@ -14,6 +14,8 @@ const JOBS := [
 	["charcoal_grill", "rb", "stove_single"], ["cold_prep", "rb", "cuttingboard"], ["stone_oven", "rb", "oven"],
 	["busser2", "rb", "dishrack"], ["copper_cookware", "rb", "pot_A"], ["wine_cellar", "pack", "shared_bar_counter"],
 	["chefs_table", "rb", "table_round_A_decorated"], ["golden_service", "rb", "menu"], ["staff_academy", "kaykit", "book_set"],
+	["extractor_hood", "rb", "extractorhood"], ["walk_in_fridge", "rb", "fridge_B"], ["kitchen_ext", "rb", "stove_multi"],
+	["kitchen_porter", "rb", "kitchencounter_sink"], ["prep_cook", "rb", "food_ingredient_carrot_chopped"], ["sous_chef", "rb", "stew_pot"],
 ]
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 var vp: SubViewport

@@ -262,6 +262,31 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 - **Mishaps** (from day 2, occasional): a pan can catch fire (tap the stove to put it out, or the
   dish burns and the rating dips) and a waiter can drop a plate (the dish is made again).
 
+## Kitchen upgrades, staff and layout
+
+- **Station levels:** the wok, steamer, charcoal grill, cold prep and stone oven go to level 3
+  (20 / 30 / 40% faster for their kind of dish; level 3 also adds a star). Price x2.5 then x5, and
+  each level needs 3 more restaurant levels.
+- **Kitchen Extension:** a second cook at every stove (on the right-hand burners): twice the chefs.
+- **Walk-in Fridge** (pantry +50%), **Extractor Hoods** (60% fewer pan fires, 30% less mess, hoods
+  over the stoves), **Fire Sprinklers** (pan fires go out by themselves after ~2 s, dish saved).
+- **Plates cool down:** a plate left on the pass for 12 s loses a star ("Cold!"); **Heat Lamps**
+  over the pass make that 36 s.
+- **Hire from three candidates:** Hire Chef / Hire Server shows three people with their
+  specialty, level (1-3), wage and price; more experienced ones cost more.
+- **Kitchen staff** (Upgrades > Kitchen staff, with daily wages): a Kitchen Porter washes up at the
+  sink (keeps the kitchen clean), a Prep Cook chops at the counter (every dish 10% faster), a Sous
+  Chef goes to help the busiest chef (everyone 15% faster).
+- **Chef perks:** at levels 3 and 5 a chef picks a perk on their card (a star bubble shows over
+  them): Quick hands (12% faster), Careful (never starts a pan fire) or Flair (guests pay 15% more).
+- **Recipe mastery:** a dish cooked 40 times is mastered: +20% price and one star better (progress
+  in the Menu).
+- **Chef report:** the day summary lists each chef's dishes, average stars, fires and burnt dishes.
+- **Cooking motions:** pans are tossed, pots turn and bubble, the knife chops on the board, and
+  the chef's pose matches the tool.
+- **Kitchen layout** (Upgrades > Kitchen): tap two things on the kitchen's back wall (stoves and
+  stations) to swap their places; chefs move with their stove.
+
 ## Waiters
 
 - **Order at the table:** seated guests wait for a waiter, who walks over and takes the order

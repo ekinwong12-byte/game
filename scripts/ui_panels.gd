@@ -36,6 +36,8 @@ var card_target: Node3D
 var card_title: Label
 var card_body: Label
 var card_train: Button
+var card_perks: VBoxContainer
+var _perk_for: Node = null
 var card_pic: TextureRect
 var book: PanelContainer
 var book_tab := "customers"
@@ -621,6 +623,11 @@ func _build_card() -> void:
 		if is_instance_valid(card_target):
 			game.train_staff(card_target))
 	vb.add_child(card_train)
+	# a chef at level 3 or 5 picks a perk here
+	card_perks = VBoxContainer.new()
+	card_perks.add_theme_constant_override("separation", 6)
+	card_perks.visible = false
+	vb.add_child(card_perks)
 
 
 func open_card(who: Node3D) -> void:
@@ -629,6 +636,34 @@ func open_card(who: Node3D) -> void:
 	card.visible = true
 	update_card()
 	game.sfx("click")
+
+
+## Perk buttons for a chef who reached level 3 or 5 and hasn't picked yet (rebuilt only when the
+## chef changes, so taps aren't lost to the card refreshing).
+func _update_perks(s) -> void:
+	var pending: bool = s.perk_pending()
+	card_perks.visible = pending
+	if not pending:
+		_perk_for = null
+		return
+	if _perk_for == s and card_perks.get_child_count() > 0:
+		return
+	_perk_for = s
+	for c in card_perks.get_children():
+		c.queue_free()
+	card_perks.add_child(game._label(tr("Pick a perk:"), 14, game.UI_ACCENT))
+	for pk in Staff.PERKS:
+		if pk in s.perks:
+			continue
+		var b: Button = game._button(tr(Staff.PERKS[pk]), Vector2(0, 38))
+		b.add_theme_font_size_override("font_size", 13)
+		b.pressed.connect(func():
+			s.add_perk(pk)
+			_perk_for = null
+			game.show_toast(tr("%s: %s") % [s.display_name(), tr(Staff.PERKS[pk])])
+			game._save_game()
+			update_card())
+		card_perks.add_child(b)
 
 
 func close_card() -> void:
@@ -652,8 +687,13 @@ func update_card() -> void:
 		lines.append(tr("%s  -  Level %d%s") % [s.role_title(), s.level, tr("  (max)") if s.level >= s.max_level() else ""])
 		if s.level < s.max_level():
 			lines.append(tr("XP %d  (%d to next level)") % [s.xp, s.xp_to_next()])
+		if s.role == "helper":
+			lines.append(tr(Catalog.UPGRADES[s.helper_kind].desc))
 		if s.role == "chef":
 			lines.append(tr("Cooks %d%% faster from experience") % int(round((1.0 - s.cook_mult()) * 100)))
+			for pk in s.perks:
+				lines.append("★ " + tr(Staff.PERKS[pk]))
+			lines.append(tr("Today: %d dishes") % s.day_stats.cooked)
 			var spec := Kitchen.specialty(s.data)
 			if spec != "":
 				lines.append(tr("Specialty: %s (cooks them 30%% faster)") % tr(Kitchen.KINDS[spec]))
@@ -668,10 +708,12 @@ func update_card() -> void:
 				lines.append(tr("Tips today $%d") % s.tips_today)
 		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))
 		var cost: int = game.train_cost(s)
-		card_train.visible = true
+		card_train.visible = s.role != "helper"
 		card_train.text = tr("Train to level %d   ($%d)") % [s.level + 1, cost] if s.level < s.max_level() else tr("Fully trained")
 		card_train.disabled = s.level >= s.max_level() or game.money < cost
+		_update_perks(s)
 	else:
+		card_perks.visible = false
 		var c: Customer = a
 		card_train.visible = false
 		lines.append(tr("%s  -  %s") % [tr("VIP") if c.party.vip else tr("Guest"), tr(String(d.get("subcategory", "")).capitalize())])
