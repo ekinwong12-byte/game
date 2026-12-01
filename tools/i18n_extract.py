@@ -69,6 +69,9 @@ def keys():
     for const in ('KINDS', 'GROUPS'):
         for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', kt.split('const %s := {' % const)[1].split('}')[0]):
             add(m.group(1))
+    ev = (ROOT / 'scripts/events.gd').read_text(encoding='utf-8')
+    for m in re.finditer(r'"([^"]+)"', ev.split('const FESTIVALS := ')[1].split('\n')[0]):
+        add(m.group(1))
     st = (ROOT / 'scripts/staff.gd').read_text(encoding='utf-8')
     for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', st.split('const SPEC_NAMES := {')[1].split('}')[0]):
         add(m.group(1))

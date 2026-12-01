@@ -12,6 +12,8 @@ const JOBS := [
 	["espresso", "pack", "shared_espresso_machine"], ["prep", "pack", "shared_prep_station"],
 	["busser", "rb", "dishrack_plates"], ["wok", "rb", "pan_006"], ["steamer", "rb", "pot_large"],
 	["charcoal_grill", "rb", "stove_single"], ["cold_prep", "rb", "cuttingboard"], ["stone_oven", "rb", "oven"],
+	["busser2", "rb", "dishrack"], ["copper_cookware", "rb", "pot_A"], ["wine_cellar", "pack", "shared_bar_counter"],
+	["chefs_table", "rb", "table_round_A_decorated"], ["golden_service", "rb", "menu"], ["staff_academy", "kaykit", "book_set"],
 ]
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 var vp: SubViewport

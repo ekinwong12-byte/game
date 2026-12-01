@@ -46,6 +46,10 @@ Health inspection in 30 seconds! Keep every table clean.
 Power cut! The stoves are off for a moment.
 Power's back on!
 A tour bus just pulled up!
+%s festival! Big crowds and generous tips for a while.
+The festival crowd is winding down.
+A wedding party is on its way! Every guest brings a $60 gift.
+Restaurant awards: three judges are coming to taste!
 Inspection: the kitchen is messy. Fined $%d.
 Inspection passed: spotless! +$120
 Inspection: dirty tables %d. Fined $%d.
@@ -152,8 +156,7 @@ Hired server:
 Bought: Better Stoves
 Bought: Marketing
 Music: On
-GOALS COMPLETE
-You're a restaurant legend!
+MASTER GOAL %d
 GOAL %d of %d
 %s      Reward: $%d
 Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
@@ -408,6 +411,12 @@ Charcoal Grill
 Cold Prep Counter
 Stone Oven
 Prep Station
+Second Busser
+Copper Cookware
+Wine Cellar
+Chef's Table
+Golden Service
+Staff Academy
 West Wing
 Grand Hall
 Garden Terrace
@@ -487,6 +496,12 @@ grill & roast dishes cook 20% faster
 sushi, salads & cold desserts 20% faster
 baking & desserts cook 20% faster
 cooking 12% faster
+another busser for busy dining rooms
+every dish 2+ stars, cooking 10% faster
+every guest adds a $6 drink
+VIP parties come twice as often
++20% tips from every guest
+staff can train up to level 8
 +8 m dining room, +2 stoves, +2 server spots
 +8 m more dining room, +2 stoves, +2 server spots
 open-air terrace through a side door (needs the Grand Hall)
@@ -517,6 +532,7 @@ Meet 38 different guests
 Reach a 4.9 star rating
 Exterior & Service
 Kitchen
+Prestige
 Tables
 Walls & Floors
 Burger
@@ -560,6 +576,9 @@ Train a staff member to level 5
 Meet 40 different guests
 Earn $2,500 in one day
 Reach restaurant level 12
+Master goal: earn $%d in one day
+Master goal: serve %d guests in total
+Master goal: serve %d VIP parties
 Welcome! Guests come in through the door on the right. Your chef cooks and your server brings the food.
 Every guest pays and tips. Faster service means bigger tips and a better star rating.
 A queue is forming outside! Open Build and add another table to seat more guests.
@@ -610,6 +629,11 @@ Noodles & rice
 Meat & fish
 Fresh produce
 Baking & sweets
+Gawai Dayak
+Hari Raya
+Chinese New Year
+Deepavali
+Christmas
 Runner: walks 25% faster
 Host: the queue waits 20% longer
 VIP server: +25% tips from VIPs

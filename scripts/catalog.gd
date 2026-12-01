@@ -208,6 +208,12 @@ const UPGRADES := {
 	"cold_prep": {"name": "Cold Prep Counter", "cat": "Kitchen", "desc": "sushi, salads & cold desserts 20% faster", "cost": 360, "level": 5, "ambience": 0},
 	"stone_oven": {"name": "Stone Oven", "cat": "Kitchen", "desc": "baking & desserts cook 20% faster", "cost": 450, "level": 5, "ambience": 0},
 	"prep": {"name": "Prep Station", "cat": "Kitchen", "desc": "cooking 12% faster", "cost": 560, "level": 4, "ambience": 0},
+	"busser2": {"name": "Second Busser", "cat": "Kitchen", "desc": "another busser for busy dining rooms", "cost": 900, "level": 8, "ambience": 0},
+	"copper_cookware": {"name": "Copper Cookware", "cat": "Prestige", "desc": "every dish 2+ stars, cooking 10% faster", "cost": 4000, "level": 10, "ambience": 0},
+	"wine_cellar": {"name": "Wine Cellar", "cat": "Prestige", "desc": "every guest adds a $6 drink", "cost": 6000, "level": 12, "ambience": 1},
+	"chefs_table": {"name": "Chef's Table", "cat": "Prestige", "desc": "VIP parties come twice as often", "cost": 8000, "level": 14, "ambience": 1},
+	"golden_service": {"name": "Golden Service", "cat": "Prestige", "desc": "+20% tips from every guest", "cost": 12000, "level": 16, "ambience": 0},
+	"staff_academy": {"name": "Staff Academy", "cat": "Prestige", "desc": "staff can train up to level 8", "cost": 15000, "level": 18, "ambience": 0},
 }
 
 ## Each expansion pushes the west wall out (and widens the kitchen).

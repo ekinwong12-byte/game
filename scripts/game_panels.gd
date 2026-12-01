@@ -203,7 +203,7 @@ func _refresh_upgrades() -> void:
 		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
 		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
 			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
-	for cat in ["Exterior & Service", "Kitchen"]:
+	for cat in ["Exterior & Service", "Kitchen", "Prestige"]:
 		_section(upgrades_list, tr(cat))
 		for id in Catalog.UPGRADES:
 			var u: Dictionary = Catalog.UPGRADES[id]

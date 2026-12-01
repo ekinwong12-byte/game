@@ -33,3 +33,29 @@ const LIST := [
 	{"kind": "level", "target": 12, "reward": 1500, "text": "Reach restaurant level 12"},
 	{"kind": "expansion", "target": 3, "reward": 2000, "text": "Open the Garden Terrace"},
 ]
+
+
+## After the ladder: endless master goals, taking turns between a big day, total guests and
+## VIP parties, each a step harder than the last.
+static func goal(i: int) -> Dictionary:
+	if i < LIST.size():
+		return LIST[i]
+	var k := i - LIST.size()
+	var step := k / 3
+	match k % 3:
+		0:
+			var t := 4000 + 2000 * step
+			return {"kind": "day_earn", "target": t, "reward": 1500 + 500 * step, "text": "Master goal: earn $%d in one day", "arg": t}
+		1:
+			var t := 1000 * (step + 1)
+			return {"kind": "served", "target": t, "reward": 1200 + 400 * step, "text": "Master goal: serve %d guests in total", "arg": t}
+	var t := 20 + 15 * step
+	return {"kind": "vips", "target": t, "reward": 1500 + 500 * step, "text": "Master goal: serve %d VIP parties", "arg": t}
+
+
+static func is_master(i: int) -> bool:
+	return i >= LIST.size()
+
+
+static func text(g: Dictionary) -> String:
+	return TranslationServer.translate(g.text) % g.arg if g.has("arg") else TranslationServer.translate(g.text)

@@ -3,8 +3,11 @@ extends Node
 ## Random daily events from day 2 on: a food critic, a health inspection, a celebrity
 ## with fans, a power cut and a tour bus. One or two happen at random times each day.
 
-const KINDS := ["critic", "inspector", "celebrity", "power_cut", "bus_tour"]
-const WEIGHTS := [3.0, 2.0, 2.0, 1.5, 2.0]
+const KINDS := ["critic", "inspector", "celebrity", "power_cut", "bus_tour", "festival", "wedding", "judges"]
+const WEIGHTS := [3.0, 2.0, 2.0, 1.5, 2.0, 2.5, 2.0, 1.5]
+## Late-game events (restaurant level 10+): a festival rush, a wedding party, a panel of judges.
+const LATE := ["festival", "wedding", "judges"]
+const FESTIVALS := ["Gawai Dayak", "Hari Raya", "Chinese New Year", "Deepavali", "Christmas"]
 
 var game
 var _planned: Array = []        # [{"at": day_clock seconds, "kind": String}]
@@ -45,12 +48,16 @@ func _plan_day() -> void:
 
 
 func _pick_kind() -> String:
+	var late: bool = game.level >= 10
 	var total := 0.0
-	for w in WEIGHTS:
-		total += w
+	for i in KINDS.size():
+		if late or not KINDS[i] in LATE:
+			total += WEIGHTS[i] * (1.5 if late and KINDS[i] in LATE else 1.0)
 	var r := randf() * total
 	for i in KINDS.size():
-		r -= WEIGHTS[i]
+		if not late and KINDS[i] in LATE:
+			continue
+		r -= WEIGHTS[i] * (1.5 if late and KINDS[i] in LATE else 1.0)
 		if r <= 0.0:
 			return KINDS[i]
 	return KINDS[0]
@@ -89,6 +96,28 @@ func start(kind: String) -> void:
 			game.event_banner(tr("A tour bus just pulled up!"))
 			for i in 3:
 				_after(i * 2.5, func(): game.spawn_party(4, false))
+		"festival":
+			game.event_banner(tr("%s festival! Big crowds and generous tips for a while.") % tr(FESTIVALS.pick_random()))
+			game.event_spawn_mult = 0.5
+			game.event_tip_mult = 1.5
+			_after(75.0, func():
+				game.event_spawn_mult = 1.0
+				game.event_tip_mult = 1.0
+				game.show_toast(tr("The festival crowd is winding down.")))
+		"wedding":
+			game.event_banner(tr("A wedding party is on its way! Every guest brings a $60 gift."))
+			var seats := 1
+			for t in game.tables:
+				seats = maxi(seats, t.seats.size())
+			var n := mini(4, seats)   # parties that fit the biggest table
+			for i in 3:
+				_after(i * 3.0, func():
+					var p: Party = game.spawn_party(n, true)
+					p.tag = "wedding")
+		"judges":
+			game.event_banner(tr("Restaurant awards: three judges are coming to taste!"))
+			for i in 3:
+				_after(i * 4.0, func(): start("critic"))
 
 
 func _inspect() -> void:

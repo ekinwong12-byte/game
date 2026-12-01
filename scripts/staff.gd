@@ -30,8 +30,8 @@ var tips_today := 0             # waiter: tips from the guests they served today
 var xp := 0
 var level := 1
 
-const LEVEL_XP := [0, 10, 25, 50, 100]   # total XP needed for levels 1-5
-const MAX_LEVEL := 5
+const LEVEL_XP := [0, 10, 25, 50, 100, 170, 260, 380]   # total XP needed for levels 1-8
+const MAX_LEVEL := 5           # without the Staff Academy (Prestige upgrade): up to 8
 const SECOND_PLATE := Vector3(0.35, 1.25, 0.4)
 
 ## Waitstaff specialties (from the character's role):
@@ -448,7 +448,7 @@ func _busser_arrived() -> void:
 		"to_clean":
 			face_toward(task.table.center)
 			state = "cleaning"
-			_timer = game.clean_time() * 0.8
+			_timer = game.clean_time() * 0.6
 			set_pose("PickUp", false)
 		"to_scrub":
 			rotation.y = PI
@@ -468,18 +468,23 @@ func role_title() -> String:
 	return tr("Server")
 
 
+func max_level() -> int:
+	return 8 if game and "staff_academy" in game.upgrades else MAX_LEVEL
+
+
+## Chefs cook 8% faster per level up to 5, then 4% per Academy level.
 func cook_mult() -> float:
-	return 1.0 - 0.08 * (level - 1)
+	return 1.0 - 0.08 * mini(level - 1, 4) - 0.04 * maxi(level - 5, 0)
 
 
 func xp_to_next() -> int:
-	return LEVEL_XP[level] - xp if level < MAX_LEVEL else 0
+	return LEVEL_XP[level] - xp if level < max_level() else 0
 
 
 func add_xp(amount: int) -> void:
 	xp += amount
 	var leveled := false
-	while level < MAX_LEVEL and xp >= LEVEL_XP[level]:
+	while level < max_level() and xp >= LEVEL_XP[level]:
 		level += 1
 		leveled = true
 	if leveled:
@@ -490,7 +495,7 @@ func add_xp(amount: int) -> void:
 
 func set_progress(saved_xp: int) -> void:
 	xp = saved_xp
-	while level < MAX_LEVEL and xp >= LEVEL_XP[level]:
+	while level < max_level() and xp >= LEVEL_XP[level]:
 		level += 1
 	_apply_level()
 

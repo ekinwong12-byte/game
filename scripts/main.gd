@@ -42,7 +42,7 @@ const OPEN_HOUR := 7.0
 const CLOSE_HOUR := 23.0
 const AUTOSAVE_EVERY := 10.0
 const VIP_MULT := 2.2
-const TRAIN_COST := [0, 100, 200, 350, 550]
+const TRAIN_COST := [0, 100, 200, 350, 550, 1500, 2500, 4000]   # (levels 6-8 need the Staff Academy)
 const BANKRUPT_DAYS := 3
 const SELL_REFUND := 0.75
 
@@ -109,6 +109,7 @@ var spawn_timer := 2.0
 var demo := false
 var factory: BistroCharacterFactory
 var event_spawn_mult := 1.0
+var event_tip_mult := 1.0        # festivals: guests tip more
 var power_out := false
 var _power_dim := 0.0   # 0 = lights normal, 1 = fully dimmed by a power cut (eased in and out)
 var events: EventDirector
@@ -1002,12 +1003,12 @@ func hire_chef(model_id := "") -> bool:
 
 
 ## The busser (Upgrades > Kitchen): one of the runners or servers, based at the end of the pass.
-func _hire_busser() -> void:
+func _hire_busser(home_pos := Vector3(4.6, 0, PASS_Z + 1.3)) -> void:
 	var pool := factory.entries("waitstaff").filter(func(e): return e.get("subcategory", "") == "runner")
 	var entry: Dictionary = pool.pick_random() if not pool.is_empty() else factory.pick_entry("waitstaff", false, _staff_ids(waiters))
 	var b := Staff.new()
 	add_child(b)
-	b.begin(self, "busser", Vector3(4.6, 0, PASS_Z + 1.3), entry)
+	b.begin(self, "busser", home_pos, entry)
 	bussers.append(b)
 
 
@@ -1039,7 +1040,7 @@ func train_cost(s: Staff) -> int:
 
 
 func train_staff(s: Staff) -> void:
-	if s.level >= Staff.MAX_LEVEL or money < train_cost(s):
+	if s.level >= s.max_level() or money < train_cost(s):
 		return
 	money -= train_cost(s)
 	s.add_xp(Staff.LEVEL_XP[s.level] - s.xp)
@@ -1188,7 +1189,8 @@ func _spawn_party() -> void:
 	if biggest >= 6 and randf() < 0.08:
 		n = randi_range(5, 6)
 	n = mini(n, maxi(biggest, 1))
-	spawn_party(n, n <= 2 and randf() < 0.12 and day + served_total > 3)
+	var vip_chance := 0.24 if "chefs_table" in upgrades else 0.12
+	spawn_party(n, n <= 2 and randf() < vip_chance and day + served_total > 3)
 
 
 func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
@@ -1304,6 +1306,8 @@ func member_finished(c: Customer) -> void:
 			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
 		if "espresso" in upgrades:
 			price += 4
+		if "wine_cellar" in upgrades:
+			price += 6
 		price += m.extra                       # drinks / dessert the waiter sold
 		# tip: service speed, dish stars (1-3), the waiter's experience; VIP servers charm VIPs
 		var q_mult: float = [0.85, 1.0, 1.25][clampi(m.quality, 1, 3) - 1]
@@ -1314,7 +1318,8 @@ func member_finished(c: Customer) -> void:
 			if p.vip and Staff.waiter_specialty(server.data) == "vip":
 				w_mult += 0.25
 		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * q_mult * w_mult
-			* (1.0 + 0.03 * mini(ambience(), 40) + bonus) * weather.effect("tips")))
+			* (1.0 + 0.03 * mini(ambience(), 40) + bonus) * weather.effect("tips")
+			* (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult))
 		total += price + tip
 		tips += tip
 		if is_instance_valid(server):
@@ -1345,6 +1350,11 @@ func member_finished(c: Customer) -> void:
 		else:
 			rating = clampf(rating - 0.2, 1.0, 5.0)
 			event_banner(tr("The critic found it a bit slow. Mixed review."))
+	if p.tag == "wedding":
+		var gift := 60 * p.size()
+		money += gift
+		total += gift
+		stats.wedding_guests = int(stats.get("wedding_guests", 0)) + p.size()
 	today.tips += tips
 	today.served += p.size()
 	if p.vip:
@@ -1356,8 +1366,8 @@ func member_finished(c: Customer) -> void:
 	for m in p.members:
 		avg_stars += m.quality
 	avg_stars = int(round(float(avg_stars) / p.size()))
-	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total + "  " + "★".repeat(avg_stars),
-		Color("ffd34d"), 1.2 if p.vip else 1.0)
+	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total + ("  ★★★" if avg_stars >= 3 else ""),
+		Color("ffd34d"), 0.8 if p.vip else 0.65)
 	_bounce_money()
 	sfx("coin")
 	_vacate(p, p.members)
@@ -1521,7 +1531,8 @@ func _warn_stock(group: String) -> void:
 ## Stars for a dish this chef just finished.
 func dish_quality(chef, dish: String) -> int:
 	var spec := Kitchen.specialty(chef.data)
-	return Kitchen.quality(chef.level, spec != "" and spec == Kitchen.kind(dish), kitchen_dirt)
+	var q := Kitchen.quality(chef.level, spec != "" and spec == Kitchen.kind(dish), kitchen_dirt)
+	return maxi(q, 2) if "copper_cookware" in upgrades else q
 
 
 # --------------------------------------------------------------- kitchen cleanliness
@@ -1816,7 +1827,8 @@ func _update_pantry() -> void:
 
 
 func cook_time(dish: String) -> float:
-	var t: float = DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0)
+	var t: float = DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0) \
+		* (0.9 if "copper_cookware" in upgrades else 1.0)
 	var k := Kitchen.kind(dish)
 	for st in Kitchen.STATIONS:
 		if st in upgrades and (Kitchen.STATIONS[st] == k or (st == "cold_prep" and k == "cold")):
@@ -2021,15 +2033,13 @@ func goal_progress(kind: String) -> float:
 
 
 func _check_goals() -> void:
-	if goal_index >= Goals.LIST.size():
-		return
-	var g: Dictionary = Goals.LIST[goal_index]
+	var g: Dictionary = Goals.goal(goal_index)
 	if goal_progress(g.kind) < g.target:
 		return
 	money += g.reward
 	goal_index += 1
 	add_xp(25)
-	show_toast(tr("Goal complete: %s   +$%d") % [tr(g.text), g.reward])
+	show_toast(tr("Goal complete: %s   +$%d") % [Goals.text(g), g.reward])
 	sfx("register")
 	_bounce_money()
 	_save_game()
@@ -2291,6 +2301,9 @@ func _build_upgrade(id: String) -> void:
 		"busser":
 			if bussers.is_empty():
 				_hire_busser()
+		"busser2":
+			if bussers.size() < 2:
+				_hire_busser(Vector3(-4.6, 0, PASS_Z + 1.3))
 		"wok", "steamer", "charcoal_grill", "stone_oven", "cold_prep":
 			nodes = _build_station(id)
 	upgrade_nodes[id] = nodes
@@ -2940,16 +2953,13 @@ func _build_goal_widget() -> void:
 
 
 func _refresh_goal_widget() -> void:
-	if goal_index >= Goals.LIST.size():
-		goal_title.text = tr("GOALS COMPLETE")
-		goal_text.text = tr("You're a restaurant legend!")
-		goal_bar.value = 100
-		goal_reward.text = ""
-		return
-	var g: Dictionary = Goals.LIST[goal_index]
+	var g: Dictionary = Goals.goal(goal_index)
 	var prog := goal_progress(g.kind)
-	goal_title.text = tr("GOAL %d of %d") % [goal_index + 1, Goals.LIST.size()]
-	goal_text.text = tr(g.text)
+	if Goals.is_master(goal_index):
+		goal_title.text = tr("MASTER GOAL %d") % (goal_index - Goals.LIST.size() + 1)
+	else:
+		goal_title.text = tr("GOAL %d of %d") % [goal_index + 1, Goals.LIST.size()]
+	goal_text.text = Goals.text(g)
 	goal_bar.value = clampf(prog / float(g.target), 0.0, 1.0) * 100.0
 	var shown := ("%.1f / %.1f" % [prog, g.target]) if g.kind == "rating" else ("%d / %d" % [int(prog), int(g.target)])
 	goal_reward.text = tr("%s      Reward: $%d") % [shown, g.reward]
@@ -3066,7 +3076,12 @@ func _draw_overlay() -> void:
 			var r := Rect2(p.x - w / 2, p.y, w, 8)
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
 			overlay.draw_rect(Rect2(r.position, Vector2(w * (1.0 - ch.cook_left / ch.cook_total), 8)), Color("ffb03a"))
-			overlay.draw_string(font, p + Vector2(-w / 2, -6), tr(DISHES[ch.order.dish].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+			# the dish name on a dark tag so it reads against the wall tiles
+			var label: String = tr(DISHES[ch.order.dish].name)
+			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var tag := Rect2(p.x - tw / 2 - 4, p.y - 19, tw + 8, 16)
+			overlay.draw_rect(tag, Color(0.1, 0.07, 0.05, 0.78))
+			overlay.draw_string(font, Vector2(tag.position.x + 4, tag.position.y + 12), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
 ## Order tickets above the pass: first the dishes on the stove (with a progress bar), then the
@@ -3083,8 +3098,9 @@ func _draw_tickets(font: Font) -> void:
 	var waiting := orders.filter(_order_alive)
 	waiting.sort_custom(func(a, b): return order_urgency(a.customer) < order_urgency(b.customer))
 	var tickets: Array = cooking + waiting.map(func(o): return [o, -1.0])
-	var centre := camera.unproject_position(Vector3(0, 3.2, PASS_Z))
-	var size := 46.0 * _touch_scale()
+	# on the back wall above the stoves (clear of the chefs), smaller when zoomed out
+	var centre := camera.unproject_position(Vector3(0, 3.4, STOVE_Z - 0.9))
+	var size := 40.0 * _touch_scale() * clampf(1.0 / maxf(camera.zoom, 0.01), 0.6, 1.15)
 	var gap := 5.0
 	var shown := mini(tickets.size(), 8)
 	var x0 := centre.x - (shown * (size + gap)) * 0.5
@@ -3127,12 +3143,19 @@ func _draw_tickets(font: Font) -> void:
 		notes.append([tr("Waiters busy!"), Color("ffd166")])
 	if kitchen_dirt > 0.6:
 		notes.append([tr("Messy kitchen!"), Color("ff8a7a")])
-	var y := centre.y - size - 10.0
+	# all warnings on one line just above the tickets (stacking them ran into the top buttons)
+	if notes.is_empty():
+		return
+	var y := centre.y - (size + 10.0 if not tickets.is_empty() else 0.0)
+	var gap_w := 14.0
+	var total := -gap_w
 	for n in notes:
-		var tw := font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		overlay.draw_rect(Rect2(centre.x - tw / 2 - 6, y - 15, tw + 12, 20), Color(0.1, 0.07, 0.05, 0.75))
-		overlay.draw_string(font, Vector2(centre.x - tw / 2, y), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, n[1])
-		y -= 24.0
+		total += font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + gap_w
+	var x := centre.x - total / 2
+	overlay.draw_rect(Rect2(x - 8, y - 16, total + 16, 22), Color(0.1, 0.07, 0.05, 0.78))
+	for n in notes:
+		overlay.draw_string(font, Vector2(x, y), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, n[1])
+		x += font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + gap_w
 
 
 var _status_icons := {}
@@ -3199,8 +3222,8 @@ func popup_text(pos: Vector3, text: String, color: Color, size_mult := 1.0) -> v
 	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.font_size = int(72 * size_mult)
-	l.outline_size = 18
+	l.font_size = int(60 * size_mult)
+	l.outline_size = int(14 * size_mult) + 4
 	l.pixel_size = 0.012
 	l.modulate = color
 	l.outline_modulate = Color(0.1, 0.05, 0.02)

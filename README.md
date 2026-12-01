@@ -279,6 +279,20 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   their tips today.
 - **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
 
+## Late game
+
+- **Prestige upgrades** (Upgrades > Prestige, level 10+): Copper Cookware (every dish 2+ stars,
+  10% faster cooking), Wine Cellar (+$6 drink per guest), Chef's Table (twice as many VIPs),
+  Golden Service (+20% tips) and Staff Academy (train staff up to level 8). Plus a Second Busser
+  (level 8) for big dining rooms.
+- **Master goals** after the 29-goal ladder, endless and getting harder: a big day's earnings,
+  total guests served and VIP parties, in turn.
+- **Late-game events** (level 10+): a festival rush (Gawai Dayak, Hari Raya, Chinese New Year,
+  Deepavali, Christmas: twice the guests and +50% tips for a while), a wedding party (three VIP
+  parties, every guest brings a $60 gift) and an awards panel of three judges.
+- Order tickets sit on the wall above the stoves (smaller when zoomed out), with all warnings on
+  one line above them; money popups are smaller and show stars only for 3-star meals.
+
 ## Sarawak style
 
 A sixth decorating style from Sarawak, Malaysia (Build > **Sarawak**): 63 hand-drawn pieces

@@ -522,8 +522,8 @@ func update_card() -> void:
 	var lines: Array = []
 	if a is Staff:
 		var s: Staff = a
-		lines.append(tr("%s  -  Level %d%s") % [s.role_title(), s.level, tr("  (max)") if s.level >= Staff.MAX_LEVEL else ""])
-		if s.level < Staff.MAX_LEVEL:
+		lines.append(tr("%s  -  Level %d%s") % [s.role_title(), s.level, tr("  (max)") if s.level >= s.max_level() else ""])
+		if s.level < s.max_level():
 			lines.append(tr("XP %d  (%d to next level)") % [s.xp, s.xp_to_next()])
 		if s.role == "chef":
 			lines.append(tr("Cooks %d%% faster from experience") % int(round((1.0 - s.cook_mult()) * 100)))
@@ -542,8 +542,8 @@ func update_card() -> void:
 		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))
 		var cost: int = game.train_cost(s)
 		card_train.visible = true
-		card_train.text = tr("Train to level %d   ($%d)") % [s.level + 1, cost] if s.level < Staff.MAX_LEVEL else tr("Fully trained")
-		card_train.disabled = s.level >= Staff.MAX_LEVEL or game.money < cost
+		card_train.text = tr("Train to level %d   ($%d)") % [s.level + 1, cost] if s.level < s.max_level() else tr("Fully trained")
+		card_train.disabled = s.level >= s.max_level() or game.money < cost
 	else:
 		var c: Customer = a
 		card_train.visible = false
