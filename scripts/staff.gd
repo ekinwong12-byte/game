@@ -175,8 +175,7 @@ func _cook(delta: float) -> void:
 	if slots.size() < batch.size():
 		for s in slots:
 			game.pass_used[s] = false
-		cook_left = 0.0           # wait for space on the pass
-		game.pass_blocked = true
+		cook_left = 0.0           # wait for space on the pass ("Pass full!" shows meanwhile)
 		set_pose("Idle")
 		return
 	if _pan:

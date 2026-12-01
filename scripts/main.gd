@@ -93,7 +93,6 @@ var orders: Array = []
 var stock := {}                       # pantry portions per ingredient group (see Kitchen.GROUPS)
 var market := {}                      # today's price per portion, per group
 var kitchen_dirt := 0.0               # 0 = spotless .. 1 = filthy (slows chefs, costs a star)
-var pass_blocked := false
 var bussers: Array = []
 var _sfx_ms := {}
 var _pass_wait := {}                  # plate node -> time it has waited on the pass
@@ -1843,6 +1842,12 @@ func _pass_layout() -> Array:
 	return tables_x
 
 
+## "Pass full!": a chef has a finished dish and nowhere to put it. Checked live every frame, so
+## the warning goes away as soon as a waiter takes a plate.
+func pass_full() -> bool:
+	return chefs.any(func(c): return c.state == "cooking" and c.cook_left <= 0.0 and c.fire == null)
+
+
 ## Reserves the free plate spot nearest to `near_x` (the chef's stove), or -1 if the pass is full.
 func reserve_pass_slot(near_x := 0.0) -> int:
 	var best := -1
@@ -3116,7 +3121,7 @@ func _draw_tickets(font: Font) -> void:
 			empty.append(tr(Kitchen.GROUPS[g]))
 	if not empty.is_empty():
 		notes.append([tr("Out of %s!") % ", ".join(empty), Color("ff8a7a")])
-	if not pass_used.is_empty() and pass_used.all(func(u): return u) or pass_blocked:
+	if pass_full():
 		notes.append([tr("Pass full!"), Color("ffb03a")])
 	if pass_items.any(func(it): return _time - float(it.get("since", _time)) > 12.0):
 		notes.append([tr("Waiters busy!"), Color("ffd166")])
