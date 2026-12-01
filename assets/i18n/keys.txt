@@ -219,7 +219,9 @@ Medium
 High
 Auto picks the best look for this device. Choose Low if your phone gets hot.
 Frame rate
-Auto: 30 on phones and tablets, 60 on computers. 60 is smoother but uses more battery and warms the phone.
+Resolution
+3D picture: %s
+60 fps and higher resolutions look smoother but use more battery and warm the phone. Menus always stay sharp.
 UI size
 Restaurant name
 Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them

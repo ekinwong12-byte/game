@@ -228,7 +228,6 @@ func _ready() -> void:
 	add_child(weather)
 	weather.setup(self)
 	perf.set_mode(ui.quality_mode)
-	print("Performance: %s, preset %d, 3D scale %.2f of %s, %d fps cap" % [perf.describe(), perf.quality, get_viewport().scaling_3d_scale, str(get_window().size), Engine.max_fps])
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
@@ -303,19 +302,12 @@ func set_quality(q: int) -> void:
 	# 30 fps is plenty for a tycoon game and halves the work a phone does every second
 	Engine.max_fps = target_fps()
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = [0.6, 0.8, 1.0][quality] if perf == null else perf.fit_scale([0.6, 0.8, 1.0][quality])
+	vp.scaling_3d_scale = [0.6, 0.8, 1.0][quality] if perf == null else perf.final_scale([0.6, 0.8, 1.0][quality])
 	anim_hz = 15 if quality == 0 else 0
-	var phone := is_mobile() or DisplayServer.is_touchscreen_available()
-	vp.msaa_3d = (Viewport.MSAA_2X if phone else Viewport.MSAA_4X) if quality == 2 else Viewport.MSAA_DISABLED   # High: smooth edges
+	vp.msaa_3d = Viewport.MSAA_4X if quality == 2 else Viewport.MSAA_DISABLED   # High: smooth edges
 	sun.shadow_enabled = quality > 0
 	if visuals:
 		visuals.set_quality(quality)
-	# phones: the street and buildings outside don't cast shadows (on a phone that halves the
-	# shadow work), and the shadow map covers less ground
-	sun.directional_shadow_max_distance = 55.0 if phone else 90.0
-	if neighborhood:
-		for gi in neighborhood.find_children("*", "GeometryInstance3D", true, false):
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if phone else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for g in _glows:
 		if g.has("light") and g.get("decor", false):
 			g.light.shadow_enabled = false
@@ -325,15 +317,13 @@ func set_quality(q: int) -> void:
 		weather.snow.amount = [160, 420, 900][quality]
 
 
-## Phones and tablets: 30 fps on every setting (a tycoon game looks the same, and the phone does
-## half the work, so it stays cool). Computers: 30 / 60 / unlimited.
 func target_fps() -> int:
 	if fps_choice == 1:
 		return 30
 	if fps_choice == 2:
 		return 60
 	var phone := is_mobile() or DisplayServer.is_touchscreen_available()
-	return 30 if phone else [30, 60, 0][quality]
+	return ([30, 30, 60] if phone else [30, 60, 0])[quality]
 
 
 ## Settings > Frame rate: 0 Auto (30 on phones), 1 = 30, 2 = 60.
@@ -350,8 +340,7 @@ func set_low_graphics(on: bool) -> void:
 
 
 func is_mobile() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios") \
-		or OS.has_environment("BISTRO_PHONE")   # (lets tests check the phone settings on a computer)
+	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
 
 
 func demo_title_hold() -> bool:

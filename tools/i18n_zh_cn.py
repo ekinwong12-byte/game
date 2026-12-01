@@ -852,6 +852,9 @@ ZH = {
     "Save code": "存档代码",
     "Play on another phone or computer: export your save here and import it there, or copy the save code.": "想在另一部手机或电脑上玩：在这里导出存档，再到那边导入，或复制存档代码。",
     "Choose save file": "选择存档文件",
+    "Resolution": "分辨率",
+    "3D picture: %s": "3D 画面：%s",
+    "60 fps and higher resolutions look smoother but use more battery and warm the phone. Menus always stay sharp.": "60 帧和更高分辨率更流畅清晰，但更耗电，手机也更容易发热。菜单文字始终清晰。",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

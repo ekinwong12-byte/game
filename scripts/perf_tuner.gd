@@ -97,24 +97,34 @@ func _apply(q: int, s: float) -> void:
 
 func _set_scale(s: float) -> void:
 	scale = clampf(s, SCALE_MIN, scale_cap)
-	game.get_viewport().scaling_3d_scale = fit_scale(scale)
+	game.get_viewport().scaling_3d_scale = final_scale(scale)
 
 
-## Phone and tablet screens are very sharp (a 2000 x 1250 tablet has 2.5 million pixels): drawing
-## the 3D scene at that size is what heats them up. On phones the 3D picture is capped at a pixel
-## budget (Low 0.6, Medium 0.9, High 1.3 million) and scaled up; the menus stay sharp.
-const PHONE_PIXELS := [600000.0, 900000.0, 1300000.0]
+## Settings > Resolution: 0 Auto (the Graphics setting decides), or the 3D picture's height
+## (720p / 900p / 1080p, never more than the screen itself). Menus always stay sharp.
+const RES_HEIGHTS := [0, 720, 900, 1080]
+var res_choice := 0
 
 
-func fit_scale(s: float) -> float:
-	if game == null or not is_phone():
+func set_resolution(i: int) -> void:
+	res_choice = clampi(i, 0, RES_HEIGHTS.size() - 1)
+	_samples.clear()
+	_set_scale(scale)
+
+
+func final_scale(s: float) -> float:
+	if res_choice == 0 or game == null:
 		return s
 	var px: Vector2 = Vector2(game.get_window().size)
-	var total := px.x * px.y
-	if total <= 0.0:
+	var lines := minf(px.x, px.y)        # the short side: 1080p = 1080 lines in landscape
+	if lines <= 0.0:
 		return s
-	var budget: float = PHONE_PIXELS[clampi(quality, 0, 2)]
-	return clampf(minf(s, sqrt(budget / total)), 0.35, 1.0)
+	return clampf(float(RES_HEIGHTS[res_choice]) / lines, 0.25, 1.0)
+
+
+func resolution_text() -> String:
+	var px: Vector2 = Vector2(game.get_window().size) * float(game.get_viewport().scaling_3d_scale)
+	return "%d x %d" % [int(px.x), int(px.y)]
 
 
 func describe() -> String:
@@ -123,7 +133,7 @@ func describe() -> String:
 
 ## Auto mode: adapt the 3D resolution (and if needed the preset) to the measured frame rate.
 func _process(delta: float) -> void:
-	if mode != 0 or game == null:
+	if mode != 0 or game == null or res_choice != 0:
 		return
 	# only judge while the game is actually running (not paused / idle-throttled / in menus)
 	if Engine.time_scale == 0.0 or game.get_tree().paused or Engine.max_fps != game.target_fps():

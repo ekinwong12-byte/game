@@ -275,7 +275,13 @@ func _build_settings() -> void:
 		game.set_fps_choice(i)
 		settings.set_value("video", "fps", i)
 		_save_settings())
-	var fps_hint: Label = game._label(tr("Auto: 30 on phones and tablets, 60 on computers. 60 is smoother but uses more battery and warms the phone."), 13, Color(0.85, 0.8, 0.72))
+	game.perf.set_resolution(int(settings.get_value("video", "resolution", 0)))
+	_choice_row(vb, tr("Resolution"), [tr("Auto"), "720p", "900p", "1080p"], game.perf.res_choice, func(i):
+		game.perf.set_resolution(i)
+		settings.set_value("video", "resolution", i)
+		_save_settings()
+		game.show_toast(tr("3D picture: %s") % game.perf.resolution_text()))
+	var fps_hint: Label = game._label(tr("60 fps and higher resolutions look smoother but use more battery and warm the phone. Menus always stay sharp."), 13, Color(0.85, 0.8, 0.72))
 	fps_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	fps_hint.custom_minimum_size = Vector2(460, 0)
 	vb.add_child(fps_hint)

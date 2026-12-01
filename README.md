@@ -302,17 +302,7 @@ Settings > **Save file**:
 - **Save code**: the save as a short text code (about 1 KB) to copy, send to yourself and paste on
   the other device - handy when moving files on a phone is awkward.
 
-Settings > **Frame rate**: Auto (30 on phones and tablets, 60 on computers), 30 or 60.
-
-## Phones stay cool
-
-On phones and tablets (app or web) every graphics setting runs lighter: 30 fps always; the 3D
-picture is drawn within a pixel budget (Low 0.6, Medium 0.9, High 1.3 million pixels) and scaled
-up, while menus stay sharp (a 2000 x 1250 tablet used to draw 2.5 million 3D pixels); glow only on
-High; hard shadows from a smaller shadow map below High; 2x instead of 4x edge smoothing on High;
-the street outside casts no shadows and the shadow map covers less ground. On a 2000 x 1250 tablet
-on High this is about 860 draw calls a frame at 30 fps instead of ~1500 at 60. Computers are
-unchanged. The startup log line "Performance: ..." shows what was chosen.
+Settings > **Frame rate**: Auto, 30 or 60. Settings > **Resolution**: Auto, 720p, 900p or 1080p (the 3D picture; menus stay sharp).
 
 ## Interface
 
