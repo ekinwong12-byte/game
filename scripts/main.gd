@@ -3099,7 +3099,7 @@ func _claim(r: Rect2, tries := 3) -> Rect2:
 	return Rect2()
 
 
-func _hud_rect(c: Control) -> Rect2:
+func _hud_rect(c) -> Rect2:
 	if c == null or not is_instance_valid(c) or not c.is_visible_in_tree():
 		return Rect2()
 	return (c.get_global_transform() * Rect2(Vector2.ZERO, c.size)).grow(4)

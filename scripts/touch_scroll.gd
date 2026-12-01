@@ -24,10 +24,12 @@ func _ready() -> void:
 
 
 func register(s: ScrollContainer) -> void:
+	_scrolls = _scrolls.filter(func(x): return is_instance_valid(x))
 	_scrolls.append(s)
 
 
 func register_blocker(c: Control) -> void:
+	_blockers = _blockers.filter(func(x): return is_instance_valid(x))   # panels from a rebuilt UI are gone
 	_blockers.append(c)
 
 
@@ -40,11 +42,16 @@ static func owns_touch() -> bool:
 	return capture or (instance != null and (instance._active != null or instance._on_panel))
 
 
-static func _shown(c: Control) -> bool:
+static func _shown(c) -> bool:   # untyped: a panel from a rebuilt UI may already be freed
 	return is_instance_valid(c) and c.is_visible_in_tree()
 
 
 func _input(event: InputEvent) -> void:
+	# the interface can be rebuilt mid-touch (changing language): forget panels that are gone
+	if _active != null and not is_instance_valid(_active):
+		_active = null
+	if _held_button != null and not is_instance_valid(_held_button):
+		_held_button = null
 	if event is InputEventScreenTouch:
 		if event.index != 0:
 			return

@@ -688,7 +688,7 @@ func _build_touch_controls() -> void:
 	rotate_hint.visible = false
 	var top_layer := CanvasLayer.new()
 	top_layer.layer = 20
-	game.add_child(top_layer)
+	add_child(top_layer)   # (owned by this panel set, so a UI rebuild frees it)
 	top_layer.add_child(rotate_hint)
 	if not (DisplayServer.is_touchscreen_available() or game.is_mobile()):
 		return

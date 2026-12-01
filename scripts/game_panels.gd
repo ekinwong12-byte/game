@@ -37,7 +37,7 @@ func setup(g) -> void:
 	_photo_hint.visible = false
 	var layer := CanvasLayer.new()
 	layer.layer = 15
-	game.add_child(layer)
+	add_child(layer)   # (owned by the panels, so a UI rebuild frees it)
 	layer.add_child(_photo_hint)
 
 
