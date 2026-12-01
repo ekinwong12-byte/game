@@ -83,7 +83,7 @@ var level := 1
 var xp := 0
 var achievements := {}
 var stats := {"placed": 0, "tables_placed": 0, "night_guests": 0, "storm_guests": 0, "fast_parties": 0, "critic_raves": 0}
-var service_ema := 0.75
+var service_ema := 0.45      # a new restaurant starts with a neutral 3.5-star service review
 # runtime
 var nav := NavGrid.new()
 var tables: Array = []
@@ -231,6 +231,7 @@ func _ready() -> void:
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
+		rating = review_mix()   # a new restaurant's stars match its starting reviews
 	for u in upgrades:
 		_build_upgrade(u)
 	events = EventDirector.new()
@@ -2148,6 +2149,15 @@ func guest_review(m) -> float:
 		+ ambience_score() * REVIEW_WEIGHTS.Ambience + style_score() * REVIEW_WEIGHTS.Style
 
 
+## The star rating the four reviews add up to.
+func review_mix() -> float:
+	var rv := reviews()
+	var total := 0.0
+	for k in rv:
+		total += float(rv[k]) * float(REVIEW_WEIGHTS[k])
+	return total
+
+
 ## Review scores (1-5) shown in the Achievements book: the average of what guests said lately.
 func reviews() -> Dictionary:
 	return {
@@ -2573,7 +2583,7 @@ func _load_game() -> bool:
 	kitchen_dirt = clampf(float(data.get("kitchen_dirt", 0.0)), 0.0, 1.0)
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
-	service_ema = float(data.get("service", 0.75))
+	service_ema = float(data.get("service", 0.45))
 	food_review = float(data.get("food_review", 4.0))
 	for e in data.get("expansions", []):
 		for x in Catalog.EXPANSIONS:
