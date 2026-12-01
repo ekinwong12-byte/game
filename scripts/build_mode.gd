@@ -548,6 +548,7 @@ var _drag_item: Dictionary = {}
 var _drag_start := Vector2.ZERO
 var _drag_dist := 0.0
 var _drag_moving_existing := false
+var _drag_end_frame := -100   # when a drag ended: the finger's emulated mouse release right after is not a tap
 
 
 func _input(event: InputEvent) -> void:
@@ -590,6 +591,7 @@ func _input(event: InputEvent) -> void:
 	elif release:
 		if _drag_on and _drag_dist > 10.0:
 			get_viewport().set_input_as_handled()
+			_drag_end_frame = Engine.get_process_frames()
 			if ghost:
 				# dragging only moves the preview (to the nearest spot that fits); buying is a
 				# separate tap. Furniture you already own is put down where you let go.
@@ -853,6 +855,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		if game.camera.drag_distance > 14.0:
 			game.camera.drag_distance = 0.0
+			return
+		if (_drag_on and _drag_dist > 10.0) or Engine.get_process_frames() - _drag_end_frame <= 2:
+			# the end of a drag, not a tap: dragging only moves the preview (buying is its own tap)
+			get_viewport().set_input_as_handled()
 			return
 		if ghost:
 			if _touch:
