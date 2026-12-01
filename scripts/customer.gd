@@ -5,11 +5,16 @@ extends Actor
 
 var party: Party
 var index := 0            # position within the party (= seat index at the table)
-var state := "enter"      # enter, queue, to_seat, ordering, waiting_food, eating, done, leave
+var state := "enter"      # enter, queue, to_seat, ordering (reading the menu), wants_order (waiting for a
+                          # waiter to take it), waiting_food, eating, done, leave
 var seat: Dictionary = {}
 var dish := ""
 var patience := 1.0
 var _warned := false    # shown the "running out of patience" bubble already
+var quality := 2        # stars of the dish served (1-3, from the chef)
+var extra := 0          # $ of drinks or dessert the waiter sold with the meal
+var served_by: Node3D   # the waiter who brought the food (gets credit for the tip)
+var _wait_order := 0.0  # how long this guest has been waiting for a waiter
 var _timer := 0.0
 var _food: Node3D
 var _icon: Node3D
@@ -43,10 +48,16 @@ func _process(delta: float) -> void:
 		"ordering":
 			_timer -= delta
 			if _timer <= 0.0:
-				dish = game.pick_dish()
-				state = "waiting_food"
-				_show_icon()
-				game.place_order(self)
+				state = "wants_order"   # menu read: a waiter comes to take the order
+				_wait_order = 0.0
+		"wants_order":
+			patience -= delta / 60.0 * drain
+			_wait_order += delta
+			# no waiter free for a long while: order at the counter (the old way)
+			if _wait_order > 6.0 and not party.order_claimed:
+				game.take_party_order(party, null)
+			if patience <= 0.0:
+				game.party_storm_out(party)
 		"waiting_food":
 			patience -= delta / 50.0 * drain
 			if patience < 0.25 and not _warned:
@@ -115,9 +126,20 @@ func _sit() -> void:
 	position = target - fwd * hips.x * k
 	position.y = float(seat.get("seat_h", 0.5)) + 0.04 - hips.y * k
 	state = "ordering"
-	_timer = randf_range(0.8, 1.8)
+	_timer = randf_range(0.3, 0.6)   # a quick look at the menu; they keep reading while the waiter comes
 	if randf() < 0.35:
 		react("question")   # reading the menu
+
+
+## Called when the order is taken (by a waiter, or at the counter): picks the dish and sends it
+## to the kitchen.
+func order_now() -> void:
+	if state != "wants_order":
+		return
+	dish = game.pick_dish()
+	state = "waiting_food"
+	_show_icon()
+	game.place_order(self)
 
 
 func _show_icon() -> void:

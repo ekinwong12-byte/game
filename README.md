@@ -233,18 +233,47 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 
 - **Most urgent first:** free chefs cook the order whose guest has the least patience left (VIPs
   and the food critic jump ahead), and waiters carry the most urgent plate first.
-- **Order tickets** above the pass show the dishes waiting for a chef, turning red as the guest
-  gets impatient.
+- **Order tickets** above the pass: dishes on the stove (with a progress bar) then the ones
+  waiting, turning red as the guest gets impatient and grey when their ingredients run out.
+  Warnings above them: *Out of ...!*, *Pass full!*, *Waiters busy!* (a plate waited over 12 s),
+  *Messy kitchen!*.
+- **Sounds per tool:** pans sizzle, pots bubble, knives chop; a ding when a plate reaches the
+  pass; an alarm and smoke for a pan fire.
+- **Batch cooking:** a chef who gets two orders of the same dish cooks both together (30% longer).
+- **Dish stars (1-3):** experienced (level 3+) and specialist chefs cook better food; a messy
+  kitchen costs a star. Stars change the tip (x0.85 / x1 / x1.25) and the review.
+- **Kitchen cleanliness:** every dish adds mess; idle chefs (and the busser) clean up. A messy
+  kitchen cooks slower, costs a star and fails the health inspection. A dishwasher cuts mess by 40%.
+- **Station upgrades** (Upgrades > Kitchen): wok burner, steamer & stockpot, charcoal grill, cold
+  prep counter and stone oven each make one kind of dish 20% faster.
 - **No wasted cooking:** a chef stops at once if the guest walks out or is sent home.
 - **The pass grows** with each wing (6 plate spots, 14 with both wings); chefs use the nearest spot.
 - **Cooking tools** match the dish: a pot for noodles, soups and curries, a pan for the grill, a
   cutting board for sushi and salads, a baking tray, a bowl for cold desserts.
 - **Specialist chefs** (sushi master, pizza maker, pastry chefs, grill masters...) cook their kind
   of dish 30% faster; head chefs are 10% faster at everything. Shown on the chef's card.
-- **Pantry:** every dish uses one portion (120 portions, +60 per wing). It is refilled overnight
-  ($3 a portion, "Groceries" on the day summary); **Restock** refills it during the day for 50% more.
+- **Pantry:** four ingredient groups (noodles & rice, meat & fish, fresh produce, baking &
+  sweets), each with its own crate by the kitchen that empties as it is used. Every dish uses one
+  portion of its group. The pantry is refilled overnight at the day's market prices (they change
+  every day); **Restock** refills it during the day for 50% more. Chefs skip dishes they are out of.
 - **Mishaps** (from day 2, occasional): a pan can catch fire (tap the stove to put it out, or the
   dish burns and the rating dips) and a waiter can drop a plate (the dish is made again).
+
+## Waiters
+
+- **Order at the table:** seated guests wave for a waiter, who walks over and takes the order
+  (guests order themselves at the counter if nobody comes for a while).
+- **Two plates at once** when two dishes go to the same or a nearby table.
+- **Sections:** each waiter prefers tables near their own spot, and tidies empty tables there
+  when there is nothing else to do.
+- **Status icons** over their heads (carrying a plate, taking an order, cleaning) and an
+  "Enjoy!" when serving.
+- **Specialties** from the character: runner (walks 25% faster), host (queue waits 20% longer),
+  VIP server (+25% VIP tips), sommelier and barista (sell wine or coffee with meals).
+- **Upselling:** any waiter can sell a drink or dessert with a meal; better with experience.
+- **Tips:** guests tip more for good dishes and experienced waiters; each waiter's card shows
+  their tips today.
+- **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
 
 ## Sarawak style
 

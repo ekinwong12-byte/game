@@ -96,6 +96,13 @@ func _inspect() -> void:
 	for t in game.tables:
 		if not t.dirty.is_empty():
 			dirty += 1
+	if game.kitchen_dirt > 0.5:
+		var kfine := 80
+		game.money -= kfine
+		game.rating = clampf(game.rating - 0.1, 1.0, 5.0)
+		game.event_banner(tr("Inspection: the kitchen is messy. Fined $%d.") % kfine)
+		game.sfx("angry")
+		return
 	if dirty == 0:
 		game.money += 120
 		game.rating = clampf(game.rating + 0.15, 1.0, 5.0)

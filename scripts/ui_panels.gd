@@ -529,6 +529,11 @@ func update_card() -> void:
 				lines.append(tr("Head chef: cooks everything 10% faster"))
 		else:
 			lines.append(tr("Walks %d%% faster from experience") % int(round(6 * (s.level - 1))))
+			if s.role == "waiter":
+				var wspec := Staff.waiter_specialty(s.data)
+				if wspec != "":
+					lines.append(tr(Staff.SPEC_NAMES[wspec]))
+				lines.append(tr("Tips today $%d") % s.tips_today)
 		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))
 		var cost: int = game.train_cost(s)
 		card_train.visible = true
@@ -540,7 +545,7 @@ func update_card() -> void:
 		lines.append(tr("%s  -  %s") % [tr("VIP") if c.party.vip else tr("Guest"), tr(String(d.get("subcategory", "")).capitalize())])
 		lines.append(tr("Party of %d") % c.party.size())
 		var doing := {"enter": tr("Arriving"), "queue": tr("Waiting for a table"), "to_seat": tr("Heading to a table"),
-			"ordering": tr("Reading the menu"), "waiting_food": tr("Waiting for %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("food")),
+			"ordering": tr("Reading the menu"), "wants_order": tr("Ready to order"), "waiting_food": tr("Waiting for %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("food")),
 			"eating": tr("Enjoying %s") % (tr(game.DISHES[c.dish].name) if c.dish != "" else tr("the meal")), "done": tr("Finishing up")}
 		lines.append(doing.get(c.state, ""))
 		if c.state in ["queue", "waiting_food"]:

@@ -10,7 +10,10 @@ const JOBS := [
 	["host", "pack", "shared_host_stand"], ["fairy_lights", "item", "japanese_lantern_string"],
 	["music", "pack", "shared_jukebox"], ["dishwasher", "pack", "shared_dishwasher"],
 	["espresso", "pack", "shared_espresso_machine"], ["prep", "pack", "shared_prep_station"],
+	["busser", "rb", "dishrack_plates"], ["wok", "rb", "pan_006"], ["steamer", "rb", "pot_large"],
+	["charcoal_grill", "rb", "stove_single"], ["cold_prep", "rb", "cuttingboard"], ["stone_oven", "rb", "oven"],
 ]
+const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 var vp: SubViewport
 var cam: Camera3D
 var holder: Node3D
@@ -65,6 +68,7 @@ func _process(_d: float) -> bool:
 		"item": n = Art.build(j[2], [])
 		"pack": n = Art.model(j[2])
 		"kaykit": n = load(KF + j[2] + ".gltf").instantiate()
+		"rb": n = load(RB + j[2] + ".gltf").instantiate()
 	holder.add_child(n)
 	for p in n.find_children("*", "CPUParticles3D", true, false):
 		p.visible = false

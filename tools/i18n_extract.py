@@ -66,7 +66,11 @@ def keys():
         for m in re.finditer(r'"([^"]+)"', line):
             add(m.group(1))
     kt = (ROOT / 'scripts/kitchen.gd').read_text(encoding='utf-8')
-    for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', kt.split('const KINDS := {')[1].split('}')[0]):
+    for const in ('KINDS', 'GROUPS'):
+        for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', kt.split('const %s := {' % const)[1].split('}')[0]):
+            add(m.group(1))
+    st = (ROOT / 'scripts/staff.gd').read_text(encoding='utf-8')
+    for m in re.finditer(r'"\w+": "([A-Z][^"]+)"', st.split('const SPEC_NAMES := {')[1].split('}')[0]):
         add(m.group(1))
     for k in ('Critic', 'A celebrity', 'Guest', 'food'):
         add(k)

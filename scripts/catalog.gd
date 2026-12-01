@@ -201,6 +201,12 @@ const UPGRADES := {
 	"music": {"name": "Jukebox", "cat": "Exterior & Service", "desc": "music for the dining room (+2 ambience)", "cost": 360, "level": 3, "ambience": 2},
 	"dishwasher": {"name": "Dishwasher", "cat": "Kitchen", "desc": "tables are cleared twice as fast", "cost": 275, "level": 2, "ambience": 0},
 	"espresso": {"name": "Espresso Machine", "cat": "Kitchen", "desc": "every guest adds a $4 coffee", "cost": 390, "level": 3, "ambience": 0},
+	"busser": {"name": "Busser", "cat": "Kitchen", "desc": "clears tables and scrubs the kitchen", "cost": 450, "level": 3, "ambience": 0},
+	"wok": {"name": "Wok Burner", "cat": "Kitchen", "desc": "noodles & soups cook 20% faster", "cost": 380, "level": 3, "ambience": 0},
+	"steamer": {"name": "Steamer & Stockpot", "cat": "Kitchen", "desc": "curries & stews cook 20% faster", "cost": 380, "level": 4, "ambience": 0},
+	"charcoal_grill": {"name": "Charcoal Grill", "cat": "Kitchen", "desc": "grill & roast dishes cook 20% faster", "cost": 420, "level": 4, "ambience": 0},
+	"cold_prep": {"name": "Cold Prep Counter", "cat": "Kitchen", "desc": "sushi, salads & cold desserts 20% faster", "cost": 360, "level": 5, "ambience": 0},
+	"stone_oven": {"name": "Stone Oven", "cat": "Kitchen", "desc": "baking & desserts cook 20% faster", "cost": 450, "level": 5, "ambience": 0},
 	"prep": {"name": "Prep Station", "cat": "Kitchen", "desc": "cooking 12% faster", "cost": 560, "level": 4, "ambience": 0},
 }
 

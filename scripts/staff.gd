@@ -1,35 +1,60 @@
 class_name Staff
 extends Actor
 ## Chefs cook orders at their stove and put plates on the pass.
-## Waiters carry plates from the pass to guests and clear tables after a party leaves.
+## Waiters take orders at the tables, carry plates (two at a time when they can) from the pass to
+## guests and clear tables after a party leaves; when there is nothing to do they tidy up in their
+## part of the dining room. A busser only clears tables and helps keep the kitchen clean.
 
-var role := "chef"        # chef or waiter
-var state := "idle"       # chef: idle, cooking, to_pass, returning
-                          # waiter: idle, returning, to_pickup, delivering, to_clean, cleaning
+var role := "chef"        # chef, waiter or busser
+var state := "idle"       # chef: idle, cooking, to_pass, returning, wiping
+                          # waiter: idle, returning, to_order, taking_order, to_pickup, delivering,
+                          #         to_clean, cleaning, to_tidy, tidying
+                          # busser: idle, returning, to_clean, cleaning, to_scrub, scrubbing
 var home := Vector3.ZERO
 var stove_x := 0.0
 var steam: CPUParticles3D
 var order: Dictionary = {}
+var batch: Array = []           # chef: the orders being cooked together (1 or 2 of the same dish)
 var task: Dictionary = {}
 var cook_total := 1.0
 var cook_left := 0.0
-var _pan: Node3D               # the pot / pan / cutting board on the stove while cooking
+var _pan: Node3D                # the pot / pan / cutting board on the stove while cooking
 var _timer := 0.0
-var fire: Node3D               # a pan fire on this chef's stove (tap it to put it out)
+var _idle_t := 0.0
+var fire: Node3D                # a pan fire on this chef's stove (tap it to put it out)
 var _fire_left := 0.0
 var _uses_steam := true
+var _chop_t := 0.0
+var _second: Node3D             # waiter: a second plate in the other hand
+var tips_today := 0             # waiter: tips from the guests they served today
 var xp := 0
 var level := 1
 
 const LEVEL_XP := [0, 10, 25, 50, 100]   # total XP needed for levels 1-5
 const MAX_LEVEL := 5
+const SECOND_PLATE := Vector3(0.35, 1.25, 0.4)
+
+## Waitstaff specialties (from the character's role):
+const SPEC_NAMES := {"runner": "Runner: walks 25% faster", "host": "Host: the queue waits 20% longer",
+	"vip": "VIP server: +25% tips from VIPs", "sommelier": "Sommelier: sells wine with meals",
+	"barista": "Barista: sells coffee with meals"}
+
+
+static func waiter_specialty(entry: Dictionary) -> String:
+	var id := str(entry.get("id", ""))
+	match str(entry.get("subcategory", "")):
+		"runner": return "runner"
+		"host", "hostess": return "host"
+		"vip_server": return "vip"
+		"sommelier": return "sommelier"
+	return "barista" if "barista" in id else ""
 
 
 func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
 	game = g
 	role = r
 	home = home_pos
-	base_speed = 4.2 if role == "waiter" else 3.6
+	base_speed = 3.6 if role == "chef" else 4.2
 	setup_character(entry)
 	_apply_level()
 	position = home
@@ -41,75 +66,132 @@ func is_cooking() -> bool:
 	return role == "chef" and state == "cooking"
 
 
+func specialty() -> String:
+	return Kitchen.specialty(data) if role == "chef" else waiter_specialty(data)
+
+
 func _process(delta: float) -> void:
 	tick_move(delta)
-	if role == "chef":
-		_chef_tick(delta)
-	else:
-		_waiter_tick(delta)
+	match role:
+		"chef": _chef_tick(delta)
+		"waiter": _waiter_tick(delta)
+		"busser": _busser_tick(delta)
 
 
 # ---------------------------------------------------------------- chef
 func _chef_tick(delta: float) -> void:
 	match state:
-		"idle":
-			var o: Dictionary = game.take_order()
+		"idle", "wiping":
+			var o: Dictionary = game.take_order(self)
 			if o.is_empty():
+				_chef_idle(delta)
 				return
-			order = o
-			state = "cooking"
-			# specialists (sushi master, pizza maker, grill master...) cook their kind of dish faster
-			cook_total = game.cook_time(o.dish) * cook_mult() * Kitchen.speed_for(data, o.dish)
-			cook_left = cook_total
-			rotation.y = PI
-			set_pose("Interact")
-			# what's cooking shows on the stove: a pot for noodles and curries, a pan for the grill,
-			# a cutting board for sushi and salads, a baking tray, a bowl for cold desserts
-			var tool: Array = Kitchen.tool_for(o.dish)
-			_uses_steam = tool[1]
-			_pan = game.make_model(tool[0])
-			game.add_child(_pan)
-			_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
-			if steam:
-				steam.emitting = _uses_steam
+			_start_cooking(o)
 		"cooking":
-			# the guest has gone (walked out, or sent home): stop and take the next order
-			if not game._order_alive(order):
-				_stop_cooking()
-				return
-			if fire:
-				_fire_left -= delta
-				if _fire_left <= 0.0:
-					# nobody put it out: it burns out and the dish is ruined
-					put_out_fire(false)
-				return
-			if game.power_out:
-				if steam:
-					steam.emitting = false
-				return
-			if steam and _uses_steam and not steam.emitting and cook_left > 0.0:
-				steam.emitting = true
-			# mishap: now and then a pan catches fire (less often for experienced chefs)
-			if _uses_steam and cook_left > 0.5 and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
-				_start_fire()
-				return
-			cook_left -= delta
-			if cook_left > 0.0:
-				return
-			var slot: int = game.reserve_pass_slot(stove_x)
-			if slot < 0:
-				cook_left = 0.0  # wait for space on the pass
-				set_pose("Idle")
-				return
-			if _pan:
-				_pan.queue_free()
-				_pan = null
-			if steam:
-				steam.emitting = false
-			order.slot = slot
-			carry(game.make_plate(order.dish))
-			state = "to_pass"
-			walk([Vector3(game.pass_x[slot], 0, game.PASS_Z - 1.45)])
+			_cook(delta)
+
+
+## Nothing to cook: now and then wipe down the station (cleans the kitchen) or stir the pot.
+func _chef_idle(delta: float) -> void:
+	_idle_t += delta
+	if state == "wiping":
+		_timer -= delta
+		game.clean_kitchen(delta * 0.03)
+		if _timer <= 0.0:
+			state = "idle"
+			set_pose("Idle")
+			_idle_t = 0.0
+		return
+	if _idle_t > randf_range(2.5, 5.0):
+		_idle_t = 0.0
+		state = "wiping"
+		_timer = randf_range(1.5, 2.5)
+		set_pose("Interact")
+
+
+func _start_cooking(o: Dictionary) -> void:
+	batch = [o]
+	# batch cooking: a second order for the same dish goes in the same pot
+	var mate: Dictionary = game.take_batch_mate(o)
+	if not mate.is_empty():
+		batch.append(mate)
+	order = o
+	state = "cooking"
+	_idle_t = 0.0
+	# specialists cook their kind of dish faster; a batch takes a little longer than one
+	cook_total = game.cook_time(o.dish) * cook_mult() * Kitchen.speed_for(data, o.dish) * (1.3 if batch.size() > 1 else 1.0)
+	cook_left = cook_total
+	rotation.y = PI
+	set_pose("Interact")
+	# what's cooking shows on the stove: a pot for noodles and curries, a pan for the grill,
+	# a cutting board for sushi and salads, a baking tray, a bowl for cold desserts
+	var tool: Array = Kitchen.tool_for(o.dish)
+	_uses_steam = tool[1]
+	_pan = game.make_model(tool[0])
+	game.add_child(_pan)
+	_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
+	if steam:
+		steam.emitting = _uses_steam
+	_chop_t = 0.0
+
+
+func _cook(delta: float) -> void:
+	# guests who left: drop their orders; stop if nobody is waiting for this batch any more
+	batch = batch.filter(game._order_alive)
+	if batch.is_empty():
+		_stop_cooking()
+		return
+	order = batch[0]
+	if fire:
+		_fire_left -= delta
+		if _fire_left <= 0.0:
+			put_out_fire(false)   # nobody put it out: it burns out and the dish is ruined
+		return
+	if game.power_out:
+		if steam:
+			steam.emitting = false
+		return
+	if steam and _uses_steam and not steam.emitting and cook_left > 0.0:
+		steam.emitting = true
+	if Kitchen.kind(order.dish) == "raw":
+		_chop_t -= delta
+		if _chop_t <= 0.0:
+			_chop_t = 1.6
+			game.sfx_near("chop", global_position)
+	# mishap: now and then a pan catches fire (less often for experienced chefs)
+	if _uses_steam and cook_left > 0.5 and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
+		_start_fire()
+		return
+	cook_left -= delta
+	if cook_left > 0.0:
+		return
+	# done: every plate in the batch needs a spot on the pass
+	var slots: Array = []
+	for o in batch:
+		var s: int = game.reserve_pass_slot(stove_x)
+		if s < 0:
+			break
+		slots.append(s)
+	if slots.size() < batch.size():
+		for s in slots:
+			game.pass_used[s] = false
+		cook_left = 0.0           # wait for space on the pass
+		game.pass_blocked = true
+		set_pose("Idle")
+		return
+	if _pan:
+		_pan.queue_free()
+		_pan = null
+	if steam:
+		steam.emitting = false
+	var q: int = game.dish_quality(self, order.dish)
+	for i in batch.size():
+		batch[i].slot = slots[i]
+		batch[i].quality = q
+	game.add_dirt(0.012 * batch.size())
+	carry(game.make_plate(order.dish))
+	state = "to_pass"
+	walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
 
 
 func _stop_cooking() -> void:
@@ -122,6 +204,7 @@ func _stop_cooking() -> void:
 		fire.queue_free()
 		fire = null
 	order = {}
+	batch = []
 	state = "idle"
 	set_pose("Idle")
 
@@ -150,83 +233,240 @@ func put_out_fire(tapped: bool) -> void:
 
 
 func _on_arrived() -> void:
-	if role == "chef":
-		match state:
-			"to_pass":
-				game.put_on_pass(drop(), order)
-				order = {}
+	match role:
+		"chef": _chef_arrived()
+		"waiter": _waiter_arrived()
+		"busser": _busser_arrived()
+
+
+func _chef_arrived() -> void:
+	match state:
+		"to_pass":
+			var first := drop()
+			for i in batch.size():
+				var plate: Node3D = first if i == 0 else game.make_plate(batch[i].dish)
+				game.put_on_pass(plate, batch[i])
+			add_xp(batch.size())
+			order = {}
+			batch = []
+			state = "returning"
+			walk([home])
+		"returning":
+			state = "idle"
+			rotation.y = PI
+
+
+# -------------------------------------------------------------- waiter
+func _waiter_tick(delta: float) -> void:
+	match state:
+		"cleaning":
+			_timer -= delta
+			if _timer <= 0.0:
+				game.clean_table(task.table)
 				add_xp(1)
-				state = "returning"
-				walk([home])
-			"returning":
-				state = "idle"
-				rotation.y = PI
+				task = {}
+				_go_home()
+			return
+		"taking_order":
+			_timer -= delta
+			if _timer <= 0.0:
+				game.take_party_order(task.party, self)
+				add_xp(1)
+				task = {}
+				_go_home()
+			return
+		"tidying":
+			_timer -= delta
+			if _timer <= 0.0:
+				_go_home()
+			return
+	if not state in ["idle", "returning", "to_tidy"]:
 		return
+	# 1. plates waiting on the pass (two at once if they go the same way)
+	var items: Array = game.claim_pass_items(self)
+	if not items.is_empty():
+		task = {"items": items}
+		state = "to_pickup"
+		walk(game.route(position, Vector3(game.pass_x[items[0].slot], 0, game.PASS_Z + 1.3)))
+		return
+	# 2. a table ready to order
+	var p = game.claim_order_party(self)
+	if p != null:
+		task = {"party": p}
+		state = "to_order"
+		walk(game.route(position, p.leader().seat.stand_waiter))
+		return
+	# 3. a dirty table
+	var t: Dictionary = game.claim_dirty_table(self)
+	if not t.is_empty():
+		task = {"table": t}
+		state = "to_clean"
+		walk(game.route(position, t.clean_stand))
+		return
+	# 4. nothing to do: tidy up a table in their area now and then
+	if state == "idle":
+		_idle_t += delta
+		if _idle_t > randf_range(6.0, 10.0):
+			_idle_t = 0.0
+			var spot = game.tidy_spot(self)
+			if spot != null:
+				state = "to_tidy"
+				walk(game.route(position, spot))
+
+
+func _waiter_arrived() -> void:
 	match state:
 		"to_pickup":
-			carry(game.take_from_pass(task.item))
-			var c = task.item.customer
+			var items: Array = task.items
+			var first: Dictionary = items[0]
+			carry(game.take_from_pass(first))
+			if items.size() > 1:
+				_second = game.take_from_pass(items[1])
+				if _second.get_parent():
+					_second.get_parent().remove_child(_second)
+				add_child(_second)
+				_second.position = SECOND_PLATE
+				_second.rotation = Vector3.ZERO
+			var c = first.customer
 			# mishap: a slippery plate (less often for experienced waiters); the dish is made again
-			if is_instance_valid(c) and c.state == "waiting_food" and randf() < game.drop_chance() * (1.0 - 0.15 * (level - 1)):
+			if _alive(c) and randf() < game.drop_chance() * (1.0 - 0.15 * (level - 1)):
 				game.plate_dropped(self, drop(), {"customer": c, "dish": c.dish})
+				task.items = items.slice(1)
+				if _second:
+					carry(_take_second())
+				_next_delivery()
+				return
+			_next_delivery()
+		"delivering":
+			var it: Dictionary = task.items[0]
+			var c = it.customer
+			var plate := drop()
+			if _alive(c):
+				face_toward(c.global_position)
+				c.quality = int(it.get("quality", 2))
+				c.served_by = self
+				c.serve(plate)
+				add_xp(1)
+				set_pose("PickUp", false)
+				if randf() < 0.3:
+					game.popup_text(c.global_position + Vector3(0, 2.3, 0), tr("Enjoy!"), Color("fff1c9"), 0.6)
+			elif plate:
+				plate.queue_free()
+			task.items = task.items.slice(1)
+			if _second:
+				carry(_take_second())
+			_next_delivery()
+		"to_order":
+			var p = task.party
+			if p == null or p.state != "seated" or p.members.is_empty() or not is_instance_valid(p.members[0]):
 				task = {}
 				_go_home()
 				return
-			if is_instance_valid(c) and c.state == "waiting_food":
-				state = "delivering"
-				walk(game.route(position, c.seat.stand_waiter))
-			else:
-				drop().queue_free()
-				_go_home()
-		"delivering":
-			var c = task.item.customer
-			var plate := drop()
-			if is_instance_valid(c) and c.state == "waiting_food":
-				face_toward(c.global_position)
-				c.serve(plate)
-				add_xp(1)
-			else:
-				plate.queue_free()
-			task = {}
-			_go_home()
+			face_toward(p.leader().global_position)
+			state = "taking_order"
+			_timer = maxf(1.0 - 0.1 * (level - 1), 0.5)
+			set_pose("Interact")
+			game.sfx_near("notepad", global_position)
 		"to_clean":
 			face_toward(task.table.center)
 			state = "cleaning"
 			_timer = game.clean_time()
 			set_pose("PickUp", false)
+		"to_tidy":
+			state = "tidying"
+			_timer = randf_range(1.2, 2.0)
+			set_pose("PickUp", false)
+		"returning":
+			state = "idle"
+			_idle_t = 0.0
+			rotation.y = 0.0
+
+
+func _alive(c) -> bool:
+	return is_instance_valid(c) and c.state == "waiting_food"
+
+
+func _take_second() -> Node3D:
+	var n := _second
+	_second = null
+	if n and n.get_parent() == self:
+		remove_child(n)
+	return n
+
+
+## Walks to the next guest on this trip, or home when the hands are empty.
+func _next_delivery() -> void:
+	while not task.get("items", []).is_empty() and not _alive(task.items[0].customer):
+		task.items = task.items.slice(1)
+		var extra := drop()
+		if extra:
+			extra.queue_free()
+		if _second:
+			carry(_take_second())
+	if task.get("items", []).is_empty():
+		var left := drop()
+		if left:
+			left.queue_free()
+		task = {}
+		_go_home()
+		return
+	state = "delivering"
+	walk(game.route(position, task.items[0].customer.seat.stand_waiter))
+
+
+# -------------------------------------------------------------- busser
+## A busser clears dirty tables and, when the kitchen gets messy, scrubs the dishes at the pass.
+func _busser_tick(delta: float) -> void:
+	match state:
+		"cleaning":
+			_timer -= delta
+			if _timer <= 0.0:
+				game.clean_table(task.table)
+				task = {}
+				_go_home()
+			return
+		"scrubbing":
+			_timer -= delta
+			game.clean_kitchen(delta * 0.08)
+			if _timer <= 0.0 or game.kitchen_dirt <= 0.02:
+				_go_home()
+			return
+	if not state in ["idle", "returning"]:
+		return
+	var t: Dictionary = game.claim_dirty_table(self)
+	if not t.is_empty():
+		task = {"table": t}
+		state = "to_clean"
+		walk(game.route(position, t.clean_stand))
+		return
+	if game.kitchen_dirt > 0.25 and state == "idle":
+		state = "to_scrub"
+		walk(game.route(position, Vector3(0.5, 0, game.PASS_Z + 1.3)))
+
+
+func _busser_arrived() -> void:
+	match state:
+		"to_clean":
+			face_toward(task.table.center)
+			state = "cleaning"
+			_timer = game.clean_time() * 0.8
+			set_pose("PickUp", false)
+		"to_scrub":
+			rotation.y = PI
+			state = "scrubbing"
+			_timer = 4.0
+			set_pose("Interact")
 		"returning":
 			state = "idle"
 			rotation.y = 0.0
 
 
-# -------------------------------------------------------------- waiter
-func _waiter_tick(delta: float) -> void:
-	if state == "cleaning":
-		_timer -= delta
-		if _timer <= 0.0:
-			game.clean_table(task.table)
-			add_xp(1)
-			task = {}
-			_go_home()
-		return
-	if state != "idle" and state != "returning":
-		return
-	var item: Dictionary = game.claim_pass_item()
-	if not item.is_empty():
-		task = {"item": item}
-		state = "to_pickup"
-		walk(game.route(position, Vector3(game.pass_x[item.slot], 0, game.PASS_Z + 1.3)))
-		return
-	var t: Dictionary = game.claim_dirty_table()
-	if not t.is_empty():
-		task = {"table": t}
-		state = "to_clean"
-		walk(game.route(position, t.clean_stand))
-
-
 # ---------------------------------------------------------- levels
 func role_title() -> String:
-	return tr("Chef") if role == "chef" else tr("Server")
+	match role:
+		"chef": return tr("Chef")
+		"busser": return tr("Busser")
+	return tr("Server")
 
 
 func cook_mult() -> float:
@@ -256,12 +496,15 @@ func set_progress(saved_xp: int) -> void:
 	_apply_level()
 
 
-## Waiters walk faster with each level; chefs cook faster (see cook_mult).
+## Waiters walk faster with each level (runners faster still); chefs cook faster (see cook_mult).
 func _apply_level() -> void:
-	var lvl_speed := 1.0 + (0.06 * (level - 1) if role == "waiter" else 0.0)
+	var lvl_speed := 1.0 + (0.06 * (level - 1) if role != "chef" else 0.0)
+	if role == "waiter" and waiter_specialty(data) == "runner":
+		lvl_speed *= 1.25
 	speed = base_speed * float(stats.walk_speed_mult) * lvl_speed
 
 
 func _go_home() -> void:
 	state = "returning"
+	set_pose("")
 	walk(game.route(position, home))

@@ -90,7 +90,13 @@ var chefs: Array = []
 var waiters: Array = []
 var customers: Array = []
 var orders: Array = []
-var stock := Kitchen.BASE_PANTRY      # pantry portions (one per dish cooked)
+var stock := {}                       # pantry portions per ingredient group (see Kitchen.GROUPS)
+var market := {}                      # today's price per portion, per group
+var kitchen_dirt := 0.0               # 0 = spotless .. 1 = filthy (slows chefs, costs a star)
+var pass_blocked := false
+var bussers: Array = []
+var _sfx_ms := {}
+var _pass_wait := {}                  # plate node -> time it has waited on the pass
 var groceries_today := 0              # paid for rush restocks today (shown in the summary)
 var _stock_warned_ms := -100000
 var _last_groceries := 0
@@ -156,6 +162,7 @@ var visuals: Visuals
 var perf: PerfTuner
 var music_button: Button
 var sizzle: AudioStreamPlayer
+var bubble: AudioStreamPlayer
 var _sfx := {}
 var _toast_tween: Tween
 
@@ -183,6 +190,8 @@ func _ready() -> void:
 	neighborhood = Neighborhood.new()
 	add_child(neighborhood)
 	neighborhood.build(self)
+	fill_pantry()
+	roll_market()
 	var loaded := false
 	if not demo and not "--new" in args:
 		loaded = _load_game()
@@ -296,12 +305,14 @@ func all_actors() -> Array:
 	var fr := Engine.get_process_frames()
 	if fr != _actors_frame:
 		_actors_frame = fr
-		_actors = customers + chefs + waiters
+		_actors = customers + chefs + waiters + bussers
 	return _actors
 
 
 func _reset_today() -> void:
 	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
+	for w in waiters:
+		w.tips_today = 0
 	special_dish = _pick_special()
 
 
@@ -988,6 +999,16 @@ func hire_chef(model_id := "") -> bool:
 	return true
 
 
+## The busser (Upgrades > Kitchen): one of the runners or servers, based at the end of the pass.
+func _hire_busser() -> void:
+	var pool := factory.entries("waitstaff").filter(func(e): return e.get("subcategory", "") == "runner")
+	var entry: Dictionary = pool.pick_random() if not pool.is_empty() else factory.pick_entry("waitstaff", false, _staff_ids(waiters))
+	var b := Staff.new()
+	add_child(b)
+	b.begin(self, "busser", Vector3(4.6, 0, PASS_Z + 1.3), entry)
+	bussers.append(b)
+
+
 func hire_waiter(model_id := "") -> bool:
 	var homes := waiter_homes()
 	if waiters.size() >= homes.size():
@@ -1109,8 +1130,17 @@ func _process(delta: float) -> void:
 	if _autosave_timer <= 0.0:
 		_autosave_timer = AUTOSAVE_EVERY
 		_save_game()
-	var cooking := chefs.any(func(c): return c.is_cooking())
-	sizzle.volume_db = move_toward(sizzle.volume_db, -17.0 if cooking else -60.0, delta * 60.0)
+	# each tool has its own sound: pans sizzle, pots bubble (chopping plays as one-shots)
+	var pans := false
+	var pots := false
+	for c in chefs:
+		if c.is_cooking() and not c.order.is_empty():
+			var tool: String = Kitchen.tool_for(c.order.dish)[0]
+			pans = pans or tool.begins_with("pan")
+			pots = pots or tool.begins_with("pot")
+	sizzle.volume_db = move_toward(sizzle.volume_db, -17.0 if pans else -60.0, delta * 60.0)
+	if bubble:
+		bubble.volume_db = move_toward(bubble.volume_db, -19.0 if pots else -60.0, delta * 60.0)
 	if now - _hud_ms >= 200:
 		_hud_ms = now
 		_refresh_hud()
@@ -1272,11 +1302,22 @@ func member_finished(c: Customer) -> void:
 			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
 		if "espresso" in upgrades:
 			price += 4
-		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier)
+		price += m.extra                       # drinks / dessert the waiter sold
+		# tip: service speed, dish stars (1-3), the waiter's experience; VIP servers charm VIPs
+		var q_mult: float = [0.85, 1.0, 1.25][clampi(m.quality, 1, 3) - 1]
+		var w_mult := 1.0
+		var server = m.served_by
+		if is_instance_valid(server):
+			w_mult += 0.04 * (server.level - 1)
+			if p.vip and Staff.waiter_specialty(server.data) == "vip":
+				w_mult += 0.25
+		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * q_mult * w_mult
 			* (1.0 + 0.03 * mini(ambience(), 40) + bonus) * weather.effect("tips")))
 		total += price + tip
 		tips += tip
-		var review: float = 3.0 + 2.0 * m.patience
+		if is_instance_valid(server):
+			server.tips_today += tip
+		var review: float = 3.0 + 2.0 * m.patience + 0.3 * (m.quality - 2)
 		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
 	money += total
 	today.revenue += total - tips
@@ -1309,7 +1350,11 @@ func member_finished(c: Customer) -> void:
 		vips_total += 1
 	served_total += p.size()
 	add_xp(p.size() * 2 + (6 if p.vip else 0))
-	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total,
+	var stars := 0
+	for m in p.members:
+		stars += m.quality
+	stars = int(round(float(stars) / p.size()))
+	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total + "  " + "★".repeat(stars),
 		Color("ffd34d"), 1.2 if p.vip else 1.0)
 	_bounce_money()
 	sfx("coin")
@@ -1346,6 +1391,8 @@ func clear_guests() -> int:
 	var n := 0
 	for c in customers.duplicate():
 		if is_instance_valid(c):
+			if c.party:
+				c.party.state = "gone"
 			c.vanish()
 			n += 1
 	customers.clear()
@@ -1361,12 +1408,19 @@ func clear_guests() -> int:
 	return n
 
 
-func claim_dirty_table() -> Dictionary:
+## The dirty table a waiter or busser should clear: the nearest one to their own area.
+func claim_dirty_table(who = null) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := INF
 	for t in tables:
 		if not t.dirty.is_empty() and not t.claimed and t.party == null:
-			t.claimed = true
-			return t
-	return {}
+			var d: float = absf(t.center.x - who.home.x) if who else 0.0
+			if d < best_d:
+				best_d = d
+				best = t
+	if not best.is_empty():
+		best.claimed = true
+	return best
 
 
 func clean_table(t: Dictionary) -> void:
@@ -1409,27 +1463,132 @@ func _order_alive(o: Dictionary) -> bool:
 	return is_instance_valid(o.customer) and o.customer.state == "waiting_food" and DISHES.has(o.get("dish", ""))
 
 
-## The most urgent waiting order for a free chef (uses one pantry portion).
-func take_order() -> Dictionary:
+## The order a free chef should cook: the most urgent one whose ingredients are in stock; a
+## specialist prefers their kind of dish (the sushi master grabs the sushi). Uses one portion.
+func take_order(chef = null) -> Dictionary:
 	if power_out:
 		return {}
 	orders = orders.filter(_order_alive)
 	if orders.is_empty():
 		return {}
-	if stock <= 0:
-		var now := Time.get_ticks_msec()
-		if now - _stock_warned_ms > 20000:
-			_stock_warned_ms = now
-			event_banner(tr("The pantry is empty! Tap Restock to keep cooking."))
-		return {}
-	var best: Dictionary = orders[0]
+	var spec: String = Kitchen.specialty(chef.data) if chef else ""
+	var best: Dictionary = {}
+	var best_u := INF
+	var missing := ""
 	for o in orders:
-		if order_urgency(o.customer) < order_urgency(best.customer):
+		var g := Kitchen.group_of(o.dish)
+		if stock.get(g, 0) <= 0:
+			missing = g
+			continue
+		var u: float = order_urgency(o.customer) - (0.3 if spec != "" and Kitchen.kind(o.dish) == spec else 0.0)
+		if u < best_u:
+			best_u = u
 			best = o
+	if best.is_empty():
+		if missing != "":
+			_warn_stock(missing)
+		return {}
 	orders.erase(best)
-	stock -= 1
-	_update_pantry()
+	_use_stock(best.dish)
 	return best
+
+
+## Batch cooking: another waiting order for the same dish goes in with this one.
+func take_batch_mate(o: Dictionary) -> Dictionary:
+	for m in orders:
+		if m.dish == o.dish and _order_alive(m) and stock.get(Kitchen.group_of(m.dish), 0) > 0:
+			orders.erase(m)
+			_use_stock(m.dish)
+			return m
+	return {}
+
+
+func _use_stock(dish: String) -> void:
+	var g := Kitchen.group_of(dish)
+	stock[g] = maxi(stock.get(g, 0) - 1, 0)
+	_update_pantry()
+
+
+func _warn_stock(group: String) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _stock_warned_ms > 20000:
+		_stock_warned_ms = now
+		event_banner(tr("Out of %s! Tap Restock to keep cooking.") % tr(Kitchen.GROUPS[group]))
+
+
+## Stars for a dish this chef just finished.
+func dish_quality(chef, dish: String) -> int:
+	var spec := Kitchen.specialty(chef.data)
+	return Kitchen.quality(chef.level, spec != "" and spec == Kitchen.kind(dish), kitchen_dirt)
+
+
+# --------------------------------------------------------------- kitchen cleanliness
+## Cooking makes the kitchen messier (less so with the Dishwasher); idle chefs wipe their
+## stations and the busser scrubs. Above 60% mess chefs are slower and food loses a star.
+func add_dirt(amount: float) -> void:
+	kitchen_dirt = clampf(kitchen_dirt + amount * (0.6 if "dishwasher" in upgrades else 1.0), 0.0, 1.0)
+
+
+func clean_kitchen(amount: float) -> void:
+	kitchen_dirt = maxf(kitchen_dirt - amount, 0.0)
+
+
+# ------------------------------------------------------------------- service
+## Parties sitting with the menu read, waiting for a waiter to take their order.
+func claim_order_party(waiter) -> Party:
+	var best: Party = null
+	var best_u := INF
+	var seen := {}
+	for c in customers:
+		if not is_instance_valid(c) or c.state != "wants_order" or seen.has(c.party):
+			continue
+		var p: Party = c.party
+		seen[p] = true
+		if p.order_claimed or p.state != "seated":
+			continue
+		if not p.members.all(func(m): return m.state in ["wants_order", "waiting_food", "eating", "done"]):
+			continue
+		var u: float = order_urgency(c) + absf(c.global_position.x - waiter.home.x) * 0.02
+		if u < best_u:
+			best_u = u
+			best = p
+	if best:
+		best.order_claimed = true
+	return best
+
+
+## A waiter (or nobody, at the counter) takes a party's order: dishes go to the kitchen, and a
+## good waiter may sell a drink or dessert with the meal.
+func take_party_order(p: Party, waiter) -> void:
+	p.order_claimed = true
+	for m in p.members:
+		if not is_instance_valid(m) or m.state != "wants_order":
+			continue
+		m.order_now()
+		if waiter:
+			var spec := Staff.waiter_specialty(waiter.data)
+			var chance: float = 0.12 + 0.03 * (waiter.level - 1) + (0.2 if spec in ["sommelier", "barista"] else 0.0)
+			if randf() < chance:
+				m.extra = 9 if spec == "sommelier" else 5
+				popup_text(m.global_position + Vector3(0, 2.4, 0), tr("+ wine") if spec == "sommelier" else (tr("+ coffee") if spec == "barista" else tr("+ dessert")), Color("c9f2b4"), 0.6)
+
+
+## Somewhere to tidy in the waiter's own part of the dining room: an empty, clean table.
+func tidy_spot(waiter):
+	var hx: float = waiter.home.x
+	var options := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and not t.claimed and absf(t.center.x - hx) < 8.0)
+	if options.is_empty():
+		return null
+	return options.pick_random().clean_stand
+
+
+## A sound from somewhere in the restaurant, not more than a few times a second per sound.
+func sfx_near(sound: String, _pos: Vector3) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(_sfx_ms.get(sound, -10000)) < 350:
+		return
+	_sfx_ms[sound] = now
+	sfx(sound)
 
 
 # ------------------------------------------------------------- kitchen mishaps
@@ -1481,6 +1640,32 @@ func make_fire(pos: Vector3) -> Node3D:
 	m.material = mat
 	flame.mesh = m
 	root.add_child(flame)
+	# grey smoke curling up from the flames
+	var smoke := CPUParticles3D.new()
+	smoke.amount = 14
+	smoke.lifetime = 2.2
+	smoke.direction = Vector3.UP
+	smoke.spread = 12.0
+	smoke.gravity = Vector3(0.15, 0.5, 0)
+	smoke.initial_velocity_min = 0.5
+	smoke.initial_velocity_max = 0.8
+	smoke.position.y = 0.5
+	smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	smoke.emission_sphere_radius = 0.15
+	smoke.scale_amount_min = 1.2
+	smoke.scale_amount_max = 2.4
+	var sramp := Gradient.new()
+	sramp.set_color(0, Color(0.35, 0.33, 0.32, 0.55))
+	sramp.set_color(sramp.get_point_count() - 1, Color(0.55, 0.55, 0.55, 0.0))
+	smoke.color_ramp = sramp
+	var sm := SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.32
+	sm.radial_segments = 6
+	sm.rings = 3
+	sm.material = mat
+	smoke.mesh = sm
+	root.add_child(smoke)
 	var light := OmniLight3D.new()
 	light.light_color = Color("ff8a3a")
 	light.light_energy = 1.6
@@ -1491,7 +1676,7 @@ func make_fire(pos: Vector3) -> Node3D:
 
 
 func on_pan_fire(chef) -> void:
-	sfx("build_deny")
+	sfx("fire_alarm")
 	show_toast(tr("Pan fire! Tap the stove to put it out."))
 
 
@@ -1541,50 +1726,102 @@ func pantry_cap() -> int:
 	return Kitchen.BASE_PANTRY + Kitchen.PANTRY_PER_EXPANSION * expansions.size()
 
 
+func group_cap(g: String) -> int:
+	return int(round(pantry_cap() * float(Kitchen.GROUP_SHARE[g])))
+
+
+func stock_total() -> int:
+	var n := 0
+	for g in Kitchen.GROUPS:
+		n += stock.get(g, 0)
+	return n
+
+
+func stock_capacity() -> int:
+	var n := 0
+	for g in Kitchen.GROUPS:
+		n += group_cap(g)
+	return n
+
+
+func fill_pantry() -> void:
+	for g in Kitchen.GROUPS:
+		stock[g] = group_cap(g)
+
+
+## Today's market: each group costs between 75% and 135% of the usual price.
+func roll_market() -> void:
+	for g in Kitchen.GROUPS:
+		market[g] = snappedf(Kitchen.PORTION_COST * randf_range(0.75, 1.35), 0.5)
+
+
+func groceries_cost(mult := 1.0) -> int:
+	var c := 0.0
+	for g in Kitchen.GROUPS:
+		c += (group_cap(g) - stock.get(g, 0)) * float(market.get(g, Kitchen.PORTION_COST)) * mult
+	return int(ceil(c))
+
+
 func rush_restock_cost() -> int:
-	return int(ceil((pantry_cap() - stock) * Kitchen.PORTION_COST * Kitchen.RUSH_MULT))
+	return groceries_cost(Kitchen.RUSH_MULT)
 
 
-## Rush delivery during the day (the pantry is refilled for free... at normal price at closing).
+## Rush delivery during the day (at closing the pantry is refilled at the normal price).
 func restock_now() -> void:
 	var cost := rush_restock_cost()
 	if cost <= 0 or money < cost:
 		return
 	money -= cost
 	groceries_today += cost
-	stock = pantry_cap()
+	fill_pantry()
 	_update_pantry()
 	popup_text(Vector3(min_x + 1.5, 1.6, -6.3), tr("Restocked!"), Color("9be7a0"), 0.9)
 
 
-## The crates in the kitchen show how full the pantry is (empty crates when it runs low).
+## Four crates in the kitchen, one per ingredient group: full, then an empty crate when that
+## group runs below a quarter, and gone when it is out.
 var _pantry_props: Array = []
-var _pantry_full := true
+var _pantry_shown := ""
 
 
 func _update_pantry() -> void:
-	var full := stock > pantry_cap() / 4
-	if full == _pantry_full and not _pantry_props.is_empty():
+	if room_root == null:
 		return
-	_pantry_full = full
+	var key := ""
+	var levels := {}
+	for g in Kitchen.GROUPS:
+		var f: float = float(stock.get(g, 0)) / maxf(group_cap(g), 1)
+		levels[g] = 2 if f > 0.25 else (1 if f > 0.0 else 0)
+		key += str(levels[g])
+	if key == _pantry_shown and not _pantry_props.is_empty():
+		return
+	_pantry_shown = key
 	for p in _pantry_props:
 		if is_instance_valid(p):
 			p.queue_free()
 	_pantry_props.clear()
-	if room_root == null:
-		return
-	var spots := [[Vector3(min_x + 1.2, 0, -6.3), PI / 2, "crate_tomatoes"], [Vector3(10.8, 0, -5.4), 0.0, "crate_potatoes"]]
-	for sp in spots:
-		var n := make_model(sp[2] if full else "crate")
-		room_root.add_child(n)
-		n.position = sp[0]
-		n.rotation.y = sp[1]
-		n.scale = Vector3.ONE * 0.75
-		_pantry_props.append(n)
+	var spots := [Vector3(min_x + 1.2, 0, -6.6), Vector3(min_x + 1.2, 0, -5.6), Vector3(10.8, 0, -5.4), Vector3(10.8, 0, -6.4)]
+	var i := 0
+	for g in Kitchen.GROUPS:
+		if levels[g] > 0:
+			var n := make_model(Kitchen.GROUP_CRATE[g] if levels[g] == 2 else "crate")
+			room_root.add_child(n)
+			n.position = spots[i]
+			n.rotation.y = PI / 2 if i < 2 else 0.0
+			n.scale = Vector3.ONE * 0.7
+			_pantry_props.append(n)
+		i += 1
 
 
 func cook_time(dish: String) -> float:
-	return DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0)
+	var t: float = DISHES[dish].cook * pow(0.8, cook_level) * (0.88 if "prep" in upgrades else 1.0)
+	var k := Kitchen.kind(dish)
+	for st in Kitchen.STATIONS:
+		if st in upgrades and (Kitchen.STATIONS[st] == k or (st == "cold_prep" and k == "cold")):
+			t *= 0.8
+	if kitchen_dirt > 0.6:
+		t *= 1.0 + 0.3 * (kitchen_dirt - 0.6) / 0.4     # a messy kitchen slows everyone down
+	return t
 
 
 ## Pass tables for the current size (x of each), and the plate spots on them. Each wing adds
@@ -1617,24 +1854,39 @@ func reserve_pass_slot(near_x := 0.0) -> int:
 func put_on_pass(plate: Node3D, order: Dictionary) -> void:
 	add_child(plate)
 	plate.position = Vector3(pass_x[order.slot], 1.0, PASS_Z)
-	pass_items.append({"node": plate, "customer": order.customer, "slot": order.slot, "claimed": false})
+	pass_items.append({"node": plate, "customer": order.customer, "slot": order.slot, "claimed": false,
+		"quality": order.get("quality", 2), "since": _time})
+	sfx_near("pass_ding", plate.global_position)
 
 
-## The plate a free waiter should take: dishes for guests who left are cleared away, and the
-## most urgent guest's plate goes first.
-func claim_pass_item() -> Dictionary:
+## The plates a free waiter should take: dishes for guests who left are cleared away; the most
+## urgent plate goes first (in this waiter's part of the room when it's a close call), plus a
+## second plate going to the same or a nearby table.
+func claim_pass_items(waiter) -> Array:
 	for it in pass_items.duplicate():
 		if not it.claimed and not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
 			it.node.queue_free()
 			pass_used[it.slot] = false
 			pass_items.erase(it)
 	var best: Dictionary = {}
+	var best_u := INF
 	for it in pass_items:
-		if not it.claimed and (best.is_empty() or order_urgency(it.customer) < order_urgency(best.customer)):
+		if it.claimed:
+			continue
+		var u: float = order_urgency(it.customer) + absf(it.customer.global_position.x - waiter.home.x) * 0.015
+		if u < best_u:
+			best_u = u
 			best = it
-	if not best.is_empty():
-		best.claimed = true
-	return best
+	if best.is_empty():
+		return []
+	best.claimed = true
+	var out := [best]
+	for it in pass_items:
+		if not it.claimed and it.customer.global_position.distance_to(best.customer.global_position) < 5.0:
+			it.claimed = true
+			out.append(it)
+			break
+	return out
 
 
 func take_from_pass(it: Dictionary) -> Node3D:
@@ -1654,6 +1906,8 @@ func queue_mult() -> float:
 		m *= 0.6
 	if "host" in upgrades:
 		m *= 0.7
+	if waiters.any(func(w): return Staff.waiter_specialty(w.data) == "host"):
+		m *= 0.8     # a host on the floor keeps the queue happy
 	return m
 
 
@@ -1848,8 +2102,9 @@ func wages() -> int:
 func _end_day() -> void:
 	clear_guests()   # closing time: everyone goes home; tomorrow starts with fresh guests
 	# groceries: the pantry is refilled overnight at the normal price
-	var delivery := (pantry_cap() - stock) * Kitchen.PORTION_COST
-	stock = pantry_cap()
+	var delivery := groceries_cost()
+	fill_pantry()
+	roll_market()
 	_update_pantry()
 	var groceries := delivery + groceries_today
 	groceries_today = 0
@@ -2018,12 +2273,15 @@ func _build_upgrade(id: String) -> void:
 		"dishwasher":
 			nodes = [_upgrade_model("shared_dishwasher", Vector3(7.6, 0, -9.2), 0.0)]
 		"espresso":
-			var m := _upgrade_model("shared_espresso_machine", Vector3(-7.0, 1.0, PASS_Z), 0.0)
+			var m := _upgrade_model("shared_espresso_machine", Vector3(7.0, 1.0, PASS_Z), 0.0)
 			var st := Art.steam(m, Vector3(0.15, 0.6, 0.1))
 			st.emitting = true
 			nodes = [m]
 		"prep":
 			nodes = [_upgrade_model("shared_prep_station", Vector3(10.3, 0, -6.9), -PI / 2)]
+		"busser":
+			if bussers.is_empty():
+				_hire_busser()
 	upgrade_nodes[id] = nodes
 	for n in nodes:
 		if n is Node3D:
@@ -2069,8 +2327,12 @@ func buy_expansion(index: int) -> void:
 	if index > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[index - 1].id in expansions:
 		return
 	money -= e.cost
+	var old_caps := {}
+	for g in Kitchen.GROUPS:
+		old_caps[g] = group_cap(g)
 	expansions.append(e.id)
-	stock += Kitchen.PANTRY_PER_EXPANSION   # the bigger pantry comes stocked
+	for g in Kitchen.GROUPS:   # the bigger pantry comes stocked
+		stock[g] = stock.get(g, 0) + group_cap(g) - old_caps[g]
 	min_x = minf(min_x, e.min_x)
 	sfx("register")
 	# a soft fade while the builders knock through the wall
@@ -2118,7 +2380,7 @@ func _save_game() -> void:
 		return
 	var items: Array = placed.map(func(r): return {"id": r.id, "x": snappedf(r.pos.x, 0.01), "z": snappedf(r.pos.z, 0.01), "rot": r.rot, "yaw": snappedf(r.yaw, 0.0001)})
 	_write_save({"version": SAVE_VERSION, "name": restaurant_name, "money": money, "rating": rating, "day": day,
-		"day_clock": day_clock, "served_total": served_total, "unlocked": unlocked, "cook_level": cook_level, "stock": stock,
+		"day_clock": day_clock, "served_total": served_total, "unlocked": unlocked, "cook_level": cook_level, "stock": stock, "market": market, "kitchen_dirt": kitchen_dirt,
 		"marketing_level": marketing_level, "goal_index": goal_index, "vips_total": vips_total, "special": special_dish,
 		"chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters), "today": today, "debt_days": debt_days,
 		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else "",
@@ -2164,7 +2426,16 @@ func _load_game() -> bool:
 	if unlocked.is_empty():
 		unlocked.append("burger")
 	cook_level = int(data.get("cook_level", 0))
-	stock = int(data.get("stock", pantry_cap()))
+	var saved_stock = data.get("stock", null)
+	fill_pantry()
+	if saved_stock is Dictionary:
+		for g in Kitchen.GROUPS:   # (expansions load later, so the shelf size isn't known yet)
+			stock[g] = maxi(int(saved_stock.get(g, stock[g])), 0)
+	var mk = data.get("market", null)
+	if mk is Dictionary and not mk.is_empty():
+		for g in Kitchen.GROUPS:
+			market[g] = float(mk.get(g, Kitchen.PORTION_COST))
+	kitchen_dirt = clampf(float(data.get("kitchen_dirt", 0.0)), 0.0, 1.0)
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
 	service_ema = float(data.get("service", 0.75))
@@ -2302,8 +2573,8 @@ func _shop_defs() -> Array:
 			"cost": int(90 * pow(1.7, waiters.size() - 1)), "max": waiters.size() >= homes},
 		{"id": "cook", "title": tr("Better Stoves"), "desc": tr("cook 20% faster"),
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
-		{"id": "restock", "title": tr("Restock"), "desc": tr("pantry %d/%d") % [stock, pantry_cap()],
-			"cost": rush_restock_cost(), "max": stock >= pantry_cap()},
+		{"id": "restock", "title": tr("Restock"), "desc": tr("pantry %d%%") % int(100.0 * stock_total() / maxf(stock_capacity(), 1)),
+			"cost": rush_restock_cost(), "max": stock_total() >= stock_capacity()},
 		{"id": "menu", "title": tr("Menu"), "desc": tr("%d of %d dishes") % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
 		{"id": "upgrades", "title": tr("Upgrades"), "desc": tr("expand & improve"), "cost": 0, "max": false},
 		{"id": "ads", "title": tr("Marketing"), "desc": tr("more guests"),
@@ -2639,7 +2910,7 @@ func _refresh_hud() -> void:
 	info_label.text = tr("Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d") % [
 		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + tr(rush).to_upper() + "!") if rush != "" else "",
 		weather.icon_text() if weather else "", today.served, today.lost,
-		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages() + (pantry_cap() - stock) * Kitchen.PORTION_COST]
+		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages() + groceries_cost()]
 	if goal_title:
 		_refresh_goal_widget()
 	stars.queue_redraw()
@@ -2685,7 +2956,7 @@ func _draw_overlay() -> void:
 			var tag := Rect2(head.x - tw / 2, head.y - 34, tw, 16)
 			overlay.draw_rect(tag, Color("d9b44a"))
 			overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
-		if c.state in ["queue", "waiting_food"]:
+		if c.state in ["queue", "waiting_food", "wants_order"]:
 			var w := 46.0
 			var r := Rect2(head.x - w / 2, head.y, w, 7)
 			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
@@ -2695,6 +2966,7 @@ func _draw_overlay() -> void:
 		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
 		overlay.draw_string(font, lp + Vector2(-23, 22), tr("waiting"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 	_draw_tickets(font)
+	_draw_staff_status()
 	for ch in chefs:
 		if ch.state == "cooking":
 			var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
@@ -2705,34 +2977,97 @@ func _draw_overlay() -> void:
 			overlay.draw_string(font, p + Vector2(-w / 2, -6), tr(DISHES[ch.order.dish].name), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
-## Order tickets above the pass: the dishes waiting for a chef, most urgent first (the next one a
-## free chef will cook is on the left). The ticket turns red as its guest runs out of patience.
+## Order tickets above the pass: first the dishes on the stove (with a progress bar), then the
+## ones waiting for a chef, most urgent first. A ticket turns red as its guest runs out of patience
+## and goes grey when its ingredients have run out. Warnings above: pass full, plates waiting for a
+## waiter, out of ingredients, a messy kitchen.
 func _draw_tickets(font: Font) -> void:
+	var cooking: Array = []
+	for ch in chefs:
+		if ch.state == "cooking" and ch.cook_total > 0.0:
+			for o in ch.batch:
+				if _order_alive(o):
+					cooking.append([o, 1.0 - ch.cook_left / ch.cook_total])
 	var waiting := orders.filter(_order_alive)
-	if waiting.is_empty():
-		return
 	waiting.sort_custom(func(a, b): return order_urgency(a.customer) < order_urgency(b.customer))
-	var centre := camera.unproject_position(Vector3(0, 2.7, PASS_Z))
-	var size := 34.0 * _touch_scale()
-	var gap := 4.0
-	var shown := mini(waiting.size(), 8)
+	var tickets: Array = cooking + waiting.map(func(o): return [o, -1.0])
+	var centre := camera.unproject_position(Vector3(0, 3.2, PASS_Z))
+	var size := 46.0 * _touch_scale()
+	var gap := 5.0
+	var shown := mini(tickets.size(), 8)
 	var x0 := centre.x - (shown * (size + gap)) * 0.5
 	for i in shown:
-		var o: Dictionary = waiting[i]
+		var o: Dictionary = tickets[i][0]
+		var prog: float = tickets[i][1]
 		var r := Rect2(x0 + i * (size + gap), centre.y - size, size, size)
-		var p: float = clampf(o.customer.patience, 0.0, 1.0)
+		var pat: float = clampf(o.customer.patience, 0.0, 1.0)
+		var out: bool = prog < 0.0 and stock.get(Kitchen.group_of(o.dish), 0) <= 0
+		var bg := Color("fff6e2").lerp(Color("ff7a6a"), 1.0 - pat)
+		if prog >= 0.0:
+			bg = Color("fff1c4")
+		if out:
+			bg = Color("8a8580")
 		overlay.draw_rect(r.grow(2), Color(0.12, 0.08, 0.06, 0.85))
-		overlay.draw_rect(r, Color("fff6e2").lerp(Color("ff7a6a"), 1.0 - p))
+		overlay.draw_rect(r, bg)
 		var tex := Kitchen.dish_icon(self, o.dish)
 		if tex:
-			overlay.draw_texture_rect(tex, r.grow(-2), false)
+			overlay.draw_texture_rect(tex, r.grow(-3), false, Color(1, 1, 1, 0.45) if out else Color.WHITE)
 		if o.customer.party.vip:
-			overlay.draw_string(font, r.position + Vector2(1, 11), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("d9a62a"))
-	if waiting.size() > shown:
-		overlay.draw_string(font, Vector2(x0 + shown * (size + gap) + 2, centre.y - size * 0.35), "+%d" % (waiting.size() - shown),
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE)
-	if stock <= 0:
-		overlay.draw_string(font, Vector2(x0, centre.y - size - 8), tr("Pantry empty!"), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ff8a7a"))
+			overlay.draw_string(font, r.position + Vector2(2, 14), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("d9a62a"))
+		if prog >= 0.0:
+			var bar := Rect2(r.position.x, r.end.y + 3, size, 6)
+			overlay.draw_rect(bar.grow(1), Color(0, 0, 0, 0.6))
+			overlay.draw_rect(Rect2(bar.position, Vector2(size * clampf(prog, 0, 1), 6)), Color("ffb03a"))
+	if tickets.size() > shown:
+		overlay.draw_string(font, Vector2(x0 + shown * (size + gap) + 2, centre.y - size * 0.35), "+%d" % (tickets.size() - shown),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+	# warnings, one line each above the tickets
+	var notes: Array = []
+	var empty: Array = []
+	for g in Kitchen.GROUPS:
+		if stock.get(g, 0) <= 0 and waiting.any(func(o): return Kitchen.group_of(o.dish) == g):
+			empty.append(tr(Kitchen.GROUPS[g]))
+	if not empty.is_empty():
+		notes.append([tr("Out of %s!") % ", ".join(empty), Color("ff8a7a")])
+	if not pass_used.is_empty() and pass_used.all(func(u): return u) or pass_blocked:
+		notes.append([tr("Pass full!"), Color("ffb03a")])
+	if pass_items.any(func(it): return _time - float(it.get("since", _time)) > 12.0):
+		notes.append([tr("Waiters busy!"), Color("ffd166")])
+	if kitchen_dirt > 0.6:
+		notes.append([tr("Messy kitchen!"), Color("ff8a7a")])
+	var y := centre.y - size - 10.0
+	for n in notes:
+		var tw := font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		overlay.draw_rect(Rect2(centre.x - tw / 2 - 6, y - 15, tw + 12, 20), Color(0.1, 0.07, 0.05, 0.75))
+		overlay.draw_string(font, Vector2(centre.x - tw / 2, y), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, n[1])
+		y -= 24.0
+
+
+var _status_icons := {}
+
+
+## Small icons over the waiters' heads: carrying a plate, taking an order, cleaning a table.
+func _draw_staff_status() -> void:
+	for w in waiters + bussers:
+		var icon := ""
+		match w.state:
+			"delivering", "to_pickup":
+				icon = "cloche"
+			"to_order", "taking_order":
+				icon = "think_scribble"
+			"to_clean", "cleaning", "scrubbing", "to_scrub":
+				icon = "sparkle"
+		if icon == "":
+			continue
+		if not _status_icons.has(icon):
+			var path := "res://assets/ui/reactions/%s.png" % icon
+			_status_icons[icon] = load(path) if ResourceLoader.exists(path) else null
+		var tex: Texture2D = _status_icons[icon]
+		if tex == null:
+			continue
+		var p := camera.unproject_position(w.global_position + Vector3(0, 2.3, 0))
+		var sz := 30.0 * _touch_scale()
+		overlay.draw_texture_rect(tex, Rect2(p.x - sz / 2, p.y - sz, sz, sz), false)
 
 
 func show_toast(text: String, hold := 2.2) -> void:
@@ -2787,7 +3122,8 @@ func _build_audio() -> void:
 	music.setup(self)
 	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
 	sizzle = AudioManager.loop("sizzle", "res://audio/sizzle.ogg", "SFX", true, -60.0)
-	var levels := {"coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
+	bubble = AudioManager.loop("bubble", "res://audio/bubble.ogg", "SFX", true, -60.0)
+	var levels := {"chop": -16.0, "pass_ding": -14.0, "fire_alarm": -9.0, "notepad": -17.0, "coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
 		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])

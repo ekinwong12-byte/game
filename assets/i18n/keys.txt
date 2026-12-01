@@ -46,6 +46,7 @@ Health inspection in 30 seconds! Keep every table clean.
 Power cut! The stoves are off for a moment.
 Power's back on!
 A tour bus just pulled up!
+Inspection: the kitchen is messy. Fined $%d.
 Inspection passed: spotless! +$120
 Inspection: dirty tables %d. Fined $%d.
 MENU
@@ -88,7 +89,10 @@ Too slow!
 The critic walked out. A scathing review hurts your rating!
 Rave review from the critic! +$150 and a rating boost
 The critic found it a bit slow. Mixed review.
-The pantry is empty! Tap Restock to keep cooking.
+Out of %s! Tap Restock to keep cooking.
++ wine
++ coffee
++ dessert
 Pan fire! Tap the stove to put it out.
 Burnt!
 Oops!
@@ -136,7 +140,7 @@ faster, $15/day
 Better Stoves
 cook 20% faster
 Restock
-pantry %d/%d
+pantry %d%%
 Menu
 %d of %d dishes
 Upgrades
@@ -157,12 +161,17 @@ open
 Full
 MAXED
 waiting
-Pantry empty!
+Out of %s!
+Pass full!
+Waiters busy!
+Messy kitchen!
 Music: Off
 Clean!
 This device: %s (%s)
 unknown graphics
+Enjoy!
 Chef
+Busser
 Server
 II
 PAUSED
@@ -199,6 +208,7 @@ Cooks %d%% faster from experience
 Specialty: %s (cooks them 30%% faster)
 Head chef: cooks everything 10% faster
 Walks %d%% faster from experience
+Tips today $%d
 Speed x%.2f
 Train to level %d   ($%d)
 Fully trained
@@ -209,6 +219,7 @@ Arriving
 Waiting for a table
 Heading to a table
 Reading the menu
+Ready to order
 Waiting for %s
 food
 Enjoying %s
@@ -390,6 +401,11 @@ Fairy Lights
 Jukebox
 Dishwasher
 Espresso Machine
+Wok Burner
+Steamer & Stockpot
+Charcoal Grill
+Cold Prep Counter
+Stone Oven
 Prep Station
 West Wing
 Grand Hall
@@ -463,6 +479,12 @@ twinkling string lights (+3 ambience)
 music for the dining room (+2 ambience)
 tables are cleared twice as fast
 every guest adds a $4 coffee
+clears tables and scrubs the kitchen
+noodles & soups cook 20% faster
+curries & stews cook 20% faster
+grill & roast dishes cook 20% faster
+sushi, salads & cold desserts 20% faster
+baking & desserts cook 20% faster
 cooking 12% faster
 +8 m dining room, +2 stoves, +2 server spots
 +8 m more dining room, +2 stoves, +2 server spots
@@ -578,6 +600,15 @@ Grill & roast
 Raw & salads
 Baking & desserts
 Cold drinks & desserts
+Noodles & rice
+Meat & fish
+Fresh produce
+Baking & sweets
+Runner: walks 25% faster
+Host: the queue waits 20% longer
+VIP server: +25% tips from VIPs
+Sommelier: sells wine with meals
+Barista: sells coffee with meals
 Critic
 A celebrity
 Head Chef Classic

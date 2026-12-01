@@ -46,11 +46,34 @@ const SPECIALTY := {
 const SPECIALIST_SPEED := 0.7     # specialists cook their group in 70% of the time
 const HEAD_CHEF_SPEED := 0.9      # head chefs: 10% faster at everything
 
-## pantry
-const PORTION_COST := 3           # groceries: $ per portion, delivered at closing time
+## pantry: four ingredient groups, each with its own shelf space and a market price that changes
+## every day; every dish uses one portion of its group
+const GROUPS := {"noodles": "Noodles & rice", "meat": "Meat & fish", "fresh": "Fresh produce", "sweets": "Baking & sweets"}
+const KIND_GROUP := {"noodle": "noodles", "stew": "meat", "grill": "meat", "raw": "fresh", "bake": "sweets", "cold": "sweets"}
+const GROUP_SHARE := {"noodles": 0.3, "meat": 0.4, "fresh": 0.25, "sweets": 0.3}   # of the pantry size
+const GROUP_CRATE := {"noodles": "crate_potatoes", "meat": "crate_steak", "fresh": "crate_lettuce", "sweets": "crate_cheese"}
+const PORTION_COST := 3           # average groceries price per portion, delivered at closing time
 const RUSH_MULT := 1.5            # restocking during the day costs 50% more
 const BASE_PANTRY := 120
 const PANTRY_PER_EXPANSION := 60
+
+## station upgrades (Upgrades > Kitchen): each makes one group of dishes 20% faster
+const STATIONS := {"wok": "noodle", "steamer": "stew", "charcoal_grill": "grill", "cold_prep": "raw", "stone_oven": "bake"}
+
+
+static func group_of(dish: String) -> String:
+	return KIND_GROUP[kind(dish)]
+
+
+## Stars for a finished dish (1-3): normal food is 2 stars; experienced (level 3+) chefs and
+## specialists cook 3-star food; a messy kitchen costs a star.
+static func quality(chef_level: int, specialist: bool, dirt: float) -> int:
+	var q := 2
+	if chef_level >= 3 or specialist:
+		q += 1
+	if dirt > 0.6:
+		q -= 1
+	return clampi(q, 1, 3)
 
 
 static func kind(dish: String) -> String:
