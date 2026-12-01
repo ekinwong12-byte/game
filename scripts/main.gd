@@ -50,6 +50,7 @@ const SELL_REFUND := 0.75
 var DISHES := {}                 # base dishes + themed dishes (from Catalog)
 var money := 150
 var rating := 3.5
+var food_review := 4.0     # running average of the guests' food scores (from dish stars)
 var day := 1
 var day_clock := 0.0
 var served_total := 0
@@ -1198,7 +1199,7 @@ func _parties_present() -> int:
 
 
 func _spawn_interval() -> float:
-	var base := lerpf(17.0, 6.5, (rating - 1.0) / 4.0) * pow(0.82, marketing_level)
+	var base := lerpf(17.0, 6.5, clampf((rating - 1.0) / 3.5, 0.0, 1.0)) * pow(0.82, marketing_level)
 	base *= 6.0 / (4.0 + tables.size())
 	base /= 1.0 + 0.02 * mini(ambience(), 40)
 	if "awning" in upgrades:
@@ -1358,7 +1359,7 @@ func member_finished(c: Customer) -> void:
 		tips += tip
 		if is_instance_valid(server):
 			server.tips_today += tip
-		var review: float = 3.0 + 2.0 * m.patience + 0.3 * (m.quality - 2)
+		var review: float = guest_review(m)
 		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
 	money += total
 	today.revenue += total - tips
@@ -2118,13 +2119,42 @@ func _check_achievements() -> void:
 		event_banner(tr("Achievement unlocked: %s!  +$%d") % [tr(a.name), a.money])
 
 
-## Review scores (1-5) shown in the Achievements book.
+## How guests rate a visit: each part scored 1-5, and the star rating is the weighted mix
+## (food 30%, service 45%, ambience 15%, style 10%), so the Reviews page always adds up.
+const REVIEW_WEIGHTS := {"Food": 0.30, "Service": 0.45, "Ambience": 0.15, "Style": 0.10}
+const FOOD_SCORE := [2.5, 4.0, 5.0]   # 1, 2 and 3-star dishes
+
+
+## Patience left when the meal ends -> service score: most of it left is 5 stars, half is ~3.8.
+func service_score(patience: float) -> float:
+	return clampf(1.5 + 4.5 * patience, 1.0, 5.0)
+
+
+func ambience_score() -> float:
+	return 2.5 + 2.5 * (1.0 - exp(-float(ambience()) / 10.0))     # plain room ~2.9, ~20 ambience 4.7
+
+
+func style_score() -> float:
+	var pts := float(style_points().values().max())
+	return 2.0 + 3.0 * (1.0 - exp(-pts / 8.0))                       # 6 points ~3.6, 12+ ~4.3
+
+
+## One guest's review of their visit: their dish, how fast they were served, and the room.
+func guest_review(m) -> float:
+	var food: float = FOOD_SCORE[clampi(m.quality, 1, 3) - 1]
+	var service := service_score(m.patience)
+	food_review = lerpf(food_review, food, 0.1)
+	return food * REVIEW_WEIGHTS.Food + service * REVIEW_WEIGHTS.Service \
+		+ ambience_score() * REVIEW_WEIGHTS.Ambience + style_score() * REVIEW_WEIGHTS.Style
+
+
+## Review scores (1-5) shown in the Achievements book: the average of what guests said lately.
 func reviews() -> Dictionary:
 	return {
-		"Food": clampf(1.0 + unlocked.size() * 0.45 + cook_level * 0.25, 1.0, 5.0),
-		"Service": clampf(1.0 + 4.0 * service_ema, 1.0, 5.0),
-		"Ambience": clampf(1.0 + mini(ambience(), 40) / 10.0, 1.0, 5.0),
-		"Style": clampf(1.0 + mini(int(style_points().values().max()), 24) / 6.0, 1.0, 5.0),
+		"Food": food_review,
+		"Service": service_score(service_ema),
+		"Ambience": ambience_score(),
+		"Style": style_score(),
 	}
 
 
@@ -2492,7 +2522,7 @@ func _save_game() -> void:
 		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "placed": items, "expansions": expansions,
 		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
-		"service": service_ema})
+		"service": service_ema, "food_review": food_review})
 
 
 func _load_game() -> bool:
@@ -2544,6 +2574,7 @@ func _load_game() -> bool:
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
 	service_ema = float(data.get("service", 0.75))
+	food_review = float(data.get("food_review", 4.0))
 	for e in data.get("expansions", []):
 		for x in Catalog.EXPANSIONS:
 			if x.id == e and not e in expansions:

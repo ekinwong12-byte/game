@@ -279,6 +279,14 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   their tips today.
 - **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
 
+## Reviews and stars
+
+Every guest reviews their visit on four parts, each 1-5: **Food** (their dish's stars: 2.5 / 4 / 5),
+**Service** (patience left when they finish), **Ambience** (decorations and upgrades) and **Style**
+(the strongest style's points). The star rating moves towards the weighted mix of these with every
+guest (food 30%, service 45%, ambience 15%, style 10%); walk-outs pull it down. The Reviews page
+(Achievements) shows each part, its weight and the Overall, so the numbers add up.
+
 ## Interface
 
 - **Changing language** rebuilds the interface in place: guests, staff, the clock, the camera

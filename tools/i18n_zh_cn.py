@@ -828,6 +828,7 @@ ZH = {
     "Chinese New Year": "农历新年",
     "Deepavali": "屠妖节",
     "Christmas": "圣诞节",
+    "Overall": "总评",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

@@ -73,11 +73,14 @@ Locked
 Owned
 %s   Restaurant level %d   (%d / %d XP)
 Reviews
+Overall
 Style points  (6+ = +5% tips, 12+ = +10%)
 Achievements  (%d of %d)
 Bistro Tycoon
 Welcome back to %s! Day %d, %s
 Day 1 - %s is open!
+Music: Off
+Music: On
 Unlocks at restaurant level %d
 Not enough money
 That's a window or door
@@ -155,7 +158,6 @@ Hired chef:
 Hired server: 
 Bought: Better Stoves
 Bought: Marketing
-Music: On
 MASTER GOAL %d
 GOAL %d of %d
 %s      Reward: $%d
@@ -169,7 +171,6 @@ Out of %s!
 Pass full!
 Waiters busy!
 Messy kitchen!
-Music: Off
 Clean!
 This device: %s (%s)
 unknown graphics

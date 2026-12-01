@@ -226,10 +226,14 @@ func _refresh_achievements() -> void:
 	grid.add_theme_constant_override("h_separation", 30)
 	ach_body.add_child(grid)
 	var rv: Dictionary = game.reviews()
+	var stars := func(v: float) -> String:
+		return "★".repeat(int(round(v))) + "☆".repeat(5 - int(round(v))) + "   %.1f" % v
 	for k in rv:
-		grid.add_child(game._label(tr(k), 16, Color("f3e6d3")))
-		var v: float = rv[k]
-		grid.add_child(game._label("★".repeat(int(round(v))) + "☆".repeat(5 - int(round(v))) + "   %.1f" % v, 16, Color("ffc93c")))
+		grid.add_child(game._label("%s  (%d%%)" % [tr(k), int(round(game.REVIEW_WEIGHTS[k] * 100))], 16, Color("f3e6d3")))
+		grid.add_child(game._label(stars.call(rv[k]), 16, Color("ffc93c")))
+	# the star rating is these four mixed by weight (it moves a little with every guest)
+	grid.add_child(game._label(tr("Overall"), 17, Color("ffd34d")))
+	grid.add_child(game._label(stars.call(game.rating), 17, Color("ffd34d")))
 	_section(ach_body, tr("Style points  (6+ = +5% tips, 12+ = +10%)"))
 	var pts: Dictionary = game.style_points()
 	var sp := ""
