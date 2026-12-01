@@ -291,6 +291,19 @@ give Service its lowest score and a burnt dish a poor Food score; Ambience and S
 decorating at once. The Reviews page (Achievements) shows each part, its weight, any News & events
 and the Overall, so the numbers add up.
 
+## Moving your restaurant to another device
+
+Settings > **Save file**:
+- **Export save** downloads the save as a small `.json` file (in the browser), or saves it where you
+  choose (Windows / Android app).
+- **Import save** on the other device: pick that file (in the browser a "Choose save file" button
+  appears, so phones' file pickers open reliably), check the restaurant's name, level and day, and
+  tap Load. Works between the website, the Windows app and the Android app.
+- **Save code**: the save as a short text code (about 1 KB) to copy, send to yourself and paste on
+  the other device - handy when moving files on a phone is awkward.
+
+Settings > **Frame rate**: Auto (30 on phones and tablets, 60 on computers), 30 or 60.
+
 ## Phones stay cool
 
 On phones and tablets (app or web) every graphics setting runs lighter: 30 fps always; the 3D

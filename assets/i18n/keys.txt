@@ -175,6 +175,24 @@ Messy kitchen!
 Clean!
 This device: %s (%s)
 unknown graphics
+Save downloaded: %s
+Couldn't save the file there
+Save exported
+Import save
+Choose save file
+Cancel
+Export save
+That isn't a Bistro Tycoon save
+level
+day
+Load this restaurant?\n%s\nThe restaurant on this device will be replaced.
+Load
+SAVE CODE
+Copy this code and paste it on your other device (Settings > Save file > Save code). To load a code, paste it here instead.
+Copy code
+Save code copied
+Paste
+Load this code
 Enjoy!
 Chef
 Busser
@@ -200,13 +218,17 @@ Low
 Medium
 High
 Auto picks the best look for this device. Choose Low if your phone gets hot.
+Frame rate
+Auto: 30 on phones and tablets, 60 on computers. 60 is smoother but uses more battery and warms the phone.
 UI size
 Restaurant name
 Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them
+Save file
+Save code
+Play on another phone or computer: export your save here and import it there, or copy the save code.
 Replay tutorial hints
 Tutorial hints will show again
 New Game (erase everything)
-Cancel
 %s  -  Level %d%s
   (max)
 XP %d  (%d to next level)

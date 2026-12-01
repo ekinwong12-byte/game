@@ -328,8 +328,21 @@ func set_quality(q: int) -> void:
 ## Phones and tablets: 30 fps on every setting (a tycoon game looks the same, and the phone does
 ## half the work, so it stays cool). Computers: 30 / 60 / unlimited.
 func target_fps() -> int:
+	if fps_choice == 1:
+		return 30
+	if fps_choice == 2:
+		return 60
 	var phone := is_mobile() or DisplayServer.is_touchscreen_available()
 	return 30 if phone else [30, 60, 0][quality]
+
+
+## Settings > Frame rate: 0 Auto (30 on phones), 1 = 30, 2 = 60.
+var fps_choice := 0
+
+
+func set_fps_choice(i: int) -> void:
+	fps_choice = clampi(i, 0, 2)
+	Engine.max_fps = target_fps()
 
 
 func set_low_graphics(on: bool) -> void:
@@ -2555,6 +2568,41 @@ func _write_save(data: Dictionary) -> void:
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH))
+
+
+# ------------------------------------------------------- moving a save between devices
+## The save as text (saved first, so it is up to date).
+func save_text() -> String:
+	_save_game()
+	return FileAccess.get_file_as_string(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else ""
+
+
+## A save code: the save compressed and written as letters, to copy and paste on another device.
+func save_code() -> String:
+	var raw := save_text().to_utf8_buffer()
+	return "BISTRO1:" + Marshalls.raw_to_base64(raw.compress(FileAccess.COMPRESSION_GZIP))
+
+
+## Reads a save file's text or a save code; returns the save data, or {} if it isn't a save.
+func parse_save(text: String) -> Dictionary:
+	text = text.strip_edges()
+	if text.begins_with("BISTRO1:"):
+		var packed := Marshalls.base64_to_raw(text.substr(8).replace("\n", "").replace(" ", ""))
+		if packed.is_empty():
+			return {}
+		text = packed.decompress_dynamic(4 * 1024 * 1024, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()
+	var data = JSON.parse_string(text)
+	if typeof(data) != TYPE_DICTIONARY or not data.has("money") or not data.has("day"):
+		return {}
+	return data
+
+
+## Replaces this device's restaurant with the given save and opens it.
+func import_save(data: Dictionary) -> void:
+	_write_save(data)
+	Engine.set_meta("skip_title", true)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 func _save_game() -> void:

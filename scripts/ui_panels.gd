@@ -56,8 +56,14 @@ var ui_size_slider: HSlider
 var _refit: Array = []
 
 
+var transfer: SaveTransfer
+
+
 func setup(g) -> void:
 	game = g
+	transfer = SaveTransfer.new()
+	add_child(transfer)
+	transfer.setup(g)
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	settings.load(SETTINGS_PATH)
 	hints_done = int(settings.get_value("tutorial", "hints_done", 0))
@@ -264,6 +270,15 @@ func _build_settings() -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(460, 0)
 	vb.add_child(hint)
+	game.set_fps_choice(int(settings.get_value("video", "fps", 0)))
+	_choice_row(vb, tr("Frame rate"), [tr("Auto"), "30", "60"], game.fps_choice, func(i):
+		game.set_fps_choice(i)
+		settings.set_value("video", "fps", i)
+		_save_settings())
+	var fps_hint: Label = game._label(tr("Auto: 30 on phones and tablets, 60 on computers. 60 is smoother but uses more battery and warms the phone."), 13, Color(0.85, 0.8, 0.72))
+	fps_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	fps_hint.custom_minimum_size = Vector2(460, 0)
+	vb.add_child(fps_hint)
 	ui_size_slider = _slider(vb, tr("UI size"), float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
@@ -291,6 +306,23 @@ func _build_settings() -> void:
 	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	keys.custom_minimum_size = Vector2(460, 0)
 	vb.add_child(keys)
+	# moving the restaurant to another phone or computer
+	var save_row := HBoxContainer.new()
+	save_row.add_theme_constant_override("separation", 8)
+	var save_label: Label = game._label(tr("Save file"), 16, Color("f3e6d3"))
+	save_label.custom_minimum_size = Vector2(150, 0)
+	save_row.add_child(save_label)
+	for b in [[tr("Export save"), func(): transfer.export_save()], [tr("Import save"), func(): transfer.import_save()],
+			[tr("Save code"), func(): transfer.show_code()]]:
+		var btn: Button = game._button(b[0], Vector2(0, 38))
+		btn.pressed.connect(b[1])
+		save_row.add_child(btn)
+	vb.add_child(save_row)
+	var save_hint: Label = game._label(tr("Play on another phone or computer: export your save here and import it there, or copy the save code."), 13, Color(0.85, 0.8, 0.72))
+	save_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	save_hint.custom_minimum_size = Vector2(460, 0)
+	vb.add_child(save_hint)
+	_divider(vb)
 	var replay: Button = game._button(tr("Replay tutorial hints"))
 	replay.pressed.connect(func():
 		hints_done = 0
