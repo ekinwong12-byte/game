@@ -291,6 +291,16 @@ give Service its lowest score and a burnt dish a poor Food score; Ambience and S
 decorating at once. The Reviews page (Achievements) shows each part, its weight, any News & events
 and the Overall, so the numbers add up.
 
+## Phones stay cool
+
+On phones and tablets (app or web) every graphics setting runs lighter: 30 fps always; the 3D
+picture is drawn within a pixel budget (Low 0.6, Medium 0.9, High 1.3 million pixels) and scaled
+up, while menus stay sharp (a 2000 x 1250 tablet used to draw 2.5 million 3D pixels); glow only on
+High; hard shadows from a smaller shadow map below High; 2x instead of 4x edge smoothing on High;
+the street outside casts no shadows and the shadow map covers less ground. On a 2000 x 1250 tablet
+on High this is about 860 draw calls a frame at 30 fps instead of ~1500 at 60. Computers are
+unchanged. The startup log line "Performance: ..." shows what was chosen.
+
 ## Interface
 
 - **Changing language** rebuilds the interface in place: guests, staff, the clock, the camera

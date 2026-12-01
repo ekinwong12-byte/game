@@ -97,16 +97,21 @@ var quality := 2
 func set_quality(q: int) -> void:
 	quality = q
 	low = q == 0
-	env.glow_enabled = q > 0
+	# phones run every setting a step lighter (they heat up): glow only on High and with fewer
+	# blur levels, hard shadows from a smaller map below High, no floating dust except on High
+	var phone: bool = game.perf != null and game.perf.is_phone()
+	env.glow_enabled = q == 2 if phone else q > 0
 	for i in 7:
-		env.set_glow_level(i, i in ([2, 3] if q == 1 else [1, 2, 3, 4]))
+		env.set_glow_level(i, i in ([2, 3] if q == 1 or phone else [1, 2, 3, 4]))
 	RenderingServer.directional_soft_shadow_filter_set_quality(
-		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][q], true)
+		[RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_HARD if phone else RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW if phone else RenderingServer.SHADOW_QUALITY_SOFT_HIGH][q])
+	RenderingServer.directional_shadow_atlas_set_size(([1024, 1024, 2048] if phone else [1024, 2048, 4096])[q], true)
+	var dust := not low and (q == 2 or not phone)
 	for d in _dust:
 		if is_instance_valid(d):
-			d.emitting = not low
-			d.visible = not low
+			d.emitting = dust
+			d.visible = dust
 	if _vignette:
 		_vignette.visible = not low
 

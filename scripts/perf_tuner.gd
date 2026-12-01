@@ -33,6 +33,7 @@ func setup(g) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	tier = detect_tier()
+	game.get_window().size_changed.connect(func(): _set_scale(scale))
 
 
 func is_phone() -> bool:
@@ -96,7 +97,24 @@ func _apply(q: int, s: float) -> void:
 
 func _set_scale(s: float) -> void:
 	scale = clampf(s, SCALE_MIN, scale_cap)
-	game.get_viewport().scaling_3d_scale = scale
+	game.get_viewport().scaling_3d_scale = fit_scale(scale)
+
+
+## Phone and tablet screens are very sharp (a 2000 x 1250 tablet has 2.5 million pixels): drawing
+## the 3D scene at that size is what heats them up. On phones the 3D picture is capped at a pixel
+## budget (Low 0.6, Medium 0.9, High 1.3 million) and scaled up; the menus stay sharp.
+const PHONE_PIXELS := [600000.0, 900000.0, 1300000.0]
+
+
+func fit_scale(s: float) -> float:
+	if game == null or not is_phone():
+		return s
+	var px: Vector2 = Vector2(game.get_window().size)
+	var total := px.x * px.y
+	if total <= 0.0:
+		return s
+	var budget: float = PHONE_PIXELS[clampi(quality, 0, 2)]
+	return clampf(minf(s, sqrt(budget / total)), 0.35, 1.0)
 
 
 func describe() -> String:
