@@ -1,0 +1,9 @@
+<en-US>
+First release of Bistro Tycoon! Build, decorate and run your own restaurant.
+</en-US>
+<zh-CN>
+小餐馆大亨首次发布！建造、装饰并经营你自己的餐厅。
+</zh-CN>
+<zh-TW>
+小餐館大亨首次發布！建造、裝飾並經營你自己的餐廳。
+</zh-TW>
