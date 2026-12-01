@@ -155,7 +155,7 @@ var summary: PanelContainer
 var shop_buttons := {}
 var corner_row: HBoxContainer
 var goal_panel: Control
-var shop_bar: HBoxContainer
+var shop_bar: Control
 var top_panel: PanelContainer
 var goal_title: Label
 var goal_text: Label
@@ -165,6 +165,12 @@ var music: MusicDirector
 var visuals: Visuals
 var perf: PerfTuner
 var music_button: Button
+var details_button: Button
+var details_box: VBoxContainer
+var level_label: Label
+var clock_label: Label
+var rush_label: Label
+var speed_row: HBoxContainer
 var sizzle: AudioStreamPlayer
 var bubble: AudioStreamPlayer
 var _sfx := {}
@@ -271,7 +277,7 @@ func rebuild_ui() -> void:
 	add_child(build)
 	build.setup(self)
 	_setup_mobile_ui()
-	music_button.text = tr("Music: Off") if AudioManager.music_paused else tr("Music: On")
+	_update_music_button()
 	ui.set_speed(speed)
 	get_tree().paused = was_paused
 	_refresh_hud()
@@ -2900,18 +2906,90 @@ func _autopilot(delta: float) -> void:
 
 
 # =================================================================== HUD
+## The modern look: soft rounded cards with a thin, quiet border and a soft drop shadow.
+const UI_ACCENT := Color("f5a62b")
+const UI_TEXT := Color("f6eee3")
+const UI_MUTED := Color("bfb1a0")
+
+
 func _style(bg: Color, radius := 12, border := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
-	sb.set_corner_radius_all(radius)
+	sb.set_corner_radius_all(maxi(radius, 14))
 	sb.set_content_margin_all(10)
+	sb.anti_aliasing = true
 	if border.a > 0:
-		sb.set_border_width_all(2)
-		sb.border_color = border
-	sb.shadow_color = Color(0, 0, 0, 0.25)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 3)
+		# thin and quiet: the old thick gold outline becomes a 1 px tinted hairline
+		sb.set_border_width_all(1)
+		sb.border_color = Color(border.r, border.g, border.b, border.a * 0.45)
+	sb.shadow_color = Color(0, 0, 0, 0.32)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 4)
 	return sb
+
+
+## A flat button face: rounded, a hairline edge, no shadow (buttons sit on cards).
+func _flat(bg: Color, radius := 12) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg
+	sb.set_corner_radius_all(radius)
+	sb.content_margin_left = 12
+	sb.content_margin_right = 12
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.set_border_width_all(1)
+	sb.border_color = Color(1, 1, 1, 0.07)
+	sb.anti_aliasing = true
+	return sb
+
+
+func _hairline() -> StyleBoxLine:
+	var l := StyleBoxLine.new()
+	l.color = Color(1, 1, 1, 0.09)
+	l.thickness = 1
+	return l
+
+
+## The stats card's More / Less: served, special, costs, pantry and kitchen.
+func _set_details(on: bool, save := true) -> void:
+	details_box.visible = on
+	details_button.icon = ui_icon("less" if on else "more")
+	details_button.tooltip_text = tr("Less") if on else tr("More")
+	top_panel.reset_size()
+	if ui and save:
+		ui.settings.set_value("hud", "details", on)
+		ui._save_settings()
+
+
+func _update_music_button() -> void:
+	if music_button:
+		var off: bool = AudioManager.music_paused if music == null else music.paused
+		music_button.icon = ui_icon("music_off" if off else "music")
+
+
+var _icon_cache := {}
+
+
+func ui_icon(name: String) -> Texture2D:
+	if not _icon_cache.has(name):
+		var path := "res://assets/ui/icons/%s.png" % name
+		_icon_cache[name] = load(path) if ResourceLoader.exists(path) else null
+	return _icon_cache[name]
+
+
+## A round icon button (top-right tools); the name shows as a tooltip on computers.
+func _icon_button(icon: String, tip: String, size := 46.0) -> Button:
+	var b := _button("", Vector2(size, size))
+	b.icon = ui_icon(icon)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.tooltip_text = tip
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(st).duplicate()
+		sb.set_corner_radius_all(int(size / 2))
+		sb.set_content_margin_all(11)
+		b.add_theme_stylebox_override(st, sb)
+	return b
 
 
 func _label(text: String, size: int, color: Color) -> Label:
@@ -2927,13 +3005,20 @@ func _button(text: String, min_size := Vector2.ZERO) -> Button:
 	b.text = text
 	b.custom_minimum_size = min_size
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_stylebox_override("normal", _style(Color("3b2a1f"), 12, Color("8a6338")))
-	b.add_theme_stylebox_override("hover", _style(Color("4d3626"), 12, Color("e0a84a")))
-	b.add_theme_stylebox_override("pressed", _style(Color("2a1d15"), 12, Color("e0a84a")))
-	b.add_theme_stylebox_override("disabled", _style(Color(0.17, 0.14, 0.12, 0.85), 12, Color(0.35, 0.3, 0.25)))
-	b.add_theme_color_override("font_color", Color("fff3df"))
-	b.add_theme_color_override("font_hover_color", Color("ffffff"))
-	b.add_theme_color_override("font_disabled_color", Color(0.6, 0.55, 0.5))
+	var touch := DisplayServer.is_touchscreen_available()
+	var normal := _flat(Color("2e2622"))
+	b.add_theme_stylebox_override("normal", normal)
+	# on touch screens the last tapped button keeps "hover": make it look normal, not selected
+	b.add_theme_stylebox_override("hover", normal if touch else _flat(Color("3b322c")))
+	b.add_theme_stylebox_override("pressed", _flat(Color("221c19")))
+	b.add_theme_stylebox_override("disabled", _flat(Color(0.16, 0.14, 0.13, 0.75)))
+	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	b.add_theme_color_override("font_color", UI_TEXT)
+	b.add_theme_color_override("font_hover_color", Color.WHITE if not touch else UI_TEXT)
+	b.add_theme_color_override("font_pressed_color", UI_TEXT)
+	b.add_theme_color_override("font_disabled_color", Color(0.55, 0.5, 0.46))
+	b.add_theme_color_override("icon_normal_color", UI_TEXT)
+	b.add_theme_color_override("icon_disabled_color", Color(0.45, 0.41, 0.38))
 	b.pressed.connect(sfx.bind("click"))
 	if not DisplayServer.is_touchscreen_available():
 		b.mouse_entered.connect(_hover.bind(b, true))
@@ -2959,9 +3044,20 @@ func _setup_mobile_ui() -> void:
 	_fit_hud.call_deferred()
 
 
+## The dock sits centred at the bottom, exactly as wide as its buttons.
+func _place_dock() -> void:
+	var sz: Vector2 = shop_bar.get_combined_minimum_size()
+	shop_bar.size = sz
+	shop_bar.offset_left = -sz.x * 0.5
+	shop_bar.offset_right = sz.x * 0.5
+	shop_bar.offset_top = -sz.y - 12
+	shop_bar.offset_bottom = -12
+
+
 func _fit_hud() -> void:
 	if shop_bar == null:
 		return
+	_place_dock()
 	var vw: float = get_viewport().get_visible_rect().size.x
 	shop_bar.pivot_offset = Vector2(shop_bar.size.x * 0.5, shop_bar.size.y)
 	shop_bar.scale = Vector2.ONE * minf(1.0, (vw - 24.0) / maxf(shop_bar.size.x, 1.0))
@@ -2980,84 +3076,150 @@ func _build_hud() -> void:
 	overlay.draw.connect(_draw_overlay)
 	hud.add_child(overlay)
 
+	# ---- stats card (top left): the essentials, with More for the details
 	var top := PanelContainer.new()
 	top_panel = top
-	top.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.96), 14, Color("e0a84a")))
+	var card_sb := _style(Color(0.09, 0.075, 0.065, 0.9), 18, Color(1, 1, 1, 0.25))
+	card_sb.content_margin_left = 14
+	card_sb.content_margin_right = 14
+	card_sb.content_margin_top = 10
+	card_sb.content_margin_bottom = 10
+	top.add_theme_stylebox_override("panel", card_sb)
 	top.position = Vector2(16, 14)
 	hud.add_child(top)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 2)
+	vb.add_theme_constant_override("separation", 4)
 	top.add_child(vb)
-	title_label = _label(shown_name().to_upper(), 15, Color("e0a84a"))
-	vb.add_child(title_label)
-	money_label = _label("", 34, Color("ffd34d"))
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	title_label = _label(shown_name().to_upper(), 13, UI_ACCENT)
+	title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title_label)
+	details_button = _button("", Vector2(30, 26))
+	details_button.icon = ui_icon("more")
+	details_button.expand_icon = true
+	for st in ["normal", "hover", "pressed"]:
+		var fsb := _flat(Color(1, 1, 1, 0.06), 9)
+		fsb.set_content_margin_all(5)
+		details_button.add_theme_stylebox_override(st, fsb)
+	details_button.tooltip_text = tr("More")
+	details_button.pressed.connect(func(): _set_details(not details_box.visible))
+	head.add_child(details_button)
+	money_label = _label("", 32, Color("ffd34d"))
 	money_label.pivot_offset = Vector2(0, 20)
 	vb.add_child(money_label)
 	stars = Control.new()
-	stars.custom_minimum_size = Vector2(170, 26)
+	stars.custom_minimum_size = Vector2(190, 26)
 	stars.draw.connect(_draw_stars)
 	vb.add_child(stars)
+	var lvl_row := HBoxContainer.new()
+	lvl_row.add_theme_constant_override("separation", 8)
+	vb.add_child(lvl_row)
+	level_label = _label("", 13, Color("8fc7ff"))
+	lvl_row.add_child(level_label)
 	level_bar = ProgressBar.new()
 	level_bar.show_percentage = false
 	level_bar.custom_minimum_size = Vector2(0, 8)
+	level_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	level_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.45)
+	bg.bg_color = Color(1, 1, 1, 0.08)
 	bg.set_corner_radius_all(4)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("8fc7ff")
 	fill.set_corner_radius_all(4)
 	level_bar.add_theme_stylebox_override("background", bg)
 	level_bar.add_theme_stylebox_override("fill", fill)
-	vb.add_child(level_bar)
-	info_label = _label("", 15, Color("f3e6d3"))
-	vb.add_child(info_label)
+	lvl_row.add_child(level_bar)
+	clock_label = _label("", 15, UI_TEXT)
+	vb.add_child(clock_label)
+	rush_label = _label("", 12, Color("2a1d15"))
+	var rush_sb := _flat(UI_ACCENT, 8)
+	rush_sb.set_content_margin_all(3)
+	rush_sb.content_margin_left = 8
+	rush_sb.content_margin_right = 8
+	rush_label.add_theme_stylebox_override("normal", rush_sb)
+	rush_label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rush_label.visible = false
+	vb.add_child(rush_label)
+	details_box = VBoxContainer.new()
+	details_box.add_theme_constant_override("separation", 4)
+	vb.add_child(details_box)
+	var sep := HSeparator.new()
+	sep.add_theme_stylebox_override("separator", _hairline())
+	details_box.add_child(sep)
+	info_label = _label("", 14, UI_MUTED)
+	details_box.add_child(info_label)
 	kitchen_hud = Control.new()
 	kitchen_hud.custom_minimum_size = Vector2(230, 44)
 	kitchen_hud.draw.connect(_draw_kitchen_hud)
-	vb.add_child(kitchen_hud)
+	details_box.add_child(kitchen_hud)
+	_set_details(false)
 
+	# ---- shop dock (bottom): icon, name and price on each button
+	var dock := PanelContainer.new()
+	shop_bar = dock
+	var dock_sb := _style(Color(0.09, 0.075, 0.065, 0.9), 20, Color(1, 1, 1, 0.25))
+	dock_sb.set_content_margin_all(8)
+	dock.add_theme_stylebox_override("panel", dock_sb)
+	dock.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	dock.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	dock.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	hud.add_child(dock)
 	var bar := HBoxContainer.new()
-	shop_bar = bar
-	bar.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	bar.add_theme_constant_override("separation", 8)
-	hud.add_child(bar)
+	bar.add_theme_constant_override("separation", 6)
+	dock.add_child(bar)
 	for d in _shop_defs():
-		var b := _button("", Vector2(158, 70))
-		b.add_theme_font_size_override("font_size", 14)
+		var b := _button("", Vector2(112, 80))
+		b.add_theme_font_size_override("font_size", 13)
+		b.icon = ui_icon(d.id)
+		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.add_theme_constant_override("icon_max_width", 28)
+		b.add_theme_constant_override("h_separation", 2)
+		b.add_theme_color_override("icon_normal_color", UI_ACCENT)
+		b.add_theme_color_override("icon_hover_color", UI_ACCENT)
+		b.add_theme_color_override("icon_pressed_color", UI_ACCENT)
 		b.pressed.connect(buy.bind(d.id))
 		bar.add_child(b)
 		shop_buttons[d.id] = b
 	_refresh_hud()
-	bar.reset_size()
-	bar.offset_left = -bar.size.x * 0.5
-	bar.offset_right = bar.size.x * 0.5
-	bar.offset_top = -bar.size.y - 14
-	bar.offset_bottom = -14
+	_place_dock()
 
+	# ---- top right: speed switch + round tool buttons
 	var corner := HBoxContainer.new()
 	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	corner.offset_top = 16
+	corner.offset_top = 14
 	corner.offset_right = -16
 	corner.add_theme_constant_override("separation", 8)
 	hud.add_child(corner)
 	corner_row = corner
-	music_button = _button(tr("Music: On"), Vector2(0, 44))
+	var pill := PanelContainer.new()
+	var pill_sb := _style(Color(0.09, 0.075, 0.065, 0.9), 23, Color(1, 1, 1, 0.25))
+	pill_sb.set_content_margin_all(4)
+	pill.add_theme_stylebox_override("panel", pill_sb)
+	corner.add_child(pill)
+	speed_row = HBoxContainer.new()
+	speed_row.add_theme_constant_override("separation", 2)
+	pill.add_child(speed_row)
+	music_button = _icon_button("music", tr("Music"))
 	music_button.pressed.connect(_toggle_music)
 	corner.add_child(music_button)
-	for b in [["Guestbook", func(): ui.toggle_book()], ["Achievements", func(): panels.toggle_achievements()],
-			["Photo", func(): panels.photo_mode()], ["Settings", func(): ui.toggle_settings()]]:
-		var btn := _button(tr(b[0]), Vector2(0, 44))
-		btn.pressed.connect(b[1])
+	for b in [["guestbook", "Guestbook", func(): ui.toggle_book()], ["achievements", "Achievements", func(): panels.toggle_achievements()],
+			["photo", "Photo", func(): panels.photo_mode()], ["settings", "Settings", func(): ui.toggle_settings()]]:
+		var btn := _icon_button(b[0], tr(b[1]))
+		btn.pressed.connect(b[2])
 		corner.add_child(btn)
 
 	_build_goal_widget()
 	toast = _label("", 20, Color("fff3df"))
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.85), 18, Color("e0a84a")))
+	var toast_sb := _style(Color(0.09, 0.075, 0.065, 0.94), 22, Color(1, 1, 1, 0.3))
+	toast_sb.content_margin_left = 18
+	toast_sb.content_margin_right = 18
+	toast.add_theme_stylebox_override("normal", toast_sb)
 	toast.modulate.a = 0.0
 	hud.add_child(toast)
 	summary = PanelContainer.new()
@@ -3071,26 +3233,31 @@ func _build_hud() -> void:
 
 func _build_goal_widget() -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.96), 14, Color("e0a84a")))
+	var gsb := _style(Color(0.09, 0.075, 0.065, 0.9), 18, Color(1, 1, 1, 0.25))
+	gsb.content_margin_left = 14
+	gsb.content_margin_right = 14
+	panel.add_theme_stylebox_override("panel", gsb)
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	panel.offset_top = 66
+	panel.offset_top = 70
 	panel.offset_right = -16
-	panel.custom_minimum_size = Vector2(270, 0)
+	panel.custom_minimum_size = Vector2(280, 0)
 	hud.add_child(panel)
 	goal_panel = panel
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	panel.add_child(vb)
-	goal_title = _label("", 13, Color("e0a84a"))
+	goal_title = _label("", 12, UI_ACCENT)
 	vb.add_child(goal_title)
-	goal_text = _label("", 17, Color("fff3df"))
+	goal_text = _label("", 16, UI_TEXT)
+	goal_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_text.custom_minimum_size = Vector2(250, 0)
 	vb.add_child(goal_text)
 	goal_bar = ProgressBar.new()
 	goal_bar.show_percentage = false
 	goal_bar.custom_minimum_size = Vector2(0, 10)
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.45)
+	bg.bg_color = Color(1, 1, 1, 0.08)
 	bg.set_corner_radius_all(5)
 	var fill := StyleBoxFlat.new()
 	fill.bg_color = Color("7be07f")
@@ -3130,10 +3297,12 @@ func _refresh_hud() -> void:
 	var rush := rush_name()
 	var summary_open := summary != null and summary.visible
 	var shown_day := day - 1 if summary_open else day
-	info_label.text = tr("Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d") % [
-		level, shown_day, "23:00" if summary_open else clock_text(), ("   " + tr(rush).to_upper() + "!") if rush != "" else "",
-		weather.icon_text() if weather else "", today.served, today.lost,
-		today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages() + groceries_cost()]
+	level_label.text = tr("Level %d") % level
+	clock_label.text = "%s  ·  %s\n%s" % [tr("Day %d") % shown_day, "23:00" if summary_open else clock_text(), weather.icon_text() if weather else ""]
+	rush_label.visible = rush != ""
+	rush_label.text = tr(rush).to_upper() + "!" if rush != "" else ""
+	info_label.text = tr("Served %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d") % [
+		today.served, today.lost, today.revenue + today.tips, tr(DISHES[special_dish].name), ambience(), rent() + wages() + groceries_cost()]
 	if goal_title:
 		_refresh_goal_widget()
 	stars.queue_redraw()
@@ -3141,11 +3310,13 @@ func _refresh_hud() -> void:
 		kitchen_hud.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
+		b.tooltip_text = d.desc
 		if d.id in ["build", "menu", "upgrades"]:
-			b.text = "%s\n%s\n%s" % [d.title, d.desc, tr("open")]
+			b.text = d.title if d.id != "menu" else "%s\n%s" % [d.title, d.desc]
 			b.disabled = false
 			continue
-		b.text = "%s\n%s\n%s" % [d.title, d.desc, (tr("Full") if d.id == "restock" else tr("MAXED")) if d.max else "$%d" % d.cost]
+		var price: String = (tr("Full") if d.id == "restock" else tr("Max")) if d.max else "$%d" % d.cost
+		b.text = "%s\n%s" % [d.title, price]
 		b.disabled = d.max or money < d.cost
 
 
@@ -3513,7 +3684,7 @@ func _build_audio() -> void:
 		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])
-	music_button.text = tr("Music: Off") if AudioManager.music_paused else tr("Music: On")
+	_update_music_button()
 
 
 func sfx(sound: String) -> void:
@@ -3522,7 +3693,7 @@ func sfx(sound: String) -> void:
 
 func _toggle_music() -> void:
 	music.set_paused(not music.paused)
-	music_button.text = tr("Music: Off") if music.paused else tr("Music: On")
+	_update_music_button()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

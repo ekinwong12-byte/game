@@ -306,6 +306,18 @@ Settings > **Frame rate**: Auto, 30 or 60. Settings > **Resolution**: Auto, 720p
 
 ## Interface
 
+- **Modern look:** soft rounded cards with hairline borders and soft shadows, flat buttons with
+  no leftover outlines, and a set of line icons (`tools/make_ui_icons.py` draws them into
+  `assets/ui/icons`).
+- **Stats card** (top left): name, money, stars, level bar, day and clock, weather and a rush
+  badge; **More** (the arrow) shows served / lost / today, the special, ambience, costs, the
+  pantry bars and kitchen cleanliness (remembered).
+- **Top right:** a speed switch (pause, 1x, 2x, 3x; the chosen one is filled orange) and round
+  icon buttons: music, Guestbook, Achievements, Photo, Settings.
+- **Shop dock** (bottom): each button has an icon, its name and its price (the description is
+  the tooltip on computers).
+- **Settings** in two columns with sections: Language, Sound, Display | Restaurant & save, Help.
+
 - **Changing language** rebuilds the interface in place: guests, staff, the clock, the camera
   and the speed carry on (nothing reloads).
 - **No overlapping labels:** every label over the restaurant (order tickets, warnings, chef

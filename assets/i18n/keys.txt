@@ -80,8 +80,6 @@ Achievements  (%d of %d)
 Bistro Tycoon
 Welcome back to %s! Day %d, %s
 Day 1 - %s is open!
-Music: Off
-Music: On
 Unlocks at restaurant level %d
 Not enough money
 That's a window or door
@@ -159,13 +157,16 @@ Hired chef:
 Hired server: 
 Bought: Better Stoves
 Bought: Marketing
+Less
+More
+Music
 MASTER GOAL %d
 GOAL %d of %d
 %s      Reward: $%d
-Level %d   Day %d   %s%s\n%s\nServed %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
-open
+Day %d
+Served %d   Lost %d   Today +$%d\nSpecial: %s +30%%\nAmbience %d   Costs at close: $%d
 Full
-MAXED
+Max
 Kitchen %d%% clean
 waiting
 Out of %s!
@@ -197,7 +198,7 @@ Enjoy!
 Chef
 Busser
 Server
-II
+Pause
 PAUSED
 BISTRO TYCOON
 Grow one little bistro into a grand restaurant, decorated your way
@@ -209,9 +210,11 @@ Quit
 Art: KayKit by Kay Lousberg (CC0) and the Bistro Tycoon style pack   Music: original
 SETTINGS
 Language
+Sound
 Master volume
 Music volume
 Effects volume
+Display
 Graphics
 Auto
 Low
@@ -223,11 +226,12 @@ Resolution
 3D picture: %s
 60 fps and higher resolutions look smoother but use more battery and warm the phone. Menus always stay sharp.
 UI size
-Restaurant name
-Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them
-Save file
+Restaurant & save
+Name
 Save code
 Play on another phone or computer: export your save here and import it there, or copy the save code.
+Help
+Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them
 Replay tutorial hints
 Tutorial hints will show again
 New Game (erase everything)
@@ -567,10 +571,6 @@ Hearty Stew
 Veggie Burger
 Steak Dinner
 Glazed Ham
-Guestbook
-Achievements
-Photo
-Settings
 Food
 Service
 Ambience

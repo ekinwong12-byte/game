@@ -68,6 +68,7 @@ func setup(g) -> void:
 	settings.load(SETTINGS_PATH)
 	hints_done = int(settings.get_value("tutorial", "hints_done", 0))
 	_build_speed_bar()
+	game._set_details(bool(settings.get_value("hud", "details", false)), false)
 	_build_settings()
 	_build_card()
 	_build_book()
@@ -79,13 +80,22 @@ func setup(g) -> void:
 
 # ================================================================ speed
 func _build_speed_bar() -> void:
-	var row: HBoxContainer = game.corner_row
+	var row: HBoxContainer = game.speed_row
 	var i := 0
-	for label in [tr("II"), "1x", "2x", "3x"]:
-		var b: Button = game._button(label, Vector2(46, 44))
+	for label in ["", "1x", "2x", "3x"]:
+		var b: Button = game._button(label, Vector2(42, 38))
+		b.add_theme_font_size_override("font_size", 15)
+		if label == "":
+			b.icon = game.ui_icon("pause")
+			b.expand_icon = true
+			b.tooltip_text = tr("Pause")
+		for st in ["normal", "hover", "pressed"]:
+			var sb: StyleBoxFlat = game._flat(Color(0, 0, 0, 0), 19)
+			sb.border_color = Color(0, 0, 0, 0)
+			sb.set_content_margin_all(9)
+			b.add_theme_stylebox_override(st, sb)
 		b.pressed.connect(set_speed.bind(i))
 		row.add_child(b)
-		row.move_child(b, i)
 		speed_buttons.append(b)
 		i += 1
 	paused_label = game._label(tr("PAUSED"), 34, Color("fff3df"))
@@ -107,7 +117,16 @@ func set_speed(i: int) -> void:
 	Engine.time_scale = SPEEDS[i] * base
 	for k in speed_buttons.size():
 		var b: Button = speed_buttons[k]
-		b.add_theme_color_override("font_color", Color("ffd34d") if k == i else Color("fff3df"))
+		var on := k == i
+		# the chosen speed is a filled orange chip
+		var sb: StyleBoxFlat = game._flat(game.UI_ACCENT if on else Color(0, 0, 0, 0), 19)
+		sb.border_color = Color(0, 0, 0, 0)
+		sb.set_content_margin_all(9)
+		b.add_theme_stylebox_override("normal", sb)
+		b.add_theme_stylebox_override("hover", sb)
+		var fc: Color = Color("2a1d15") if on else game.UI_TEXT
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+			b.add_theme_color_override(c, fc)
 	if paused_label:
 		paused_label.visible = i == 0
 		paused_label.reset_size()
@@ -249,18 +268,29 @@ func _start_game() -> void:
 # ============================================================= settings
 func _build_settings() -> void:
 	settings_panel = _panel(tr("SETTINGS"))
-	var vb: VBoxContainer = settings_panel.get_child(0)
+	var outer: VBoxContainer = settings_panel.get_child(0)
+	# two columns (landscape screens): language, sound, display | restaurant & save, help
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 30)
+	outer.add_child(cols)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 8)
+	cols.add_child(vb)
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 8)
+	cols.add_child(right)
 	# choices are rows of buttons, not drop-down lists: drop-downs open a separate popup window,
 	# which doesn't take taps reliably everywhere (e.g. a game running inside the Android editor)
-	_choice_row(vb, tr("Language"), ["English", "简体中文", "繁體中文"], Loc.index_of(Loc.language), _change_language)
-	_divider(vb)
+	_section_head(vb, "language", tr("Language"))
+	_choice_row(vb, "", ["English", "简体中文", "繁體中文"], Loc.index_of(Loc.language), _change_language)
+	_section_head(vb, "sound", tr("Sound"))
 	master_slider = _slider(vb, tr("Master volume"), float(settings.get_value("audio", "master", 1.0)))
 	master_slider.value_changed.connect(_on_volume_changed)
 	music_slider = _slider(vb, tr("Music volume"), float(settings.get_value("audio", "music", 0.8)))
 	sfx_slider = _slider(vb, tr("Effects volume"), float(settings.get_value("audio", "sfx", 0.9)))
 	music_slider.value_changed.connect(_on_volume_changed)
 	sfx_slider.value_changed.connect(_on_volume_changed)
-	_divider(vb)
+	_section_head(vb, "display", tr("Display"))
 	quality_mode = clampi(int(settings.get_value("video", "graphics", 0)), 0, 3)   # Auto by default
 	_choice_row(vb, tr("Graphics"), [tr("Auto"), tr("Low"), tr("Medium"), tr("High")], quality_mode, func(i):
 		quality_mode = i
@@ -268,7 +298,7 @@ func _build_settings() -> void:
 		_save_settings())
 	var hint: Label = game._label(tr("Auto picks the best look for this device. Choose Low if your phone gets hot."), 13, Color(0.85, 0.8, 0.72))
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.custom_minimum_size = Vector2(460, 0)
+	hint.custom_minimum_size = Vector2(400, 0)
 	vb.add_child(hint)
 	game.set_fps_choice(int(settings.get_value("video", "fps", 0)))
 	_choice_row(vb, tr("Frame rate"), [tr("Auto"), "30", "60"], game.fps_choice, func(i):
@@ -283,41 +313,37 @@ func _build_settings() -> void:
 		game.show_toast(tr("3D picture: %s") % game.perf.resolution_text()))
 	var fps_hint: Label = game._label(tr("60 fps and higher resolutions look smoother but use more battery and warm the phone. Menus always stay sharp."), 13, Color(0.85, 0.8, 0.72))
 	fps_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	fps_hint.custom_minimum_size = Vector2(460, 0)
+	fps_hint.custom_minimum_size = Vector2(400, 0)
 	vb.add_child(fps_hint)
 	ui_size_slider = _slider(vb, tr("UI size"), float(settings.get_value("video", "ui_size", 0.5)))
 	ui_size_slider.drag_ended.connect(func(_changed):
 		apply_ui_scale()
 		_save_settings())
+	vb = right
+	_section_head(vb, "save", tr("Restaurant & save"))
 	var name_row := HBoxContainer.new()
-	_divider(vb)
-	var name_label: Label = game._label(tr("Restaurant name"), 16, Color("f3e6d3"))
-	name_label.custom_minimum_size = Vector2(150, 0)
+	var name_label: Label = game._label(tr("Name"), 15, game.UI_MUTED)
+	name_label.custom_minimum_size = Vector2(120, 0)
 	name_row.add_child(name_label)
 	name_edit = LineEdit.new()
 	name_edit.text = game.shown_name()
 	name_edit.max_length = 28
 	name_edit.custom_minimum_size = Vector2(240, 0)
+	var field: StyleBoxFlat = game._flat(Color(0, 0, 0, 0.25), 10)
+	name_edit.add_theme_stylebox_override("normal", field)
+	var field_focus: StyleBoxFlat = field.duplicate()
+	field_focus.border_color = game.UI_ACCENT
+	name_edit.add_theme_stylebox_override("focus", field_focus)
 	name_edit.text_submitted.connect(func(t):
 		game.rename_restaurant(t)
 		name_edit.release_focus())
 	name_edit.focus_exited.connect(func(): game.rename_restaurant(name_edit.text))
 	name_row.add_child(name_edit)
 	vb.add_child(name_row)
-	_divider(vb)
-	# only the help that fits this device: touch gestures on phones/tablets, keys on computers
-	var help: PackedStringArray = tr("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them").split("\n")
-	var touch: bool = game.is_mobile() or DisplayServer.is_touchscreen_available()
-	var keys: Label = game._label(help[1] if touch and help.size() > 1 else help[0], 13, Color(0.85, 0.8, 0.72))
-	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	keys.custom_minimum_size = Vector2(460, 0)
-	vb.add_child(keys)
 	# moving the restaurant to another phone or computer
 	var save_row := HBoxContainer.new()
 	save_row.add_theme_constant_override("separation", 8)
-	var save_label: Label = game._label(tr("Save file"), 16, Color("f3e6d3"))
-	save_label.custom_minimum_size = Vector2(150, 0)
-	save_row.add_child(save_label)
+
 	for b in [[tr("Export save"), func(): transfer.export_save()], [tr("Import save"), func(): transfer.import_save()],
 			[tr("Save code"), func(): transfer.show_code()]]:
 		var btn: Button = game._button(b[0], Vector2(0, 38))
@@ -326,9 +352,16 @@ func _build_settings() -> void:
 	vb.add_child(save_row)
 	var save_hint: Label = game._label(tr("Play on another phone or computer: export your save here and import it there, or copy the save code."), 13, Color(0.85, 0.8, 0.72))
 	save_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	save_hint.custom_minimum_size = Vector2(460, 0)
+	save_hint.custom_minimum_size = Vector2(400, 0)
 	vb.add_child(save_hint)
-	_divider(vb)
+	_section_head(vb, "guestbook", tr("Help"))
+	# only the help that fits this device: touch gestures on phones/tablets, keys on computers
+	var help: PackedStringArray = tr("Keys: Space pause, 1/2/3 speed, B build, M music, R reset camera, Esc close panels\nTouch: drag to pan, pinch to zoom, tap anyone to meet them").split("\n")
+	var touch: bool = game.is_mobile() or DisplayServer.is_touchscreen_available()
+	var keys: Label = game._label(help[1] if touch and help.size() > 1 else help[0], 13, Color(0.85, 0.8, 0.72))
+	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	keys.custom_minimum_size = Vector2(400, 0)
+	vb.add_child(keys)
 	var replay: Button = game._button(tr("Replay tutorial hints"))
 	replay.pressed.connect(func():
 		hints_done = 0
@@ -336,16 +369,41 @@ func _build_settings() -> void:
 		_save_settings()
 		game.show_toast(tr("Tutorial hints will show again")))
 	vb.add_child(replay)
+	var gap := Control.new()
+	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vb.add_child(gap)
 	var new_b: Button = game._button(tr("New Game (erase everything)"))
 	# the one risky button: red, so it isn't pressed by mistake
 	new_b.add_theme_color_override("font_color", Color("ff9b8a"))
-	new_b.add_theme_stylebox_override("normal", game._style(Color("3b2a1f"), 12, Color("c0392b")))
+	var danger: StyleBoxFlat = game._flat(Color(0.75, 0.22, 0.17, 0.16))
+	danger.border_color = Color(0.9, 0.35, 0.28, 0.55)
+	new_b.add_theme_stylebox_override("normal", danger)
+	new_b.add_theme_stylebox_override("hover", danger)
 	new_b.pressed.connect(func(): confirm(game.hud, tr("Start a brand-new restaurant?\nYour restaurant, Guestbook and achievements will be erased."),
 		tr("Start over"), game._new_game))
 	vb.add_child(new_b)
 
 
 ## A thin line between groups of settings.
+## A section title with its icon (Settings).
+func _section_head(parent: Container, icon: String, text: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	if parent.get_child_count() > 0:
+		var space := Control.new()
+		space.custom_minimum_size = Vector2(0, 6)
+		parent.add_child(space)
+	var tex := TextureRect.new()
+	tex.texture = game.ui_icon(icon)
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tex.custom_minimum_size = Vector2(20, 20)
+	tex.modulate = game.UI_ACCENT
+	row.add_child(tex)
+	row.add_child(game._label(text.to_upper(), 13, game.UI_ACCENT))
+	parent.add_child(row)
+
+
 func _divider(parent: Container) -> void:
 	var line := ColorRect.new()
 	line.color = Color(0.88, 0.66, 0.29, 0.25)
@@ -357,9 +415,10 @@ func _divider(parent: Container) -> void:
 ## lines on narrow screens.
 func _choice_row(parent: Container, text: String, options: Array, selected: int, on_pick: Callable) -> HFlowContainer:
 	var row := HBoxContainer.new()
-	var l: Label = game._label(text, 16, Color("f3e6d3"))
-	l.custom_minimum_size = Vector2(150, 0)
-	row.add_child(l)
+	if text != "":
+		var l: Label = game._label(text, 15, game.UI_MUTED)
+		l.custom_minimum_size = Vector2(120, 0)
+		row.add_child(l)
 	var flow := HFlowContainer.new()
 	flow.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	flow.add_theme_constant_override("h_separation", 6)
@@ -367,14 +426,20 @@ func _choice_row(parent: Container, text: String, options: Array, selected: int,
 	row.add_child(flow)
 	var group := ButtonGroup.new()
 	for i in options.size():
-		var b: Button = game._button(str(options[i]), Vector2(0, 38))
+		var b: Button = game._button(str(options[i]), Vector2(0, 36))
 		b.toggle_mode = true
 		b.button_group = group
 		b.button_pressed = i == selected
-		b.add_theme_stylebox_override("pressed", game._style(Color("f5a62b"), 12, Color("ffd98a")))
-		b.add_theme_stylebox_override("hover_pressed", game._style(Color("f5a62b"), 12, Color("ffd98a")))
-		b.add_theme_color_override("font_pressed_color", Color("432b25"))
-		b.add_theme_color_override("font_hover_pressed_color", Color("432b25"))
+		b.add_theme_font_size_override("font_size", 15)
+		var on: StyleBoxFlat = game._flat(game.UI_ACCENT, 18)
+		on.border_color = Color(0, 0, 0, 0)
+		for st in "normal hover".split(" "):
+			var off: StyleBoxFlat = game._flat(Color("2e2622"), 18)
+			b.add_theme_stylebox_override(st, off)
+		b.add_theme_stylebox_override("pressed", on)
+		b.add_theme_stylebox_override("hover_pressed", on)
+		b.add_theme_color_override("font_pressed_color", Color("2a1d15"))
+		b.add_theme_color_override("font_hover_pressed_color", Color("2a1d15"))
 		b.pressed.connect(func(): on_pick.call(i))
 		flow.add_child(b)
 	parent.add_child(row)
@@ -453,8 +518,8 @@ func _on_volume_changed(_v: float) -> void:
 
 func _slider(parent: Container, text: String, value: float) -> HSlider:
 	var row := HBoxContainer.new()
-	var l: Label = game._label(text, 16, Color("f3e6d3"))
-	l.custom_minimum_size = Vector2(150, 0)
+	var l: Label = game._label(text, 15, game.UI_MUTED)
+	l.custom_minimum_size = Vector2(120, 0)
 	row.add_child(l)
 	var s := HSlider.new()
 	s.min_value = 0.0
@@ -462,6 +527,27 @@ func _slider(parent: Container, text: String, value: float) -> HSlider:
 	s.step = 0.05
 	s.value = value
 	s.custom_minimum_size = Vector2(220, 24)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	# a slim rounded track that fills orange, with a round white handle
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(1, 1, 1, 0.1)
+	track.set_corner_radius_all(4)
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
+	var filled := track.duplicate()
+	filled.bg_color = game.UI_ACCENT
+	s.add_theme_stylebox_override("slider", track)
+	s.add_theme_stylebox_override("grabber_area", filled)
+	s.add_theme_stylebox_override("grabber_area_highlight", filled)
+	var knob := Image.create(22, 22, false, Image.FORMAT_RGBA8)
+	for y in 22:
+		for x in 22:
+			var dd := Vector2(x - 10.5, y - 10.5).length()
+			knob.set_pixel(x, y, Color(1, 1, 1, clampf(10.5 - dd, 0.0, 1.0)))
+	var knob_tex := ImageTexture.create_from_image(knob)
+	s.add_theme_icon_override("grabber", knob_tex)
+	s.add_theme_icon_override("grabber_highlight", knob_tex)
+	s.add_theme_icon_override("tick", ImageTexture.new())
 	row.add_child(s)
 	parent.add_child(row)
 	return s
