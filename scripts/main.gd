@@ -153,6 +153,7 @@ var toast: Label
 var summary: PanelContainer
 var shop_buttons := {}
 var corner_row: HBoxContainer
+var goal_panel: Control
 var shop_bar: HBoxContainer
 var top_panel: PanelContainer
 var goal_title: Label
@@ -244,6 +245,39 @@ func _ready() -> void:
 	show_toast((tr("Welcome back to %s! Day %d, %s") % [shown_name(), day, clock_text()]) if loaded else tr("Day 1 - %s is open!") % shown_name())
 
 
+## Rebuilds every panel, button and label (after a language change) without touching the game:
+## guests, staff, the clock, the camera and the speed all carry on.
+func rebuild_ui() -> void:
+	if build and build.active:
+		build.close()
+	var speed: int = ui.speed_index
+	var was_paused := get_tree().paused
+	var at_title: bool = ui.title_layer != null
+	if at_title:
+		ui.title_layer.free()
+	for n in [build, panels, ui, hud]:
+		if is_instance_valid(n):
+			n.free()
+	_build_hud()
+	ui = UIPanels.new()
+	add_child(ui)
+	ui.setup(self)
+	panels = GamePanels.new()
+	add_child(panels)
+	panels.setup(self)
+	build = BuildMode.new()
+	add_child(build)
+	build.setup(self)
+	_setup_mobile_ui()
+	music_button.text = tr("Music: Off") if AudioManager.music_paused else tr("Music: On")
+	ui.set_speed(speed)
+	get_tree().paused = was_paused
+	_refresh_hud()
+	if at_title:
+		ui.show_title(FileAccess.file_exists(SAVE_PATH))
+	ui.toggle_settings()   # back where the player was: the settings panel, now in the new language
+
+
 ## A brand-new restaurant: two bistro tables.
 func _start_layout() -> void:
 	for p in [Vector3(-1.0, 0, 1.5), Vector3(5.5, 0, 1.5)]:
@@ -251,7 +285,7 @@ func _start_layout() -> void:
 
 
 func _touch_scale() -> float:
-	return 1.6 if DisplayServer.is_touchscreen_available() else 1.0
+	return 1.6 if DisplayServer.is_touchscreen_available() or OS.has_environment("BISTRO_TOUCH") else 1.0
 
 
 var quality := 2
@@ -2804,7 +2838,8 @@ func _setup_mobile_ui() -> void:
 	ui.apply_ui_scale()
 	for p in [build.panel, summary]:
 		TouchScroll.instance.register_blocker(p)
-	get_viewport().size_changed.connect(_fit_hud)
+	if not get_viewport().size_changed.is_connected(_fit_hud):
+		get_viewport().size_changed.connect(_fit_hud)
 	_fit_hud.call_deferred()
 
 
@@ -2831,7 +2866,7 @@ func _build_hud() -> void:
 
 	var top := PanelContainer.new()
 	top_panel = top
-	top.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.88), 14, Color("e0a84a")))
+	top.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.96), 14, Color("e0a84a")))
 	top.position = Vector2(16, 14)
 	hud.add_child(top)
 	var vb := VBoxContainer.new()
@@ -2903,11 +2938,9 @@ func _build_hud() -> void:
 		corner.add_child(btn)
 
 	_build_goal_widget()
-	toast = _label("", 22, Color("fff3df"))
-	toast.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	toast.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	toast = _label("", 20, Color("fff3df"))
 	toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	toast.offset_top = 22
+	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.add_theme_stylebox_override("normal", _style(Color(0.13, 0.09, 0.07, 0.85), 18, Color("e0a84a")))
 	toast.modulate.a = 0.0
 	hud.add_child(toast)
@@ -2922,13 +2955,14 @@ func _build_hud() -> void:
 
 func _build_goal_widget() -> void:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.88), 14, Color("e0a84a")))
+	panel.add_theme_stylebox_override("panel", _style(Color(0.13, 0.09, 0.07, 0.96), 14, Color("e0a84a")))
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	panel.offset_top = 66
 	panel.offset_right = -16
 	panel.custom_minimum_size = Vector2(270, 0)
 	hud.add_child(panel)
+	goal_panel = panel
 	var vb := VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 3)
 	panel.add_child(vb)
@@ -3044,44 +3078,100 @@ func _draw_stars() -> void:
 	stars.draw_string(ThemeDB.fallback_font, Vector2(146, 20), "%.1f" % rating, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("f3e6d3"))
 
 
+## Screen space already used this frame by the HUD and by labels drawn so far. Every label over
+## the restaurant asks for a spot: if it would cover something it moves up a little, and if there
+## is still no room it is left out (so nothing is ever drawn on top of something else).
+var _occ: Array = []
+
+
+func _claim(r: Rect2, tries := 3) -> Rect2:
+	var rr := r
+	for i in tries + 1:
+		var free := true
+		for o in _occ:
+			if o.intersects(rr):
+				free = false
+				break
+		if free:
+			_occ.append(rr)
+			return rr
+		rr.position.y -= r.size.y * 0.6 + 3.0
+	return Rect2()
+
+
+func _hud_rect(c: Control) -> Rect2:
+	if c == null or not is_instance_valid(c) or not c.is_visible_in_tree():
+		return Rect2()
+	return (c.get_global_transform() * Rect2(Vector2.ZERO, c.size)).grow(4)
+
+
+## How big world labels are: bigger on touch screens, smaller when zoomed out.
+func _label_scale() -> float:
+	return _touch_scale() * clampf(1.0 / maxf(camera.zoom, 0.01), 0.6, 1.1)
+
+
 func _draw_overlay() -> void:
 	if build and build.active:
 		return
+	_occ.clear()
+	for c in [top_panel, corner_row, goal_panel, shop_bar, toast, ui.zoom_row if ui else null, ui.hint_box if ui else null]:
+		var r := _hud_rect(c)
+		if r.size != Vector2.ZERO and (c != toast or toast.modulate.a > 0.05):
+			_occ.append(r)
 	var font := ThemeDB.fallback_font
-	for c in customers:
-		if not is_instance_valid(c) or c.state == "leave":
-			continue
-		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
-		if c.party.vip and c.index == 0 and c.state != "enter":
-			var label: String = tr("VIP") + "  " + c.display_name()
-			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
-			var tag := Rect2(head.x - tw / 2, head.y - 34, tw, 16)
-			overlay.draw_rect(tag, Color("d9b44a"))
-			overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
-		if c.state in ["queue", "waiting_food", "wants_order"]:
-			var w := 46.0
-			var r := Rect2(head.x - w / 2, head.y, w, 7)
-			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
-			var col := Color("5ad16a").lerp(Color("ff5a4f"), 1.0 - c.patience)
-			overlay.draw_rect(Rect2(r.position, Vector2(w * clampf(c.patience, 0, 1), 7)), col)
-	for p in queue:
-		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
-		overlay.draw_string(font, lp + Vector2(-23, 22), tr("waiting"), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
-	_draw_tickets(font)
+	_draw_tickets(font)              # fixed in place: claimed first
 	_draw_staff_status()
+	# chefs at the stove: a progress bar (and the dish name when zoomed in enough)
+	var k := _label_scale()
 	for ch in chefs:
-		if ch.state == "cooking":
-			var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
-			var w := 56.0
-			var r := Rect2(p.x - w / 2, p.y, w, 8)
-			overlay.draw_rect(r.grow(2), Color(0, 0, 0, 0.55))
-			overlay.draw_rect(Rect2(r.position, Vector2(w * (1.0 - ch.cook_left / ch.cook_total), 8)), Color("ffb03a"))
-			# the dish name on a dark tag so it reads against the wall tiles
-			var label: String = tr(DISHES[ch.order.dish].name)
-			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			var tag := Rect2(p.x - tw / 2 - 4, p.y - 19, tw + 8, 16)
+		if ch.state != "cooking" or ch.order.is_empty():
+			continue
+		var p := camera.unproject_position(Vector3(ch.stove_x, 2.4, STOVE_Z))
+		var w := 52.0 * minf(k, 1.0)
+		var label: String = tr(DISHES[ch.order.dish].name)
+		var show_name := camera.zoom < 1.05
+		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 8 if show_name else 0.0
+		var box := _claim(Rect2(p.x - maxf(w, tw) / 2 - 2, p.y - (19.0 if show_name else 2.0), maxf(w, tw) + 4, (31.0 if show_name else 12.0)))
+		if box.size == Vector2.ZERO:
+			continue
+		var bar := Rect2(box.get_center().x - w / 2, box.end.y - 10, w, 8)
+		overlay.draw_rect(bar.grow(2), Color(0, 0, 0, 0.55))
+		overlay.draw_rect(Rect2(bar.position, Vector2(w * (1.0 - ch.cook_left / maxf(ch.cook_total, 0.01)), 8)), Color("ffb03a"))
+		if show_name:
+			var tag := Rect2(box.get_center().x - tw / 2, box.position.y, tw, 16)
 			overlay.draw_rect(tag, Color(0.1, 0.07, 0.05, 0.78))
 			overlay.draw_string(font, Vector2(tag.position.x + 4, tag.position.y + 12), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+	# guests: VIP name tags first, then patience bars
+	for c in customers:
+		if not is_instance_valid(c) or c.state == "leave" or not (c.party.vip and c.index == 0 and c.state != "enter"):
+			continue
+		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
+		var label: String = tr("VIP") + "  " + c.display_name()
+		var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10
+		var tag := _claim(Rect2(head.x - tw / 2, head.y - 34, tw, 16), 2)
+		if tag.size == Vector2.ZERO:
+			continue
+		overlay.draw_rect(tag, Color("d9b44a"))
+		overlay.draw_string(font, Vector2(tag.position.x + 5, tag.position.y + 13), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("2b2140"))
+	var bw := 42.0 * minf(k, 1.0)
+	for c in customers:
+		if not is_instance_valid(c) or not c.state in ["queue", "waiting_food", "wants_order"]:
+			continue
+		var head := camera.unproject_position(c.global_position + Vector3(0, 2.05, 0))
+		var r := _claim(Rect2(head.x - bw / 2 - 2, head.y - 2, bw + 4, 11), 2)
+		if r.size == Vector2.ZERO:
+			continue
+		var bar := Rect2(r.position + Vector2(2, 2), Vector2(bw, 7))
+		overlay.draw_rect(bar.grow(2), Color(0, 0, 0, 0.55))
+		var col := Color("5ad16a").lerp(Color("ff5a4f"), 1.0 - c.patience)
+		overlay.draw_rect(Rect2(bar.position, Vector2(bw * clampf(c.patience, 0, 1), 7)), col)
+	for p in queue:
+		var lp := camera.unproject_position(p.leader().global_position + Vector3(0, 2.05, 0))
+		var text := tr("waiting")
+		var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		var r := _claim(Rect2(lp.x - tw / 2, lp.y + 10, tw, 15), 1)
+		if r.size != Vector2.ZERO:
+			overlay.draw_string(font, r.position + Vector2(0, 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
 
 ## Order tickets above the pass: first the dishes on the stove (with a progress bar), then the
@@ -3100,10 +3190,29 @@ func _draw_tickets(font: Font) -> void:
 	var tickets: Array = cooking + waiting.map(func(o): return [o, -1.0])
 	# on the back wall above the stoves (clear of the chefs), smaller when zoomed out
 	var centre := camera.unproject_position(Vector3(0, 3.4, STOVE_Z - 0.9))
-	var size := 40.0 * _touch_scale() * clampf(1.0 / maxf(camera.zoom, 0.01), 0.6, 1.15)
+	var size := 40.0 * _label_scale()
 	var gap := 5.0
 	var shown := mini(tickets.size(), 8)
-	var x0 := centre.x - (shown * (size + gap)) * 0.5
+	# keep the row in the free gap between the HUD panels (and below the top buttons and toast)
+	var tr_rect := _hud_rect(toast)
+	if toast and toast.modulate.a > 0.05 and tr_rect.end.y > centre.y - size - 4 and tr_rect.position.y < centre.y + 12:
+		centre.y = tr_rect.end.y + size + 6
+	var lo := 8.0
+	var hi: float = get_viewport().get_visible_rect().size.x - 8.0
+	for o in _occ:
+		if o == tr_rect:
+			continue
+		if o.position.y < centre.y + 12 and o.end.y > centre.y - size - 4:
+			if o.end.y - (centre.y - size - 4) < size * 0.5 and o.size.x > 400:
+				centre.y = o.end.y + size + 6     # a wide bar along the top: go below it
+			elif o.get_center().x < centre.x:
+				lo = maxf(lo, o.end.x + 4)
+			else:
+				hi = minf(hi, o.position.x - 4)
+	shown = mini(shown, maxi(int((hi - lo - 36.0) / (size + gap)), 0))
+	var x0 := clampf(centre.x - (shown * (size + gap)) * 0.5, lo, maxf(hi - shown * (size + gap) - 36.0, lo))
+	if shown > 0:
+		_occ.append(Rect2(x0 - 4, centre.y - size - 4, shown * (size + gap) + 40, size + 16))
 	for i in shown:
 		var o: Dictionary = tickets[i][0]
 		var prog: float = tickets[i][1]
@@ -3152,7 +3261,13 @@ func _draw_tickets(font: Font) -> void:
 	for n in notes:
 		total += font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + gap_w
 	var x := centre.x - total / 2
-	overlay.draw_rect(Rect2(x - 8, y - 16, total + 16, 22), Color(0.1, 0.07, 0.05, 0.78))
+	var band := Rect2(x - 8, y - 16, total + 16, 22)
+	for o in _occ:   # keep clear of the HUD panels at the top (only the warnings move down)
+		if o.intersects(band) and not o.has_point(Vector2(x0, centre.y - size * 0.5)):
+			band.position.y = o.end.y + 2
+	y = band.position.y + 16
+	_occ.append(band)
+	overlay.draw_rect(band, Color(0.1, 0.07, 0.05, 0.78))
 	for n in notes:
 		overlay.draw_string(font, Vector2(x, y), n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, n[1])
 		x += font.get_string_size(n[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + gap_w
@@ -3181,8 +3296,11 @@ func _draw_staff_status() -> void:
 		if tex == null:
 			continue
 		var p := camera.unproject_position(w.global_position + Vector3(0, 2.3, 0))
-		var sz := 40.0 * _touch_scale()
-		var c := Vector2(p.x, p.y - sz * 0.55)
+		var sz := 40.0 * _label_scale()
+		var spot := _claim(Rect2(p.x - sz * 0.56, p.y - sz * 1.1, sz * 1.12, sz * 1.12), 1)
+		if spot.size == Vector2.ZERO:
+			continue
+		var c := spot.get_center()
 		# a soft round bubble behind the icon, with a little tail, so it reads at a glance
 		overlay.draw_circle(c + Vector2(0, 2), sz * 0.56, Color(0, 0, 0, 0.25))
 		overlay.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, sz * 0.4), c + Vector2(5, sz * 0.4), c + Vector2(0, sz * 0.62)]), Color("fff8ea"))
@@ -3194,9 +3312,7 @@ func show_toast(text: String, hold := 2.2) -> void:
 	if toast == null:
 		return
 	toast.text = "  " + text + "  "
-	toast.reset_size()
-	toast.offset_left = -toast.size.x * 0.5
-	toast.offset_right = toast.size.x * 0.5
+	_place_toast()
 	if _toast_tween:
 		_toast_tween.kill()
 	var tw := Visuals.ui_tween(self)
@@ -3204,6 +3320,27 @@ func show_toast(text: String, hold := 2.2) -> void:
 	tw.tween_property(toast, "modulate:a", 1.0, 0.25)
 	tw.tween_interval(hold)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.5)
+
+
+## The toast sits below the top buttons, in the gap between the stats panel and the goal panel,
+## wrapping onto two lines when it is too long for the gap.
+func _place_toast() -> void:
+	var vw: float = get_viewport().get_visible_rect().size.x
+	var left := _hud_rect(top_panel).end.x + 8.0 if top_panel else 16.0
+	var gr := _hud_rect(goal_panel)
+	var right := gr.position.x - 8.0 if gr.size != Vector2.ZERO else vw - 16.0
+	var top := _hud_rect(corner_row).end.y + 4.0 if corner_row else 70.0
+	var gap := maxf(right - left, 240.0)
+	toast.autowrap_mode = TextServer.AUTOWRAP_OFF
+	toast.custom_minimum_size = Vector2.ZERO
+	toast.size = Vector2.ZERO
+	toast.reset_size()
+	if toast.size.x > gap:
+		toast.autowrap_mode = TextServer.AUTOWRAP_WORD
+		toast.custom_minimum_size = Vector2(gap, 0)
+		toast.size = Vector2(gap, 0)
+		toast.reset_size()
+	toast.position = Vector2(left + (gap - toast.size.x) * 0.5, top)
 
 
 func event_banner(text: String) -> void:
@@ -3217,13 +3354,25 @@ func _bounce_money() -> void:
 	tw.tween_property(money_label, "scale", Vector2.ONE, 0.15)
 
 
+var _popups: Array = []
+
+
 func popup_text(pos: Vector3, text: String, color: Color, size_mult := 1.0) -> void:
+	# don't stack on a popup that is still rising nearby: start this one a step higher
+	_popups = _popups.filter(func(x): return is_instance_valid(x))
+	var sp := camera.unproject_position(pos)
+	for other in _popups:
+		var op := camera.unproject_position(other.global_position)
+		if absf(op.x - sp.x) < 120.0 and absf(op.y - sp.y) < 30.0:
+			pos.y += 0.7
+			sp = camera.unproject_position(pos)
 	var l := Label3D.new()
+	_popups.append(l)
 	l.text = text
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
 	l.font_size = int(60 * size_mult)
-	l.outline_size = int(14 * size_mult) + 4
+	l.outline_size = int(10 * size_mult) + 3
 	l.pixel_size = 0.012
 	l.modulate = color
 	l.outline_modulate = Color(0.1, 0.05, 0.02)

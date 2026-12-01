@@ -279,6 +279,18 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   their tips today.
 - **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
 
+## Interface
+
+- **Changing language** rebuilds the interface in place: guests, staff, the clock, the camera
+  and the speed carry on (nothing reloads).
+- **No overlapping labels:** every label over the restaurant (order tickets, warnings, chef
+  progress, waiter bubbles, VIP tags, patience bars) asks for its own spot on screen each frame;
+  it moves up a little if something is there and is left out if there is no room. Nothing is
+  drawn under the HUD panels. Labels shrink when you zoom out.
+- The toast sits below the top buttons between the stats and goal panels (wrapping if long),
+  the character card on the right under the goal panel, PAUSED above the shop bar, and money
+  popups step up instead of stacking.
+
 ## Late game
 
 - **Prestige upgrades** (Upgrades > Prestige, level 10+): Copper Cookware (every dish 2+ stars,

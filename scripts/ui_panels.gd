@@ -44,6 +44,7 @@ var book_count: Label
 var book_tabs := {}
 var name_edit: LineEdit
 var hint_box: PanelContainer
+var zoom_row: Control
 var hint_label: Label
 var hints_done := 0
 var _hint_shown := false
@@ -82,9 +83,11 @@ func _build_speed_bar() -> void:
 		speed_buttons.append(b)
 		i += 1
 	paused_label = game._label(tr("PAUSED"), 34, Color("fff3df"))
-	paused_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	# just above the shop bar, clear of the order tickets and toasts at the top
+	paused_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	paused_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	paused_label.offset_top = 80
+	paused_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	paused_label.offset_bottom = -104
 	paused_label.add_theme_constant_override("outline_size", 10)
 	paused_label.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
 	paused_label.visible = false
@@ -384,7 +387,7 @@ func confirm(layer: Node, question: String, ok_text: String, on_ok: Callable) ->
 				dim.queue_free())
 
 
-## Switching language saves the game and reloads the scene, so every panel is rebuilt in it.
+## Switching language rebuilds the interface in place (the game itself keeps running).
 func _change_language(i: int) -> void:
 	var code: String = Loc.LANGUAGES[i][0]
 	if code == Loc.language:
@@ -393,9 +396,9 @@ func _change_language(i: int) -> void:
 	settings.set_value("general", "language", code)
 	_save_settings()
 	game._save_game()
-	Engine.set_meta("skip_title", true)
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	# rebuild only the interface in the new language: the restaurant, guests, staff and the
+	# day carry on exactly where they were (deferred: this runs inside a button of the old UI)
+	game.rebuild_ui.call_deferred()
 
 
 func toggle_settings() -> void:
@@ -558,6 +561,22 @@ func update_card() -> void:
 		lines.append(tr("Tips x%.1f   Patience x%.2f   Speed x%.2f") % [float(st.tip_multiplier), float(st.patience_mult), float(st.walk_speed_mult)])
 		lines.append(tr("In your Guestbook") if game.guestbook.has(d.get("id", "")) else tr("New face: not in your Guestbook yet!"))
 	card_body.text = "\n".join(lines)
+	_place_card()
+
+
+## The character card goes on the right, under the goal panel, so it never covers the stats
+## panel, the top buttons or the shop bar (it moves up / shrinks its gap on short screens).
+func _place_card() -> void:
+	card.reset_size()
+	var vs: Vector2 = game.get_viewport().get_visible_rect().size
+	var top: float = game._hud_rect(game.goal_panel).end.y + 4.0
+	var bottom: float = game._hud_rect(game.shop_bar).position.y - 8.0 if game.shop_bar else vs.y - 110.0
+	if zoom_row and zoom_row.visible:
+		bottom = minf(bottom, game._hud_rect(zoom_row).position.y - 4.0)
+	var y := top
+	if y + card.size.y > bottom:
+		y = maxf(game._hud_rect(game.corner_row).end.y + 4.0, bottom - card.size.y)
+	card.position = Vector2(vs.x - card.size.x - 16.0, y)
 
 
 # ============================================================ guestbook
@@ -681,6 +700,7 @@ func _build_touch_controls() -> void:
 	row.offset_bottom = -104
 	row.add_theme_constant_override("separation", 8)
 	game.hud.add_child(row)
+	zoom_row = row
 	for b in [["-", func(): game.camera.zoom_by(1.25)], ["+", func(): game.camera.zoom_by(0.8)], [tr("Center"), func(): game.camera.reset_view()]]:
 		var btn: Button = game._button(b[0], Vector2(60, 52))
 		btn.add_theme_font_size_override("font_size", 22)
