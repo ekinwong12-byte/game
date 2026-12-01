@@ -73,6 +73,7 @@ Locked
 Owned
 %s   Restaurant level %d   (%d / %d XP)
 Reviews
+News & events
 Overall
 Style points  (6+ = +5% tips, 12+ = +10%)
 Achievements  (%d of %d)

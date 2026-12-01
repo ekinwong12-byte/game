@@ -232,6 +232,9 @@ func _refresh_achievements() -> void:
 		grid.add_child(game._label("%s  (%d%%)" % [tr(k), int(round(game.REVIEW_WEIGHTS[k] * 100))], 16, Color("f3e6d3")))
 		grid.add_child(game._label(stars.call(rv[k]), 16, Color("ffc93c")))
 	# the star rating is these four mixed by weight (it moves a little with every guest)
+	if absf(game.buzz) >= 0.05:
+		grid.add_child(game._label(tr("News & events"), 16, Color("f3e6d3")))
+		grid.add_child(game._label("%+.1f" % game.buzz, 16, Color("7be07f") if game.buzz > 0 else Color("ff8a7a")))
 	grid.add_child(game._label(tr("Overall"), 17, Color("ffd34d")))
 	grid.add_child(game._label(stars.call(game.rating), 17, Color("ffd34d")))
 	_section(ach_body, tr("Style points  (6+ = +5% tips, 12+ = +10%)"))

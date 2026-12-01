@@ -284,8 +284,12 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 Every guest reviews their visit on four parts, each 1-5: **Food** (their dish's stars: 2.5 / 4 / 5),
 **Service** (patience left when they finish), **Ambience** (decorations and upgrades) and **Style**
 (the strongest style's points). The star rating moves towards the weighted mix of these with every
-guest (food 30%, service 45%, ambience 15%, style 10%); walk-outs pull it down. The Reviews page
-(Achievements) shows each part, its weight and the Overall, so the numbers add up.
+guest. The stars are always exactly the weighted mix (food 30%, service 45%, ambience 15%,
+style 10%) plus **News & events** (critics, inspections), which fades 5% per party and by half
+overnight. Food and Service are running averages of guests' reviews (VIPs count double); walk-outs
+give Service its lowest score and a burnt dish a poor Food score; Ambience and Style follow your
+decorating at once. The Reviews page (Achievements) shows each part, its weight, any News & events
+and the Overall, so the numbers add up.
 
 ## Interface
 

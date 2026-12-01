@@ -128,18 +128,18 @@ func _inspect() -> void:
 	if game.kitchen_dirt > 0.5:
 		var kfine := 80
 		game.money -= kfine
-		game.rating = clampf(game.rating - 0.1, 1.0, 5.0)
+		game.add_buzz(-0.1)
 		game.event_banner(tr("Inspection: the kitchen is messy. Fined $%d.") % kfine)
 		game.sfx("angry")
 		return
 	if dirty == 0:
 		game.money += 120
-		game.rating = clampf(game.rating + 0.15, 1.0, 5.0)
+		game.add_buzz(0.15)
 		game.event_banner(tr("Inspection passed: spotless! +$120"))
 		game.sfx("register")
 	else:
 		var fine: int = 40 * dirty
 		game.money -= fine
-		game.rating = clampf(game.rating - 0.1, 1.0, 5.0)
+		game.add_buzz(-0.1)
 		game.event_banner(tr("Inspection: dirty tables %d. Fined $%d.") % [dirty, fine])
 		game.sfx("angry")

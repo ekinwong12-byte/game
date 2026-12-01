@@ -231,7 +231,7 @@ func _ready() -> void:
 	weather.begin_day(_saved_weather[0], _saved_weather[1])
 	if not loaded:
 		special_dish = _pick_special()
-		rating = review_mix()   # a new restaurant's stars match its starting reviews
+		buzz = 0.0
 	for u in upgrades:
 		_build_upgrade(u)
 	events = EventDirector.new()
@@ -1320,13 +1320,11 @@ func party_storm_out(p: Party) -> void:
 	for m in p.members:
 		m.leave(true)
 	today.lost += p.size()
-	var hit := 0.05 * p.size() * (2.0 if p.vip else 1.0) * (0.5 if never_seated else 1.0)
-	rating = clampf(lerpf(rating, 1.0, minf(hit, 0.22)), 1.0, 5.0)
-	service_ema = lerpf(service_ema, 0.0, 0.1)
+	walkout_review(p, never_seated)
 	popup_text(where + Vector3(0, 2.4, 0), tr("Too slow!"), Color("ff5a4f"))
 	sfx("angry")
 	if p.tag == "critic":
-		rating = clampf(rating - 0.4, 1.0, 5.0)
+		add_buzz(-0.4)
 		event_banner(tr("The critic walked out. A scathing review hurts your rating!"))
 
 
@@ -1360,15 +1358,15 @@ func member_finished(c: Customer) -> void:
 		tips += tip
 		if is_instance_valid(server):
 			server.tips_today += tip
-		var review: float = guest_review(m)
-		rating = clampf(lerpf(rating, review, 0.1 * (2.0 if p.vip else 1.0)), 1.0, 5.0)
+		guest_review(m, p.vip)
 	money += total
 	today.revenue += total - tips
 	_record_guests(p)
 	var avg := 0.0
 	for m in p.members:
 		avg += m.patience / p.size()
-	service_ema = lerpf(service_ema, avg, 0.1)
+	buzz *= 0.95
+	update_rating()
 	if avg > 0.75:
 		p.leader().react("star")
 	if avg > 0.9:
@@ -1380,11 +1378,11 @@ func member_finished(c: Customer) -> void:
 	if p.tag == "critic":
 		if avg > 0.5:
 			money += 150
-			rating = clampf(rating + 0.3, 1.0, 5.0)
+			add_buzz(0.3)
 			stats.critic_raves += 1
 			event_banner(tr("Rave review from the critic! +$150 and a rating boost"))
 		else:
-			rating = clampf(rating - 0.2, 1.0, 5.0)
+			add_buzz(-0.2)
 			event_banner(tr("The critic found it a bit slow. Mixed review."))
 	if p.tag == "wedding":
 		var gift := 60 * p.size()
@@ -1731,7 +1729,8 @@ func on_pan_fire(chef) -> void:
 
 func on_dish_burnt(chef) -> void:
 	_mishap_quiet = 45.0
-	rating = maxf(rating - 0.03, 1.0)
+	food_review = lerpf(food_review, FOOD_SCORE[0], REVIEW_RATE)   # a burnt dish: a poor food review
+	update_rating()
 	popup_text(chef.global_position + Vector3(0, 2.4, 0), tr("Burnt!"), Color("ff7a5a"), 0.9)
 
 
@@ -2140,13 +2139,38 @@ func style_score() -> float:
 	return 2.0 + 3.0 * (1.0 - exp(-pts / 8.0))                       # 6 points ~3.6, 12+ ~4.3
 
 
-## One guest's review of their visit: their dish, how fast they were served, and the room.
-func guest_review(m) -> float:
-	var food: float = FOOD_SCORE[clampi(m.quality, 1, 3) - 1]
-	var service := service_score(m.patience)
-	food_review = lerpf(food_review, food, 0.1)
-	return food * REVIEW_WEIGHTS.Food + service * REVIEW_WEIGHTS.Service \
-		+ ambience_score() * REVIEW_WEIGHTS.Ambience + style_score() * REVIEW_WEIGHTS.Style
+const REVIEW_RATE := 0.08     # how much one guest's review moves the running averages
+
+## One guest's review of their visit: their dish (Food) and how fast they were served (Service).
+## Ambience and Style are the room as it is now. VIPs' opinions count double.
+func guest_review(m, vip := false) -> void:
+	var k := REVIEW_RATE * (2.0 if vip else 1.0)
+	food_review = lerpf(food_review, FOOD_SCORE[clampi(m.quality, 1, 3) - 1], k)
+	service_ema = lerpf(service_ema, clampf(m.patience, 0.0, 1.0), k)
+	update_rating()
+
+
+## Guests who walked out give the service the lowest score (half as harsh if never seated).
+func walkout_review(p: Party, never_seated: bool) -> void:
+	var k := REVIEW_RATE * (2.0 if p.vip else 1.0) * (0.5 if never_seated else 1.0)
+	for i in p.size():
+		service_ema = lerpf(service_ema, 0.0, k)
+	update_rating()
+
+
+## News & events (critics, inspections): a bonus or penalty on top of the reviews that fades
+## as new guests come (5% per party) and overnight (by half).
+var buzz := 0.0
+
+
+func add_buzz(amount: float) -> void:
+	buzz = clampf(buzz + amount, -1.0, 1.0)
+	update_rating()
+
+
+## The star rating is always the reviews' weighted mix plus the news & events bonus.
+func update_rating() -> void:
+	rating = clampf(review_mix() + buzz, 1.0, 5.0)
 
 
 ## The star rating the four reviews add up to.
@@ -2192,6 +2216,8 @@ func wages() -> int:
 
 
 func _end_day() -> void:
+	buzz *= 0.5   # yesterday's news fades
+	update_rating()
 	clear_guests()   # closing time: everyone goes home; tomorrow starts with fresh guests
 	# groceries: the pantry is refilled overnight at the normal price
 	var delivery := groceries_cost()
@@ -2532,7 +2558,7 @@ func _save_game() -> void:
 		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "placed": items, "expansions": expansions,
 		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
-		"service": service_ema, "food_review": food_review})
+		"service": service_ema, "food_review": food_review, "buzz": buzz})
 
 
 func _load_game() -> bool:
@@ -2585,6 +2611,7 @@ func _load_game() -> bool:
 	debt_days = int(data.get("debt_days", 0))
 	service_ema = float(data.get("service", 0.45))
 	food_review = float(data.get("food_review", 4.0))
+	buzz = clampf(float(data.get("buzz", 0.0)), -1.0, 1.0)
 	for e in data.get("expansions", []):
 		for x in Catalog.EXPANSIONS:
 			if x.id == e and not e in expansions:
@@ -3048,6 +3075,7 @@ func clock_text() -> String:
 func _refresh_hud() -> void:
 	if money_label == null:
 		return
+	update_rating()    # ambience and style change as you decorate: the stars follow at once
 	money_label.text = ("$ %d" % money) if money >= 0 else ("-$ %d" % -money)
 	money_label.add_theme_color_override("font_color", Color("ffd34d") if money >= 0 else Color("ff6a5a"))
 	level_bar.value = clampf(float(xp) / xp_needed(level), 0.0, 1.0) * 100.0
