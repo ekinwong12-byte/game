@@ -145,6 +145,8 @@ var overlay: Control
 var money_label: Label
 var title_label: Label
 var info_label: Label
+var kitchen_hud: Control
+var _towelrail: Node3D
 var stars: Control
 var level_bar: ProgressBar
 var toast: Label
@@ -508,7 +510,8 @@ func _rebuild_room() -> void:
 	_room_place("papertowel", Vector3(8.6, 1.0, PASS_Z))
 	_room_place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
 	_room_place("fridge_A_decorated", Vector3(min_x + 1.7, 0, -9.0))
-	_room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
+	_towelrail = _room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
+	_towelrail.visible = not "stone_oven" in upgrades
 	_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
 	_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
 	_pantry_props.clear()
@@ -1350,11 +1353,11 @@ func member_finished(c: Customer) -> void:
 		vips_total += 1
 	served_total += p.size()
 	add_xp(p.size() * 2 + (6 if p.vip else 0))
-	var stars := 0
+	var avg_stars := 0
 	for m in p.members:
-		stars += m.quality
-	stars = int(round(float(stars) / p.size()))
-	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total + "  " + "★".repeat(stars),
+		avg_stars += m.quality
+	avg_stars = int(round(float(avg_stars) / p.size()))
+	popup_text(p.leader().global_position + Vector3(0, 2.6, 0), ("VIP +$%d" if p.vip else "+$%d") % total + "  " + "★".repeat(avg_stars),
 		Color("ffd34d"), 1.2 if p.vip else 1.0)
 	_bounce_money()
 	sfx("coin")
@@ -2104,6 +2107,7 @@ func _end_day() -> void:
 	# groceries: the pantry is refilled overnight at the normal price
 	var delivery := groceries_cost()
 	fill_pantry()
+	kitchen_dirt *= 0.3   # the night cleaners give it a good scrub
 	roll_market()
 	_update_pantry()
 	var groceries := delivery + groceries_today
@@ -2282,10 +2286,59 @@ func _build_upgrade(id: String) -> void:
 		"busser":
 			if bussers.is_empty():
 				_hire_busser()
+		"wok", "steamer", "charcoal_grill", "stone_oven", "cold_prep":
+			nodes = _build_station(id)
 	upgrade_nodes[id] = nodes
 	for n in nodes:
 		if n is Node3D:
 			_pop_in(n)
+
+
+## Kitchen station upgrades stand in the gaps between the stoves along the back wall (the cold
+## prep board sits on the counter at the left end of the pass).
+func _build_station(id: String) -> Array:
+	var root := Node3D.new()
+	add_child(root)
+	var rb := func(m: String, pos: Vector3, sc := 1.0) -> Node3D:
+		var n := make_model(m)
+		root.add_child(n)
+		n.position = pos
+		n.scale = Vector3.ONE * sc
+		return n
+	match id:
+		"wok":
+			root.position = Vector3(0, 0, STOVE_Z)
+			rb.call("stove_single", Vector3.ZERO, 0.95)
+			var pan: Node3D = rb.call("pan_006", Vector3(0.2, 1.15, 0.2), 1.3)
+			pan.rotation.y = 0.6
+			Art.steam(pan, Vector3(0, 0.3, 0)).emitting = true
+		"steamer":
+			root.position = Vector3(-4, 0, STOVE_Z)
+			rb.call("kitchencounter_straight_B", Vector3.ZERO, 0.95)
+			var pot: Node3D = rb.call("pot_large", Vector3(0, 0.95, 0), 0.55)
+			Art.steam(pot, Vector3(0, 0.8, 0)).emitting = true
+		"charcoal_grill":
+			root.position = Vector3(4, 0, STOVE_Z)
+			rb.call("stove_single", Vector3.ZERO, 0.95)
+			rb.call("food_ingredient_steak", Vector3(-0.2, 1.17, 0.15), 0.45)
+			var glow := OmniLight3D.new()
+			glow.light_color = Color("ff7a3a")
+			glow.light_energy = 0.8
+			glow.omni_range = 1.8
+			glow.position = Vector3(0, 1.4, 0.3)
+			root.add_child(glow)
+		"stone_oven":
+			root.position = Vector3(-8, 0, STOVE_Z)
+			rb.call("oven", Vector3.ZERO, 0.95)
+			if is_instance_valid(_towelrail):
+				_towelrail.visible = false
+		"cold_prep":
+			root.position = Vector3(min_x + 3.0, 1.0, PASS_Z)
+			var board: Node3D = rb.call("cuttingboard", Vector3.ZERO, 0.6)
+			board.rotation.y = 0.3
+			rb.call("food_ingredient_lettuce", Vector3(-0.2, 0.08, 0), 0.5)
+			rb.call("knife", Vector3(0.3, 0.1, 0.1), 0.8)
+	return [root]
 
 
 func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
@@ -2789,6 +2842,10 @@ func _build_hud() -> void:
 	vb.add_child(level_bar)
 	info_label = _label("", 15, Color("f3e6d3"))
 	vb.add_child(info_label)
+	kitchen_hud = Control.new()
+	kitchen_hud.custom_minimum_size = Vector2(230, 44)
+	kitchen_hud.draw.connect(_draw_kitchen_hud)
+	vb.add_child(kitchen_hud)
 
 	var bar := HBoxContainer.new()
 	shop_bar = bar
@@ -2914,6 +2971,8 @@ func _refresh_hud() -> void:
 	if goal_title:
 		_refresh_goal_widget()
 	stars.queue_redraw()
+	if kitchen_hud:
+		kitchen_hud.queue_redraw()
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
 		if d.id in ["build", "menu", "upgrades"]:
@@ -2922,6 +2981,34 @@ func _refresh_hud() -> void:
 			continue
 		b.text = "%s\n%s\n%s" % [d.title, d.desc, (tr("Full") if d.id == "restock" else tr("MAXED")) if d.max else "$%d" % d.cost]
 		b.disabled = d.max or money < d.cost
+
+
+const GROUP_ICON := {"noodles": "ramen", "meat": "burger", "fresh": "sushi", "sweets": "croissant"}
+
+
+## Under the stats: the pantry (one bar per ingredient group, with a dish picture) and how clean
+## the kitchen is.
+func _draw_kitchen_hud() -> void:
+	var font := ThemeDB.fallback_font
+	var x := 0.0
+	for g in Kitchen.GROUPS:
+		var tex := Kitchen.dish_icon(self, GROUP_ICON[g])
+		if tex:
+			kitchen_hud.draw_texture_rect(tex, Rect2(x, 0, 20, 20), false)
+		var frac := clampf(float(stock.get(g, 0)) / maxf(group_cap(g), 1), 0.0, 1.0)
+		var r := Rect2(x + 22, 7, 30, 7)
+		kitchen_hud.draw_rect(r, Color(0, 0, 0, 0.45))
+		var col := Color("7ccf6a") if frac > 0.4 else (Color("ffb03a") if frac > 0.15 else Color("ff5a4f"))
+		kitchen_hud.draw_rect(Rect2(r.position, Vector2(r.size.x * frac, r.size.y)), col)
+		x += 57.0
+	var clean := 1.0 - kitchen_dirt
+	var text := tr("Kitchen %d%% clean") % int(round(clean * 100.0))
+	var tcol := Color("f3e6d3") if kitchen_dirt <= 0.4 else (Color("ffb03a") if kitchen_dirt <= 0.6 else Color("ff7a6a"))
+	kitchen_hud.draw_string(font, Vector2(0, 38), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, tcol)
+	var bw := 70.0
+	var br := Rect2(kitchen_hud.size.x - bw, 28, bw, 7)
+	kitchen_hud.draw_rect(br, Color(0, 0, 0, 0.45))
+	kitchen_hud.draw_rect(Rect2(br.position, Vector2(bw * clean, 7)), tcol)
 
 
 func _draw_stars() -> void:
@@ -3066,8 +3153,13 @@ func _draw_staff_status() -> void:
 		if tex == null:
 			continue
 		var p := camera.unproject_position(w.global_position + Vector3(0, 2.3, 0))
-		var sz := 30.0 * _touch_scale()
-		overlay.draw_texture_rect(tex, Rect2(p.x - sz / 2, p.y - sz, sz, sz), false)
+		var sz := 40.0 * _touch_scale()
+		var c := Vector2(p.x, p.y - sz * 0.55)
+		# a soft round bubble behind the icon, with a little tail, so it reads at a glance
+		overlay.draw_circle(c + Vector2(0, 2), sz * 0.56, Color(0, 0, 0, 0.25))
+		overlay.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, sz * 0.4), c + Vector2(5, sz * 0.4), c + Vector2(0, sz * 0.62)]), Color("fff8ea"))
+		overlay.draw_circle(c, sz * 0.54, Color("fff8ea"))
+		overlay.draw_texture_rect(tex, Rect2(c.x - sz * 0.4, c.y - sz * 0.4, sz * 0.8, sz * 0.8), false)
 
 
 func show_toast(text: String, hold := 2.2) -> void:
@@ -3123,7 +3215,7 @@ func _build_audio() -> void:
 	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
 	sizzle = AudioManager.loop("sizzle", "res://audio/sizzle.ogg", "SFX", true, -60.0)
 	bubble = AudioManager.loop("bubble", "res://audio/bubble.ogg", "SFX", true, -60.0)
-	var levels := {"chop": -16.0, "pass_ding": -14.0, "fire_alarm": -9.0, "notepad": -17.0, "coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
+	var levels := {"chop": -18.0, "pass_ding": -16.0, "fire_alarm": -13.0, "notepad": -14.0, "coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
 		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])

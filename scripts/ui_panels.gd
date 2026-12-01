@@ -14,6 +14,11 @@ const HINTS := [
 		"touch": "Pinch to zoom, drag with one finger to look around, and tap anyone to meet them!"},
 	{"when": "level", "text": "Guests, goals and new items give XP. Higher restaurant levels unlock more furniture, and Upgrades lets you knock through walls into bigger rooms."},
 	{"when": "evening", "text": "At 23:00 you pay rent and wages, then see the day's results and tomorrow's weather. The game autosaves all the time."},
+	{"when": "order", "text": "Seated guests wait for a server to take their order. One server gets busy fast, so hire a second one early."},
+	{"when": "tickets", "text": "The tickets above the pass show every order. Chefs cook the most urgent first, and two of the same dish get cooked together."},
+	{"when": "pantry", "text": "Every dish uses ingredients. The bars under your stats show the pantry; Restock refills it during the day, and it is refilled every night."},
+	{"when": "messy", "text": "The kitchen gets messy as chefs cook, and idle chefs wipe up. A messy kitchen cooks slower and worse food: a Busser or Dishwasher (Upgrades) helps."},
+	{"when": "stars", "text": "Dishes get 1-3 stars: experienced and specialist chefs cook better food, and guests tip more for it. Kitchen upgrades make each kind of dish faster."},
 ]
 
 var game
@@ -726,6 +731,11 @@ func _hint_ready(when: String) -> bool:
 		"level": return game.level >= 2
 		"controls": return _game_time > 70.0
 		"evening": return game.day_clock > game.DAY_LENGTH * 0.75
+		"order": return game.customers.any(func(c): return c.state == "wants_order")
+		"tickets": return game.orders.size() >= 2
+		"pantry": return Kitchen.GROUPS.keys().any(func(g): return game.stock.get(g, 0) < game.group_cap(g) * 0.6)
+		"messy": return game.kitchen_dirt > 0.3
+		"stars": return game.level >= 3
 	return false
 
 

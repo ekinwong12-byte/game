@@ -242,10 +242,13 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 - **Batch cooking:** a chef who gets two orders of the same dish cooks both together (30% longer).
 - **Dish stars (1-3):** experienced (level 3+) and specialist chefs cook better food; a messy
   kitchen costs a star. Stars change the tip (x0.85 / x1 / x1.25) and the review.
-- **Kitchen cleanliness:** every dish adds mess; idle chefs (and the busser) clean up. A messy
+- **Kitchen cleanliness:** every dish adds mess; idle chefs (and the busser) clean up, so it builds
+  up in a rush and clears when it's quiet (and the night cleaners scrub it). Over 60% mess the
   kitchen cooks slower, costs a star and fails the health inspection. A dishwasher cuts mess by 40%.
+  The pantry bars and "Kitchen % clean" sit under the stats in the top-left panel.
 - **Station upgrades** (Upgrades > Kitchen): wok burner, steamer & stockpot, charcoal grill, cold
-  prep counter and stone oven each make one kind of dish 20% faster.
+  prep counter and stone oven each make one kind of dish 20% faster, and appear in the kitchen
+  between the stoves (the cold prep board on the counter by the pass).
 - **No wasted cooking:** a chef stops at once if the guest walks out or is sent home.
 - **The pass grows** with each wing (6 plate spots, 14 with both wings); chefs use the nearest spot.
 - **Cooking tools** match the dish: a pot for noodles, soups and curries, a pan for the grill, a
@@ -261,8 +264,9 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 
 ## Waiters
 
-- **Order at the table:** seated guests wave for a waiter, who walks over and takes the order
-  (guests order themselves at the counter if nobody comes for a while).
+- **Order at the table:** seated guests wait for a waiter, who walks over and takes the order
+  (guests order at the counter if nobody is free within a few seconds; they never walk out
+  while holding the menu).
 - **Two plates at once** when two dishes go to the same or a nearby table.
 - **Sections:** each waiter prefers tables near their own spot, and tidies empty tables there
   when there is nothing else to do.

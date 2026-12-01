@@ -96,7 +96,7 @@ func _chef_idle(delta: float) -> void:
 	_idle_t += delta
 	if state == "wiping":
 		_timer -= delta
-		game.clean_kitchen(delta * 0.03)
+		game.clean_kitchen(delta * 0.008)
 		if _timer <= 0.0:
 			state = "idle"
 			set_pose("Idle")
@@ -188,7 +188,7 @@ func _cook(delta: float) -> void:
 	for i in batch.size():
 		batch[i].slot = slots[i]
 		batch[i].quality = q
-	game.add_dirt(0.012 * batch.size())
+	game.add_dirt(0.016 * batch.size())
 	carry(game.make_plate(order.dish))
 	state = "to_pass"
 	walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
@@ -427,7 +427,7 @@ func _busser_tick(delta: float) -> void:
 			return
 		"scrubbing":
 			_timer -= delta
-			game.clean_kitchen(delta * 0.08)
+			game.clean_kitchen(delta * 0.06)
 			if _timer <= 0.0 or game.kitchen_dirt <= 0.02:
 				_go_home()
 			return

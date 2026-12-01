@@ -51,13 +51,12 @@ func _process(delta: float) -> void:
 				state = "wants_order"   # menu read: a waiter comes to take the order
 				_wait_order = 0.0
 		"wants_order":
-			patience -= delta / 60.0 * drain
+			# the menu is in their hands, so they wait calmly (never walk out at this point)
+			patience = maxf(patience - delta / 60.0 * drain, minf(patience, 0.2))
 			_wait_order += delta
-			# no waiter free for a long while: order at the counter (the old way)
-			if _wait_order > 6.0 and not party.order_claimed:
+			# no waiter free for a while (or the one coming is held up): order at the counter
+			if (_wait_order > 6.0 and not party.order_claimed) or _wait_order > 15.0:
 				game.take_party_order(party, null)
-			if patience <= 0.0:
-				game.party_storm_out(party)
 		"waiting_food":
 			patience -= delta / 50.0 * drain
 			if patience < 0.25 and not _warned:
