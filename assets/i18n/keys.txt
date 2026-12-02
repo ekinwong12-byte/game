@@ -547,6 +547,10 @@ Rising Star
 Local Legend
 Friendly Face
 Five Stars
+Signature Dish
+Top of the Line
+Full Brigade
+Kitchen Crew
 a vase on every table (+1 ambience)
 blooms along the front (+2 ambience)
 your name on a sign, +15% passers-by
@@ -605,6 +609,10 @@ Reach restaurant level 10
 Reach restaurant level 20
 Meet 38 different guests
 Reach a 4.9 star rating
+Master a recipe (cook it 40 times)
+Upgrade a cooking station to level 3
+Have 8 chefs in the kitchen
+Hire a Kitchen Porter, a Prep Cook and a Sous Chef
 Exterior & Service
 Kitchen staff
 Prestige

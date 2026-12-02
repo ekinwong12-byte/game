@@ -2291,6 +2291,10 @@ func _achievement_met(id: String) -> bool:
 		"level20": return level >= 20
 		"guestbook_half": return guestbook.size() >= 38
 		"five_stars": return rating >= 4.9
+		"signature_dish": return dish_cooked.keys().any(func(d): return is_mastered(d))
+		"top_station": return Kitchen.STATIONS.keys().any(func(st): return station_level(st) >= STATION_MAX)
+		"full_brigade": return chefs.size() >= 8
+		"kitchen_crew": return HELPER_WAGES.keys().all(func(id): return id in upgrades)
 	return false
 
 
