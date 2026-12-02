@@ -2472,13 +2472,26 @@ func _summary_box() -> VBoxContainer:
 
 func _show_summary_panel() -> void:
 	summary.visible = true
-	summary.reset_size()
-	summary.offset_left = -summary.size.x * 0.5
-	summary.offset_right = summary.size.x * 0.5
-	summary.offset_top = -summary.size.y * 0.5
-	summary.offset_bottom = summary.size.y * 0.5
+	summary.modulate.a = 0.0
 	visuals.dim(true)
-	Visuals.pop_in(summary, Vector2.ONE, 0.3)
+	# measured a frame later, once the labels have their real sizes, so the card hugs its content
+	await get_tree().process_frame
+	if not summary.visible:
+		return
+	summary.offset_left = 0
+	summary.offset_right = 0
+	summary.offset_top = 0
+	summary.offset_bottom = 0
+	summary.reset_size()
+	var sz := summary.get_combined_minimum_size()
+	summary.offset_left = -sz.x * 0.5
+	summary.offset_right = sz.x * 0.5
+	summary.offset_top = -sz.y * 0.5
+	summary.offset_bottom = sz.y * 0.5
+	# never taller or wider than the screen: shrink the whole card to fit (small phones, big kitchens)
+	var room := get_viewport().get_visible_rect().size
+	var fit := minf(1.0, minf(room.y * 0.94 / maxf(sz.y, 1.0), room.x * 0.96 / maxf(sz.x, 1.0)))
+	Visuals.pop_in(summary, Vector2.ONE * fit, 0.3)
 
 
 func _show_summary(costs: int, net: int) -> void:
@@ -2486,11 +2499,17 @@ func _show_summary(costs: int, net: int) -> void:
 	var title := _label(tr("Day %d complete") % day, 30, Color("ffd34d"))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(title)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 36)
+	vb.add_child(cols)
 	var grid := GridContainer.new()
 	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 40)
-	grid.add_theme_constant_override("v_separation", 4)
-	vb.add_child(grid)
+	grid.add_theme_constant_override("h_separation", 28)
+	grid.add_theme_constant_override("v_separation", 2)
+	cols.add_child(grid)
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 4)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var rows := [
 		[tr("Guests served"), str(today.served)], [tr("Guests lost"), str(today.lost)], [tr("VIP parties"), str(today.vips)],
 		[tr("Food sales"), "$%d" % today.revenue], [tr("Tips"), "$%d" % today.tips],
@@ -2498,8 +2517,8 @@ func _show_summary(costs: int, net: int) -> void:
 		[tr("Rating"), "%.1f  ->  %.1f" % [today.rating_start, rating]], [tr("Weather"), weather.icon_text()],
 	]
 	for r in rows:
-		grid.add_child(_label(r[0], 17, Color("f3e6d3")))
-		var v := _label(r[1], 17, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
+		grid.add_child(_label(r[0], 16, Color("f3e6d3")))
+		var v := _label(r[1], 16, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
 	# the day's highlights: best dish, top chef, top server, a record day
@@ -2530,29 +2549,44 @@ func _show_summary(costs: int, net: int) -> void:
 		stats["best_day"] = takings
 	if not lines.is_empty():
 		var hl_head := _label(tr("Highlights"), 16, UI_ACCENT)
-		vb.add_child(hl_head)
+		side.add_child(hl_head)
 		for ln in lines:
 			var hl := _label("★  " + ln, 15, Color("ffd34d") if ln.begins_with(tr("New record day: $%d!").get_slice("$", 0)) else UI_TEXT)
-			vb.add_child(hl)
+			side.add_child(hl)
 	# the kitchen's day: each chef's dishes, average stars and mishaps
+	# only the busiest few chefs, so a big brigade doesn't push the card off the screen
 	var cooks := chefs.filter(func(c): return c.day_stats.cooked > 0 or c.day_stats.fires > 0)
+	cooks.sort_custom(func(a, b): return a.day_stats.cooked > b.day_stats.cooked)
+	const KITCHEN_ROWS := 5
+	var rest := cooks.slice(KITCHEN_ROWS)
+	cooks = cooks.slice(0, KITCHEN_ROWS)
 	if not cooks.is_empty():
 		var kh := _label(tr("Kitchen"), 16, UI_ACCENT)
-		vb.add_child(kh)
+		side.add_child(kh)
 		var kg := GridContainer.new()
 		kg.columns = 2
-		kg.add_theme_constant_override("h_separation", 24)
-		vb.add_child(kg)
+		kg.add_theme_constant_override("h_separation", 20)
+		kg.add_theme_constant_override("v_separation", 0)
+		side.add_child(kg)
 		for c in cooks:
-			kg.add_child(_label(c.display_name(), 15, UI_TEXT))
+			kg.add_child(_label(c.display_name(), 14, UI_TEXT))
 			var line := tr("%d dishes   avg %.1f stars") % [c.day_stats.cooked, float(c.day_stats.stars) / maxf(c.day_stats.cooked, 1)]
 			if c.day_stats.fires > 0:
 				line += "   " + tr("%d fires") % c.day_stats.fires
 			if c.day_stats.burnt > 0:
 				line += "   " + tr("%d burnt") % c.day_stats.burnt
-			var v := _label(line, 15, UI_MUTED)
+			var v := _label(line, 14, UI_MUTED)
 			v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			kg.add_child(v)
+		if not rest.is_empty():
+			var more := 0
+			for c in rest:
+				more += c.day_stats.cooked
+			side.add_child(_label(tr("+ %d more chefs: %d dishes") % [rest.size(), more], 14, UI_MUTED))
+	if side.get_child_count() > 0:
+		cols.add_child(side)
+	else:
+		side.free()
 	var fc := weather.season_for_day(day + 1)
 	var forecast := _label(tr("Tomorrow: %s, %s (%s)") % [tr(fc), tr(weather.tomorrow).to_lower(), tr(weather.EFFECTS[weather.tomorrow].text)], 15, Color("bfe3ff"))
 	forecast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

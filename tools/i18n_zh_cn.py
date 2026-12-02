@@ -926,6 +926,7 @@ ZH = {
     "Best dish: %s  x%d  (avg %.1f stars)": "今日最佳菜品：%s  x%d（平均 %.1f 星）",
     "Top chef: %s  (%d dishes)": "最佳厨师：%s（%d 道菜）",
     "Top server: %s  ($%d tips)": "最佳服务员：%s（小费 $%d）",
+    "+ %d more chefs: %d dishes": "+ 另外 %d 位厨师：%d 道菜",
     "New record day: $%d!": "创下新纪录：$%d！",
     "Highlights": "今日亮点",
     # top buttons
