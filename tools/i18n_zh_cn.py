@@ -912,6 +912,8 @@ ZH = {
     "Quick hands: cooks 12% faster": "手脚麻利：做菜快 12%",
     "Careful: never starts a pan fire": "细心：绝不会让锅起火",
     "Flair: guests pay 15% more for their dishes": "有范儿：客人为他做的菜多付 15%",
+    "Kitchen layout": "厨房布局",
+    "Move stoves and cooking stations along the kitchen wall": "沿厨房墙面移动炉灶和烹饪工作台",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

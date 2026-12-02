@@ -115,6 +115,10 @@ func _candidate_card(panel: PanelContainer, role: String, e: Dictionary, lv: int
 
 
 # ------------------------------------------------------------------ kitchen layout
+func layout_open() -> bool:
+	return _layout_panel != null and is_instance_valid(_layout_panel) and _layout_panel.visible
+
+
 func show_layout() -> void:
 	if _layout_panel and is_instance_valid(_layout_panel):
 		_layout_panel.queue_free()

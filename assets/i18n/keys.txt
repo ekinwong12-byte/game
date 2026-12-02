@@ -4,6 +4,8 @@ No guests to send home
 Send all guests home?\nThey leave without paying, but your rating stays the same.
 Send home
 %d guests sent home. Tables are free to move.
+Kitchen layout
+Move stoves and cooking stations along the kitchen wall
 Undo
 Rotate (R)
 Move

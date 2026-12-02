@@ -102,6 +102,13 @@ func _build_ui() -> void:
 				game.sfx("build_sell")
 				hint.text = tr("%d guests sent home. Tables are free to move.") % n))
 	top.add_child(btn_clear)
+	# the kitchen's back wall (stoves and cooking stations) is arranged in its own panel
+	var btn_kitchen: Button = game._button(tr("Kitchen layout"), Vector2(0, 38))
+	btn_kitchen.tooltip_text = tr("Move stoves and cooking stations along the kitchen wall")
+	btn_kitchen.pressed.connect(func():
+		cancel_ghost()
+		game.kitchen_panels.show_layout())
+	top.add_child(btn_kitchen)
 	btn_undo = game._button(tr("Undo"), Vector2(0, 38))
 	btn_undo.pressed.connect(undo)
 	top.add_child(btn_undo)
@@ -552,7 +559,7 @@ var _drag_end_frame := -100   # when a drag ended: the finger's emulated mouse r
 
 
 func _input(event: InputEvent) -> void:
-	if not active:
+	if not active or game.kitchen_panels.layout_open():
 		return
 	var press := false
 	var release := false
@@ -841,7 +848,7 @@ func _update_info() -> void:
 
 # ===================================================================== input
 func _unhandled_input(event: InputEvent) -> void:
-	if not active:
+	if not active or game.kitchen_panels.layout_open():
 		return
 	if event is InputEventScreenTouch:
 		_touch = true

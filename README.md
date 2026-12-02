@@ -284,7 +284,7 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 - **Chef report:** the day summary lists each chef's dishes, average stars, fires and burnt dishes.
 - **Cooking motions:** pans are tossed, pots turn and bubble, the knife chops on the board, and
   the chef's pose matches the tool.
-- **Kitchen layout** (Upgrades > Kitchen): tap two things on the kitchen's back wall (stoves and
+- **Kitchen layout** (Build mode, or Upgrades > Kitchen): tap two things on the kitchen's back wall (stoves and
   stations) to swap their places; chefs move with their stove.
 
 ## Waiters
