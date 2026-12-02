@@ -182,7 +182,7 @@ func _dish_row(d: String, pts: Dictionary) -> void:
 	if d == game.special_dish:
 		desc += tr("   (today's special, +30%)")
 	if d in game.unlocked:
-		# recipe mastery: cooked 40 times -> +20% price and a star better
+		# recipe mastery: cooked 150 times -> +20% price and a star better
 		if game.is_mastered(d):
 			desc += "   " + tr("Mastered: +20% price, +1 star")
 		else:

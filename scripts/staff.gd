@@ -33,7 +33,8 @@ var stove_index := 0            # chef: which stove (Kitchen layout can move it)
 var second := false             # chef: the second cook at the stove (Kitchen Extension)
 var day_stats := {"cooked": 0, "stars": 0, "fires": 0, "burnt": 0}   # chef: today, for the summary
 var perks: Array = []           # chef: perks picked at levels 3 and 5
-var helper_kind := ""           # helper: kitchen_porter, prep_cook or sous_chef
+var helper_kind := ""
+var tidy_at := Vector3(1e6, 0, 1e6)   # waiter: the table spot being tidied (so two don't pick the same)           # helper: kitchen_porter, prep_cook or sous_chef
 var _anim_t := 0.0
 var _knife: Node3D
 
@@ -381,6 +382,7 @@ func _waiter_tick(delta: float) -> void:
 			_idle_t = 0.0
 			var spot = game.tidy_spot(self)
 			if spot != null:
+				tidy_at = spot
 				state = "to_tidy"
 				walk(game.route(position, spot))
 
@@ -501,7 +503,8 @@ func _helper_tick(delta: float) -> void:
 				var busy: Array = game.chefs.filter(func(c): return c.state == "cooking")
 				if not busy.is_empty():
 					var c = busy.pick_random()
-					walk(game.route(position, Vector3(c.stove_x + 0.75, 0, game.STOVE_Z + 1.6)))
+					# just behind the chef (towards the pass), never in another cook's place
+					walk(game.route(position, Vector3(c.stove_x, 0, game.STOVE_Z + 2.45)))
 	if path.is_empty() and pose == "":
 		rotation.y = PI if helper_kind != "prep_cook" else 0.0
 		set_pose("Use_Item" if helper_kind == "prep_cook" else "Interact")

@@ -97,7 +97,7 @@ func start(kind: String) -> void:
 			for i in 3:
 				_after(i * 2.5, func(): game.spawn_party(4, false))
 		"festival":
-			game.event_banner(tr("%s festival! Big crowds and generous tips for a while.") % tr(FESTIVALS.pick_random()))
+			game.event_banner(tr("%s festival! Big crowds and generous tips for a while.") % tr(FESTIVALS.pick_random()), "jingle_festival")
 			game.event_spawn_mult = 0.5
 			game.event_tip_mult = 1.5
 			_after(75.0, func():
@@ -105,7 +105,7 @@ func start(kind: String) -> void:
 				game.event_tip_mult = 1.0
 				game.show_toast(tr("The festival crowd is winding down.")))
 		"wedding":
-			game.event_banner(tr("A wedding party is on its way! Every guest brings a $60 gift."))
+			game.event_banner(tr("A wedding party is on its way! Every guest brings a $60 gift."), "jingle_wedding")
 			var seats := 1
 			for t in game.tables:
 				seats = maxi(seats, t.seats.size())
@@ -115,7 +115,7 @@ func start(kind: String) -> void:
 					var p: Party = game.spawn_party(n, true)
 					p.tag = "wedding")
 		"judges":
-			game.event_banner(tr("Restaurant awards: three judges are coming to taste!"))
+			game.event_banner(tr("Restaurant awards: three judges are coming to taste!"), "jingle_judges")
 			for i in 3:
 				_after(i * 4.0, func(): start("critic"))
 

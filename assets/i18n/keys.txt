@@ -102,6 +102,7 @@ Stove
 Bistro Tycoon
 Welcome back to %s! Day %d, %s
 Day 1 - %s is open!
+Your save was damaged, so the game loaded the backup from just before.
 Unlocks at restaurant level %d
 Not enough money
 That's a window or door
@@ -147,6 +148,11 @@ Staff wages
 Groceries
 Rating
 Weather
+Best dish: %s  x%d  (avg %.1f stars)
+Top chef: %s  (%d dishes)
+Top server: %s  ($%d tips)
+New record day: $%d!
+Highlights
 Kitchen
 %d dishes   avg %.1f stars
 %d fires
@@ -609,7 +615,7 @@ Reach restaurant level 10
 Reach restaurant level 20
 Meet 38 different guests
 Reach a 4.9 star rating
-Master a recipe (cook it 40 times)
+Master a recipe (cook it 150 times)
 Upgrade a cooking station to level 3
 Have 8 chefs in the kitchen
 Hire a Kitchen Porter, a Prep Cook and a Sous Chef

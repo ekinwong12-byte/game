@@ -65,11 +65,11 @@ static func group_of(dish: String) -> String:
 	return KIND_GROUP[kind(dish)]
 
 
-## Stars for a finished dish (1-3): normal food is 2 stars; experienced (level 3+) chefs and
-## specialists cook 3-star food; a messy kitchen costs a star.
+## Stars for a finished dish (1-3): normal food is 2 stars; specialists (their kind of dish) and
+## level 5+ chefs cook 3-star food; a messy kitchen costs a star.
 static func quality(chef_level: int, specialist: bool, dirt: float) -> int:
 	var q := 2
-	if chef_level >= 3 or specialist:
+	if chef_level >= 5 or specialist:
 		q += 1
 	if dirt > 0.6:
 		q -= 1

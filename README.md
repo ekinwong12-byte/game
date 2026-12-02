@@ -240,7 +240,7 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 - **Sounds per tool:** pans sizzle, pots bubble, knives chop; a ding when a plate reaches the
   pass; an alarm and smoke for a pan fire.
 - **Batch cooking:** a chef who gets two orders of the same dish cooks both together (30% longer).
-- **Dish stars (1-3):** experienced (level 3+) and specialist chefs cook better food; a messy
+- **Dish stars (1-3):** specialist chefs (their kind of dish) and level 5+ chefs cook 3-star food; a messy
   kitchen costs a star. Stars change the tip (x0.85 / x1 / x1.25) and the review.
 - **Kitchen cleanliness:** every dish adds mess; idle chefs (and the busser) clean up, so it builds
   up in a rush and clears when it's quiet (and the night cleaners scrub it). Over 60% mess the
@@ -279,7 +279,7 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   Chef goes to help the busiest chef (everyone 15% faster).
 - **Chef perks:** at levels 3 and 5 a chef picks a perk on their card (a star bubble shows over
   them): Quick hands (12% faster), Careful (never starts a pan fire) or Flair (guests pay 15% more).
-- **Recipe mastery:** a dish cooked 40 times is mastered: +20% price and one star better (progress
+- **Recipe mastery:** a dish cooked 150 times is mastered: +20% price and one star better (progress
   in the Menu).
 - **Chef report:** the day summary lists each chef's dishes, average stars, fires and burnt dishes.
 - **Cooking motions:** pans are tossed, pots turn and bubble, the knife chops on the board, and
@@ -328,6 +328,19 @@ Settings > **Save file**:
   the other device - handy when moving files on a phone is awkward.
 
 Settings > **Frame rate**: Auto, 30 or 60. Settings > **Resolution**: Auto, 720p, 900p or 1080p (the 3D picture; menus stay sharp).
+
+## Saves, events and the day's highlights
+
+- **Save backup:** every save keeps the previous one as `bistro_save.bak.json`; if the save is
+  ever damaged (e.g. the phone died while saving) the game loads the backup and says so. New Game
+  removes both.
+- **Event sounds:** a festival starts with a gong and drum roll and plays its own bright festival
+  music while it lasts; wedding parties get wedding bells, the award judges a fanfare
+  (`tools/make_event_audio.py`).
+- **Highlights** on the day summary: the best dish (how many, average stars), the top chef, the top
+  server and a new record day.
+- **Kitchen crowding:** the sous chef stands just behind the chef they help, and two waiters never
+  tidy the same table.
 
 ## Interface
 

@@ -11,6 +11,7 @@ const TRACKS := {
 	"afternoon": "res://audio/chill_bistro.ogg",
 	"evening": "res://audio/music_evening.ogg",
 	"night": "res://audio/music_night.ogg",
+	"festival": "res://audio/music_festival.ogg",   # while a festival rush is on (tools/make_event_audio.py)
 }
 const FADE := 4.0
 const LEVEL := -9.0
@@ -57,5 +58,7 @@ func _process(delta: float) -> void:
 	_check = 1.0
 	if game.ui and game.ui.title_layer:
 		play("title", 1.5)
+	elif game.event_tip_mult > 1.0:
+		play("festival", 2.0)
 	else:
 		play(track_for_hour(game.hour()))

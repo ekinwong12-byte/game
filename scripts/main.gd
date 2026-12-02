@@ -82,8 +82,9 @@ var items_seen := {}
 var level := 1
 var xp := 0
 var achievements := {}
-var stats := {"placed": 0, "tables_placed": 0, "night_guests": 0, "storm_guests": 0, "fast_parties": 0, "critic_raves": 0}
-var service_ema := 0.45      # a new restaurant starts with a neutral 3.5-star service review
+var stats := {"placed": 0, "tables_placed": 0, "night_guests": 0, "storm_guests": 0, "fast_parties": 0, "critic_raves": 0, "best_day": 0}
+var today_dishes := {}     # dish -> [plates served today, total stars] (for the day's highlights)
+var service_ema := 0.556     # a new restaurant starts with a neutral 3.5-star service review
 # runtime
 var nav := NavGrid.new()
 var tables: Array = []
@@ -254,6 +255,8 @@ func _ready() -> void:
 	if not skip_title:
 		ui.show_title(loaded)
 	show_toast((tr("Welcome back to %s! Day %d, %s") % [shown_name(), day, clock_text()]) if loaded else tr("Day 1 - %s is open!") % shown_name())
+	if _restored_backup:
+		show_toast(tr("Your save was damaged, so the game loaded the backup from just before."), 4.0)
 
 
 ## Rebuilds every panel, button and label (after a language change) without touching the game:
@@ -374,6 +377,7 @@ func all_actors() -> Array:
 
 func _reset_today() -> void:
 	today = {"revenue": 0, "tips": 0, "served": 0, "lost": 0, "vips": 0, "rating_start": rating}
+	today_dishes = {}
 	for w in waiters:
 		w.tips_today = 0
 	for c in chefs:
@@ -1464,14 +1468,17 @@ func member_finished(c: Customer) -> void:
 			w_mult += 0.04 * (server.level - 1)
 			if p.vip and Staff.waiter_specialty(server.data) == "vip":
 				w_mult += 0.25
-		var tip := int(round(price * 0.6 * m.patience * float(m.stats.tip_multiplier) * q_mult * w_mult
-			* (1.0 + 0.03 * mini(ambience(), 40) + bonus) * weather.effect("tips")
+		# (balanced on a 30-day play test: tips come to roughly 35-60% of food sales)
+		var tip := int(round(price * 0.24 * m.patience * float(m.stats.tip_multiplier) * q_mult * w_mult
+			* (1.0 + 0.01 * mini(ambience(), 40) + bonus) * weather.effect("tips")
 			* (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult))
 		total += price + tip
 		tips += tip
 		if is_instance_valid(server):
 			server.tips_today += tip
 		guest_review(m, p.vip)
+		var td: Array = today_dishes.get(m.dish, [0, 0])
+		today_dishes[m.dish] = [td[0] + 1, td[1] + m.quality]
 	money += total
 	today.revenue += total - tips
 	_record_guests(p)
@@ -1744,7 +1751,11 @@ func take_party_order(p: Party, waiter) -> void:
 ## Somewhere to tidy in the waiter's own part of the dining room: an empty, clean table.
 func tidy_spot(waiter):
 	var hx: float = waiter.home.x
-	var options := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and not t.claimed and absf(t.center.x - hx) < 8.0)
+	# not a table another waiter is already tidying (they would stand inside each other)
+	var taken: Array = waiters.filter(func(w): return w != waiter and w.state in ["to_tidy", "tidying"]).map(func(w): return w.tidy_at)
+	var free_spot := func(t) -> bool:
+		return not taken.any(func(p): return p.distance_to(t.clean_stand) < 1.0)
+	var options := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and not t.claimed and absf(t.center.x - hx) < 8.0 and free_spot.call(t))
 	if options.is_empty():
 		return null
 	return options.pick_random().clean_stand
@@ -2062,8 +2073,9 @@ func reserve_pass_slot(near_x := 0.0) -> int:
 	return best
 
 
-## Recipe mastery: a dish cooked 40 times is mastered: +20% price and one star better.
-const MASTERY := 40
+## Recipe mastery: a dish cooked 150 times is mastered: +20% price and one star better
+## (a popular dish takes about a week or two; balanced on a 30-day play test).
+const MASTERY := 150
 var dish_cooked := {}
 
 
@@ -2314,13 +2326,14 @@ const REVIEW_WEIGHTS := {"Food": 0.30, "Service": 0.45, "Ambience": 0.15, "Style
 const FOOD_SCORE := [2.5, 4.0, 5.0]   # 1, 2 and 3-star dishes
 
 
-## Patience left when the meal ends -> service score: most of it left is 5 stars, half is ~3.8.
+## Patience left when the meal ends -> service score: 5 stars needs really quick service (~90%
+## patience left), half is 3.25 (tuned on a 20-day play test so the stars don't sit at 5.0).
 func service_score(patience: float) -> float:
-	return clampf(1.5 + 4.5 * patience, 1.0, 5.0)
+	return clampf(1.0 + 4.5 * patience, 1.0, 5.0)
 
 
 func ambience_score() -> float:
-	return 2.5 + 2.5 * (1.0 - exp(-float(ambience()) / 10.0))     # plain room ~2.9, ~20 ambience 4.7
+	return 2.5 + 2.5 * (1.0 - exp(-float(ambience()) / 25.0))     # plain room ~2.7, 25 ambience ~4.1, 60+ ~4.8
 
 
 func style_score() -> float:
@@ -2489,6 +2502,38 @@ func _show_summary(costs: int, net: int) -> void:
 		var v := _label(r[1], 17, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		grid.add_child(v)
+	# the day's highlights: best dish, top chef, top server, a record day
+	var lines: Array = []
+	var best_d := ""
+	for dsh in today_dishes:
+		if best_d == "" or today_dishes[dsh][0] > today_dishes[best_d][0]:
+			best_d = dsh
+	if best_d != "":
+		var bd: Array = today_dishes[best_d]
+		lines.append(tr("Best dish: %s  x%d  (avg %.1f stars)") % [tr(DISHES[best_d].name), bd[0], float(bd[1]) / bd[0]])
+	var top_chef = null
+	for c in chefs:
+		if c.day_stats.cooked > 0 and (top_chef == null or c.day_stats.cooked > top_chef.day_stats.cooked):
+			top_chef = c
+	if top_chef:
+		lines.append(tr("Top chef: %s  (%d dishes)") % [top_chef.display_name(), top_chef.day_stats.cooked])
+	var top_server = null
+	for w in waiters:
+		if w.tips_today > 0 and (top_server == null or w.tips_today > top_server.tips_today):
+			top_server = w
+	if top_server:
+		lines.append(tr("Top server: %s  ($%d tips)") % [top_server.display_name(), top_server.tips_today])
+	var takings: int = today.revenue + today.tips
+	if takings > int(stats.get("best_day", 0)):
+		if int(stats.get("best_day", 0)) > 0:
+			lines.append(tr("New record day: $%d!") % takings)
+		stats["best_day"] = takings
+	if not lines.is_empty():
+		var hl_head := _label(tr("Highlights"), 16, UI_ACCENT)
+		vb.add_child(hl_head)
+		for ln in lines:
+			var hl := _label("★  " + ln, 15, Color("ffd34d") if ln.begins_with(tr("New record day: $%d!").get_slice("$", 0)) else UI_TEXT)
+			vb.add_child(hl)
 	# the kitchen's day: each chef's dishes, average stars and mishaps
 	var cooks := chefs.filter(func(c): return c.day_stats.cooked > 0 or c.day_stats.fires > 0)
 	if not cooks.is_empty():
@@ -2885,7 +2930,20 @@ func _write_save(data: Dictionary) -> void:
 		return
 	f.store_string(JSON.stringify(data, "  "))
 	f.close()
+	# keep the previous save as a backup (used if the main save is ever damaged), then swap in the
+	# new one; the new file is complete on disk before anything is replaced
+	if FileAccess.file_exists(SAVE_PATH) and _readable_save(SAVE_PATH):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(BACKUP_PATH))
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH))
+
+
+const BACKUP_PATH := "user://bistro_save.bak.json"
+var _restored_backup := false
+
+
+func _readable_save(path: String) -> bool:
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+	return typeof(data) == TYPE_DICTIONARY and data.has("money")
 
 
 # ------------------------------------------------------- moving a save between devices
@@ -2940,9 +2998,15 @@ func _save_game() -> void:
 
 
 func _load_game() -> bool:
-	if not FileAccess.file_exists(SAVE_PATH):
-		return false
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var path := SAVE_PATH
+	if not FileAccess.file_exists(path) or not _readable_save(path):
+		# the save is missing or damaged (e.g. the phone died while saving): use the backup
+		if FileAccess.file_exists(BACKUP_PATH) and _readable_save(BACKUP_PATH):
+			path = BACKUP_PATH
+			_restored_backup = true
+		else:
+			return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
 	money = int(data.get("money", money))
@@ -2987,7 +3051,7 @@ func _load_game() -> bool:
 	kitchen_dirt = clampf(float(data.get("kitchen_dirt", 0.0)), 0.0, 1.0)
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
-	service_ema = float(data.get("service", 0.45))
+	service_ema = float(data.get("service", 0.556))
 	food_review = float(data.get("food_review", 4.0))
 	buzz = clampf(float(data.get("buzz", 0.0)), -1.0, 1.0)
 	for e in data.get("expansions", []):
@@ -3085,8 +3149,9 @@ func _notification(what: int) -> void:
 
 
 func _new_game() -> void:
-	if FileAccess.file_exists(SAVE_PATH):
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	for path in [SAVE_PATH, BACKUP_PATH]:   # (the backup too, or it would bring the old restaurant back)
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Engine.set_meta("skip_title", true)
 	get_tree().paused = false
 	get_tree().reload_current_scene()
@@ -3977,9 +4042,9 @@ func _place_toast() -> void:
 	toast.position = Vector2(left + (gap - toast.size.x) * 0.5, top)
 
 
-func event_banner(text: String) -> void:
+func event_banner(text: String, sound := "bell") -> void:
 	show_toast(text, 4.0)
-	sfx("bell")
+	sfx(sound)
 
 
 func _bounce_money() -> void:
@@ -4026,7 +4091,7 @@ func _build_audio() -> void:
 	music.play("title" if not (demo or "--new" in OS.get_cmdline_user_args() or Engine.has_meta("skip_title")) else music.track_for_hour(hour()), 1.0)
 	sizzle = AudioManager.loop("sizzle", "res://audio/sizzle.ogg", "SFX", true, -60.0)
 	bubble = AudioManager.loop("bubble", "res://audio/bubble.ogg", "SFX", true, -60.0)
-	var levels := {"chop": -18.0, "pass_ding": -16.0, "fire_alarm": -13.0, "notepad": -14.0, "coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
+	var levels := {"jingle_festival": -8.0, "jingle_wedding": -9.0, "jingle_judges": -9.0, "chop": -18.0, "pass_ding": -16.0, "fire_alarm": -13.0, "notepad": -14.0, "coin": -13.0, "click": -12.0, "bell": -12.0, "plate": -15.0, "angry": -10.0, "register": -9.0,
 		"build_place": -8.0, "build_sell": -10.0, "build_rotate": -12.0, "build_select": -14.0, "build_undo": -11.0, "build_deny": -12.0}
 	for n in levels:
 		AudioManager.register_sfx(n, "res://audio/%s.ogg" % n, levels[n])

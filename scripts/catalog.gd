@@ -298,7 +298,7 @@ const ACHIEVEMENTS := [
 	{"id": "level20", "name": "Local Legend", "desc": "Reach restaurant level 20", "money": 1000},
 	{"id": "guestbook_half", "name": "Friendly Face", "desc": "Meet 38 different guests", "money": 400},
 	{"id": "five_stars", "name": "Five Stars", "desc": "Reach a 4.9 star rating", "money": 600},
-	{"id": "signature_dish", "name": "Signature Dish", "desc": "Master a recipe (cook it 40 times)", "money": 400},
+	{"id": "signature_dish", "name": "Signature Dish", "desc": "Master a recipe (cook it 150 times)", "money": 400},
 	{"id": "top_station", "name": "Top of the Line", "desc": "Upgrade a cooking station to level 3", "money": 500},
 	{"id": "full_brigade", "name": "Full Brigade", "desc": "Have 8 chefs in the kitchen", "money": 600},
 	{"id": "kitchen_crew", "name": "Kitchen Crew", "desc": "Hire a Kitchen Porter, a Prep Cook and a Sous Chef", "money": 500},
