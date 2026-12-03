@@ -10,8 +10,7 @@ const WING_X := [1.6, 4.1, 6.6, 9.1]     # Kitchen Wing stoves, in a room behind
 const WING_Z := -14.2
 const HATCH_Z := -11.35                 # wing cooks pass plates through a hatch in the wall
 const CAR_PARK := Rect2(13.0, -15.6, 18.0, 4.8)
-const BAKERY := Rect2(-10.0, -16.0, 8.0, 6.0)
-const WING := Rect2(0.0, -16.0, 10.0, 6.0)
+const WING := Rect2(0.0, -16.0, 12.0, 6.0)   # its door is at the east end of the stove line
 
 var game
 var _nodes := {}             # id -> built nodes
@@ -104,6 +103,7 @@ func order_time_mult() -> float:
 
 # ------------------------------------------------------------------ every frame
 func tick(_delta: float) -> void:
+	_tick_baker(_delta)
 	if not contract.is_empty() and contract.get("accepted", false):
 		_tick_contract()
 	if has("michelin_challenge"):
@@ -345,13 +345,13 @@ func build(id: String) -> void:
 				spots.append_array([Vector3(26.4, 0, 6.8), Vector3(26.4, 0, 9.0)])
 			for p in spots:
 				_bench(root, p, absf(p.x - 22.6) < 0.1 or absf(p.x - 26.4) < 0.1)
-		"generator":
-			var g := _box(root, Vector3(1.4, 1.1, 0.9), Color("e0b030"), Vector3(11.4, 0.55, -12.2))
-			_box(root, Vector3(0.15, 0.7, 0.15), Color("444444"), Vector3(11.8, 1.45, -12.2))
+		"generator":   # outside the kitchen's east wall
+			var g := _box(root, Vector3(0.9, 1.1, 1.4), Color("e0b030"), Vector3(12.85, 0.55, -8.0))
+			_box(root, Vector3(0.15, 0.7, 0.15), Color("444444"), Vector3(12.85, 1.45, -7.6))
 			_sign(root, tr("Generator"), g.position + Vector3(0, 1.3, 0), Color("fff1c9"))
 		"herb_garden":
 			for i in 3:
-				var bed := Vector3(-16.5 + i * 2.2, 0, -12.6)
+				var bed := Vector3(-16.5 + i * 2.2, 0, -18.2)   # behind the Bakery
 				_box(root, Vector3(1.8, 0.45, 1.0), Color("7a4f2e"), bed + Vector3(0, 0.22, 0))
 				for k in 6:
 					var leaf := MeshInstance3D.new()
@@ -415,26 +415,28 @@ func build(id: String) -> void:
 			_sign(root, tr("Car Park"), Vector3(r.position.x + 0.8, 2.0, r.end.y), Color("e9f4ff"))
 			_hide_props(r)
 		"bakery":
-			_room(root, BAKERY)
+			var b := bakery_rect()
+			_room(root, b)
 			var oven: Node3D = game.make_model("oven")
 			root.add_child(oven)
-			oven.position = Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 0.8)
+			oven.position = Vector3(b.position.x + 1.4, 0, b.position.y + 0.8)
 			var shelf: Node3D = Art.model("italian_pasta_shelf")
 			root.add_child(shelf)
-			shelf.position = Vector3(BAKERY.end.x - 1.5, 0, BAKERY.position.y + 0.7)
+			shelf.position = Vector3(b.end.x - 1.5, 0, b.position.y + 0.7)
 			for i in 2:   # a floury work counter and a cake display by the door
 				var c: Node3D = game.make_model("kitchencounter_straight_A_decorated" if i == 0 else "kitchencounter_straight_A")
 				root.add_child(c)
-				c.position = Vector3(BAKERY.position.x + 0.75, 0, BAKERY.position.y + 3.0 + i * 2.0)
+				c.position = Vector3(b.position.x + 0.75, 0, b.position.y + 3.0 + i * 2.0)
 				c.rotation.y = -PI / 2
-			_box(root, Vector3(1.6, 0.9, 0.7), Color("8a5a35"), Vector3(BAKERY.end.x - 1.4, 0.45, BAKERY.end.y - 1.5))
-			_box(root, Vector3(1.5, 0.35, 0.6), Color(0.85, 0.95, 1.0, 1.0), Vector3(BAKERY.end.x - 1.4, 1.08, BAKERY.end.y - 1.5))
+			_box(root, Vector3(1.6, 0.9, 0.7), Color("8a5a35"), Vector3(b.end.x - 1.4, 0.45, b.end.y - 1.5))
+			_box(root, Vector3(1.5, 0.35, 0.6), Color(0.85, 0.95, 1.0, 1.0), Vector3(b.end.x - 1.4, 1.08, b.end.y - 1.5))
 			for k in 3:
-				_box(root, Vector3(0.3, 0.18, 0.3), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(BAKERY.end.x - 1.9 + k * 0.5, 1.0, BAKERY.end.y - 1.5))
-			_lamp(root, Vector3(BAKERY.get_center().x, 3.2, BAKERY.get_center().y))
-			_sign(root, tr("Bakery"), Vector3(BAKERY.get_center().x, 3.4, BAKERY.position.y + 0.3), Color("ffe6c4"))
-			_person(id, "chefs", Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 2.0), PI)
-			_hide_props(BAKERY.grow(0.6))
+				_box(root, Vector3(0.3, 0.18, 0.3), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(b.end.x - 1.9 + k * 0.5, 1.0, b.end.y - 1.5))
+			_lamp(root, Vector3(b.get_center().x, 3.2, b.get_center().y))
+			_sign(root, tr("Bakery"), Vector3(b.get_center().x, 3.4, b.position.y + 0.3), Color("ffe6c4"))
+			_person(id, "chefs", Vector3(b.position.x + 1.4, 0, b.position.y + 2.0), PI)
+			_baker_t = randf_range(6.0, 12.0)
+			_hide_props(b.grow(0.6))
 		"kitchen_wing":
 			_room(root, WING)
 			_sign(root, tr("Kitchen Wing"), Vector3(WING.get_center().x, 3.4, WING.position.y + 0.3), Color("fff1c9"))
@@ -447,7 +449,7 @@ func build(id: String) -> void:
 				_box(root, Vector3(3.4, 0.06, 0.7), Color("e6e8ec"), Vector3(x, 0.93, -10.8))
 			var fridge: Node3D = game.make_model("fridge_A")
 			root.add_child(fridge)
-			fridge.position = Vector3(WING.end.x - 0.7, 0, WING.end.y - 1.4)
+			fridge.position = Vector3(WING.end.x - 0.7, 0, WING.position.y + 1.0)
 			fridge.rotation.y = -PI / 2
 			for lx in [WING.position.x + 2.5, WING.end.x - 2.5]:
 				_lamp(root, Vector3(lx, 3.2, WING.get_center().y))
@@ -493,23 +495,85 @@ func _openings(r: Rect2) -> Array:
 	return out
 
 
-## Where the Kitchen Wing passes plates through to the kitchen.
+## The Bakery sits behind the west end of the kitchen, so its door misses the stove line.
+func bakery_rect() -> Rect2:
+	return Rect2(game.min_x, -16.0, 8.0, 6.0)
+
+
+## The doorways in the kitchen's back wall: at the ends of the stove line, where nothing stands.
+func wing_door_x() -> float:
+	var o := _openings(WING)
+	return o[-1] if not o.is_empty() else 10.0
+
+
+func bakery_door_x() -> float:
+	return bakery_rect().position.x + 2.0
+
+
+## Where the Kitchen Wing passes plates through to the kitchen (the hatches beside its door).
 func hatch_xs() -> Array:
 	var o := _openings(WING)
-	return o.slice(1) if o.size() > 1 else []
+	return o.slice(0, o.size() - 1)
+
+
+## A wing cook's walk from their stove through the door to the pass at x (and back, reversed).
+func wing_route(pass_x: float) -> Array:
+	var d := wing_door_x()
+	return [Vector3(d, 0, -11.6), Vector3(d, 0, -9.3), Vector3(d, 0, -6.4), Vector3(pass_x, 0, game.PASS_Z - 1.45)]
+
+
+func wing_route_home(home: Vector3) -> Array:
+	var d := wing_door_x()
+	return [Vector3(d, 0, -6.4), Vector3(d, 0, -9.3), Vector3(d, 0, -11.6), home]
 
 
 ## Which piece the kitchen's back wall has at x: a doorway (and serving hatches) where the
 ## Kitchen Wing and the Bakery join on, a plain wall elsewhere.
 func back_wall_piece(x: float) -> String:
-	for pair in [["kitchen_wing", WING, "wall_orderwindow"], ["bakery", BAKERY, "wall_window_open"]]:
-		if not has_exp(pair[0]):
-			continue
-		var o := _openings(pair[1])
-		if o.is_empty() or not x in o:
-			continue
-		return "wall_doorway" if x == o[0] else pair[2]
+	if has_exp("kitchen_wing") and x in _openings(WING):
+		return "wall_doorway" if is_equal_approx(x, wing_door_x()) else "wall_orderwindow"
+	if has_exp("bakery") and x in _openings(bakery_rect()):
+		return "wall_doorway" if is_equal_approx(x, bakery_door_x()) else "wall_window_open"
 	return "wall"
+
+
+## Now and then the baker carries a tray of cakes through the door into the kitchen.
+var _baker_t := 0.0
+var _baker_state := ""
+
+
+func _tick_baker(delta: float) -> void:
+	var a: Actor = _people.get("bakery")
+	if not is_instance_valid(a):
+		return
+	a.tick_move(delta)
+	if a.is_walking():
+		return
+	var b := bakery_rect()
+	var home := Vector3(b.position.x + 1.4, 0, b.position.y + 2.0)
+	var d := bakery_door_x()
+	match _baker_state:
+		"":
+			_baker_t -= delta
+			if _baker_t <= 0.0 and game.hour() < 22.0:
+				var tray := Node3D.new()
+				tray.add_child(Outfits._part(Outfits._box(0.5, 0.04, 0.35), Color("c9ccd1"), Vector3.ZERO))
+				for k in 3:
+					tray.add_child(Outfits._part(Outfits._box(0.13, 0.1, 0.13), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(-0.15 + k * 0.15, 0.07, 0)))
+				a.carry(tray)
+				a.walk([Vector3(d, 0, -11.6), Vector3(d, 0, -9.3), Vector3(d, 0, -6.6)])
+				_baker_state = "out"
+		"out":
+			var t := a.drop()
+			if t:
+				t.queue_free()
+			a.walk([Vector3(d, 0, -9.3), Vector3(d, 0, -11.6), home])
+			_baker_state = "back"
+		"back":
+			a.rotation.y = PI
+			a.set_pose("Interact")
+			_baker_state = ""
+			_baker_t = randf_range(25.0, 40.0)
 
 
 func _box(root: Node3D, size: Vector3, col: Color, at: Vector3) -> MeshInstance3D:
@@ -544,6 +608,7 @@ func _sign(root: Node3D, text: String, at: Vector3, col: Color) -> void:
 
 func _person(id: String, pool: String, at: Vector3, yaw: float) -> void:
 	if is_instance_valid(_people.get(id)):
+		_people[id].position = at
 		return
 	var a := Actor.new()
 	a.game = game

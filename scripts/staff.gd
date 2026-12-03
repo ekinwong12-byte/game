@@ -236,7 +236,7 @@ func _cook(delta: float) -> void:
 	carry(game.make_plate(order.dish))
 	state = "to_pass"
 	if wing:
-		walk([Vector3(stove_x, 0, Extras.HATCH_Z)])     # through the hatch; a runner takes it to the pass
+		walk(game.extras.wing_route(game.pass_x[slots[0]]))   # out through the wing's doorway
 	else:
 		walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
 
@@ -327,7 +327,7 @@ func _chef_arrived() -> void:
 			order = {}
 			batch = []
 			state = "returning"
-			walk([home])
+			walk(game.extras.wing_route_home(home) if wing else [home])
 		"returning":
 			state = "idle"
 			rotation.y = PI

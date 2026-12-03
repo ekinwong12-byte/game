@@ -643,11 +643,21 @@ func _rebuild_room() -> void:
 		_room_place("jar_A_large", Vector3(pass_left - 2.0, 1.0, PASS_Z))
 	_room_place("papertowel", Vector3(8.6, 1.0, PASS_Z))
 	_room_place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
-	_room_place("fridge_A_decorated", Vector3(min_x + 1.7, 0, -9.0))
+	# the fridge and sink step aside when the Bakery / Kitchen Wing doorways open behind them
+	var bakery_door := extras != null and extras.has_exp("bakery")
+	var wing_door := extras != null and extras.has_exp("kitchen_wing")
+	if bakery_door:
+		_room_place("fridge_A_decorated", Vector3(min_x + 0.75, 0, -8.7), PI / 2)
+	else:
+		_room_place("fridge_A_decorated", Vector3(min_x + 1.7, 0, -9.0))
 	_towelrail = _room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
 	_towelrail.visible = not "stone_oven" in upgrades
-	_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
-	_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
+	if wing_door:
+		_room_place("kitchencounter_sink", Vector3(11.2, 0, -8.9), -PI / 2)
+		_room_place("kitchencounter_straight_A_decorated", Vector3(11.2, 0, -6.9), -PI / 2)
+	else:
+		_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
+		_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
 	_pantry_props.clear()
 	_update_pantry.call_deferred()
 	# warm ceiling lights spread over the dining room
@@ -666,6 +676,8 @@ func _rebuild_room() -> void:
 		x += 11.0
 	if terrace_owned():
 		_build_terrace()
+	if extras and extras.has_exp("bakery") and extras._nodes.has("bakery"):
+		extras.build("bakery")   # it follows the west end of the kitchen as the room grows
 	_apply_styles()
 	if neighborhood:
 		neighborhood.set_plots(min_x, expansions)
@@ -3249,7 +3261,7 @@ func _open_area(id: String) -> void:
 	else:
 		# show off the new area
 		var at := {"sidewalk_cafe": Zones.CAFE, "east_wing": Zones.EAST_WING, "hawker": Zones.HAWKER,
-			"car_park": Extras.CAR_PARK, "bakery": Extras.BAKERY, "kitchen_wing": Extras.WING}
+			"car_park": Extras.CAR_PARK, "bakery": extras.bakery_rect(), "kitchen_wing": Extras.WING}
 		if at.has(id):
 			var c: Vector2 = at[id].get_center()
 			camera._target_focus = Vector3(c.x, 0, c.y)
