@@ -54,6 +54,18 @@ func _process(delta: float) -> void:
 			if _timer <= 0.0:
 				state = "wants_order"   # menu read: a waiter comes to take the order
 				_wait_order = 0.0
+		"wants_order" when _at_hawker():
+			# the hawker court is self-service: they order at a stall, which cooks and brings it
+			dish = game.pick_dish()
+			state = "waiting_food"
+			_show_icon()
+			_timer = randf_range(7.0, 11.0)
+		"waiting_food" when _at_hawker():
+			patience -= delta / 50.0 * drain
+			_timer -= delta
+			if _timer <= 0.0:
+				quality = 2
+				serve(game.make_plate(dish))
 		"wants_order":
 			# the menu is in their hands, so they wait calmly (never walk out at this point)
 			patience = maxf(patience - delta / 60.0 * drain, minf(patience, 0.2))
@@ -122,7 +134,7 @@ func join_queue(spot: Vector3) -> void:
 func go_to_seat(s: Dictionary) -> void:
 	seat = s
 	state = "to_seat"
-	var outside_seat: bool = s.approach.x > 12.0 or game.zones.zone_of(s.pos) == "hawker"
+	var outside_seat: bool = s.approach.x > 12.0
 	var start: Vector3 = game.ENTRY if position.x > 11.0 and not outside_seat else position
 	var pts: Array = []
 	if position.x > 11.0 and not outside_seat:
@@ -177,6 +189,11 @@ func _clear_icon() -> void:
 	if _icon:
 		_icon.queue_free()
 		_icon = null
+
+
+## Seated in the Hawker Court (self-service: the stalls cook and serve).
+func _at_hawker() -> bool:
+	return not seat.is_empty() and Zones.HAWKER.has_point(Vector2(seat.pos.x, seat.pos.z))
 
 
 ## Called by a waiter who brings the dish.

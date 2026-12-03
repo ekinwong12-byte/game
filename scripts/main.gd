@@ -495,7 +495,7 @@ func _build_environment() -> void:
 	add_child(camera)
 	var ground := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(160, 120)
+	pm.size = Vector2(320, 200)    # room for every expansion around the restaurant
 	ground.mesh = pm
 	ground_mat = StandardMaterial3D.new()
 	ground_mat.albedo_color = Color("7fae62")
@@ -785,6 +785,16 @@ func _approach_point(seat: Vector3, out: Vector3) -> Vector3:
 		if grid.is_walkable(c):
 			return grid.to_world(grid.to_cell(c))
 	return seat + out * 0.8
+
+
+## Every area furniture can be placed in: the dining room, the terrace and the extra areas.
+func build_areas() -> Array:
+	var out: Array = [Rect2(min_x + 0.3, DINING_Z.x, 11.7 - (min_x + 0.3), DINING_Z.y - DINING_Z.x)]
+	if terrace_owned():
+		out.append(Rect2(TERRACE_MIN_X + 0.3, DINING_Z.x - 1.0, min_x - 0.4 - (TERRACE_MIN_X + 0.3), DINING_Z.y - DINING_Z.x + 1.0))
+	if zones:
+		out.append_array(zones.build_rects())
+	return out
 
 
 func _inside_build_area(pos: Vector3, size: Vector2) -> bool:
@@ -1685,6 +1695,13 @@ func _vacate(p: Party, ate: Array) -> void:
 	t.party = null
 	t.claimed = false
 	p.table = {}
+	if Zones.HAWKER.has_point(Vector2(t.center.x, t.center.z)):
+		# the hawker stalls clear their own tables
+		t.claimed = true
+		get_tree().create_timer(4.0, false).timeout.connect(func():
+			if not t.dirty.is_empty():
+				clean_table(t)
+			t.claimed = false)
 	_seat_queue()
 
 
@@ -3184,10 +3201,17 @@ func _open_area(id: String) -> void:
 	_rebuild_camera_home()
 	if id in Zones.FLOORS:
 		zones.show_floor(id)
+	else:
+		# show off the new area
+		var at := {"sidewalk_cafe": Zones.CAFE, "east_wing": Zones.EAST_WING, "hawker": Zones.HAWKER,
+			"car_park": Extras.CAR_PARK, "bakery": Extras.BAKERY, "kitchen_wing": Extras.WING}
+		if at.has(id):
+			var c: Vector2 = at[id].get_center()
+			camera._target_focus = Vector3(c.x, 0, c.y)
 
 
 ## Table sets in the two private dining rooms.
-const PRIVATE_TABLES := [["oldstyle_banquet_table", Vector3(225.0, 0, 2.2)], ["oldstyle_banquet_table", Vector3(232.0, 0, 2.2)]]
+const PRIVATE_TABLES := [["oldstyle_banquet_table", Vector3(305.0, 0, 2.2)], ["oldstyle_banquet_table", Vector3(312.0, 0, 2.2)]]
 
 
 ## The Floors button (top right): cycles the camera between the restaurant and the extra floors.
@@ -3200,11 +3224,14 @@ func _update_floors_button() -> void:
 func _rebuild_camera_home() -> void:
 	var width := 12.0 - min_x
 	var cx := (min_x + 12.0) * 0.5 - (5.0 if terrace_owned() else 0.0)
-	var east := "sidewalk_cafe" in expansions or "east_wing" in expansions
+	var east := "sidewalk_cafe" in expansions or "east_wing" in expansions or "hawker" in expansions
 	if east:
 		cx += 3.0
 	camera.set_home(cx, 1.0 + (width - 24.0) / 40.0)
-	camera.pan_limit = Vector2(30.0 if east else 22.0, 14.0 if extras and (extras.has_exp("car_park") or extras.has_exp("kitchen_wing") or extras.has_exp("bakery")) else 12.0)
+	# far enough to reach every area that's built: the east plots, the hawker court, the back lot
+	var east_x := 61.0 if "hawker" in expansions else (38.0 if east else 12.0)
+	var back := extras and (extras.has_exp("car_park") or extras.has_exp("kitchen_wing") or extras.has_exp("bakery"))
+	camera.pan_limit = Vector2(maxf(22.0, east_x - cx + 2.0), 18.0 if back else 12.0)
 	if zones:
 		zones.current = "main"
 
@@ -3243,6 +3270,17 @@ func _write_save(data: Dictionary) -> void:
 
 const BACKUP_PATH := "user://bistro_save.bak.json"
 var _restored_backup := false
+
+
+## Saves from before the floors were spread out (and the hawker court moved next door).
+func _moved_zone_pos(p: Vector3) -> Vector3:
+	if absf(p.x - 228.0) < 12.0:
+		return p + Vector3(80, 0, 0)          # private dining
+	if absf(p.x - 251.0) < 12.0:
+		return p + Vector3(160, 0, 0)         # wine bar
+	if absf(p.x - 276.0) < 12.0:
+		return p + Vector3(-225.5, 0, 0.3)    # hawker court, now on the main map
+	return p
 
 
 func _readable_save(path: String) -> bool:
@@ -3298,7 +3336,7 @@ func _save_game() -> void:
 		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
 		"service": service_ema, "food_review": food_review, "buzz": buzz,
-		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked})
+		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked, "zones_v": 2})
 
 
 func _load_game() -> bool:
@@ -3387,9 +3425,13 @@ func _load_game() -> bool:
 		if Catalog.UPGRADES.has(u) and not u in upgrades:
 			upgrades.append(u)
 	if data.has("placed"):
+		var old_zones: bool = int(data.get("zones_v", 1)) < 2
 		for p in data.placed:
 			if Catalog.ITEMS.has(p.id):
-				_add_record(p.id, Vector3(float(p.x), 0, float(p.z)), int(p.get("rot", 0)), float(p.get("yaw", int(p.get("rot", 0)) * PI / 2.0)))
+				var pos := Vector3(float(p.x), 0, float(p.z))
+				if old_zones and pos.x > 150.0:
+					pos = _moved_zone_pos(pos)
+				_add_record(p.id, pos, int(p.get("rot", 0)), float(p.get("yaw", int(p.get("rot", 0)) * PI / 2.0)))
 	else:
 		_migrate_old_save(data)
 	_load_staff(data.get("chefs", 1), hire_chef, 99)     # hire_chef stops when every stove is taken

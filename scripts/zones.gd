@@ -9,25 +9,24 @@ extends Node
 ## button moves the camera between them.
 
 const STAIRS_MAIN := Vector3(9.9, 0, 2.75)      # inside, by the door (kept clear: reserved spot)
-const HAWKER_GATE := Vector3(24.5, 0, 5.0)      # on the front path
-const WALKWAY := Rect2(11.5, 2.95, 22.5, 2.1)   # out of the door and along the front path to the east plot
-const CAFE := Rect2(26.0, 5.05, 7.6, 5.0)
-const EAST_WING := Rect2(26.4, -3.6, 7.0, 5.6)
+const WALKWAY := Rect2(11.5, 2.95, 29.8, 2.1)   # out of the door and along the front path to the east plots
+const CAFE := Rect2(26.7, 5.05, 11.3, 5.5)      # leaves room for the Queue Benches at x 26.4
+const EAST_WING := Rect2(26.4, -3.6, 11.2, 5.6)
 const EAST_WING_DOOR := Rect2(28.7, 1.9, 1.6, 1.15)
+const HAWKER := Rect2(40.5, -2.5, 20.0, 12.5)      # the open-air food court, past the East Wing
+const HAWKER_BUILD := Rect2(41.0, 1.0, 19.0, 8.6)   # (the stalls stand along the back)
 
 const FLOORS := {
 	"rooftop": {"name": "Rooftop", "rects": [Rect2(194.3, -2.7, 17.4, 12.2)], "entry": Vector3(195.2, 0, 3.0),
 		"portal": STAIRS_MAIN, "center": Vector3(203.0, 0, 3.2), "build": Rect2(196.5, -2.4, 15.0, 11.6), "roof": false},
-	"private_rooms": {"name": "Private Dining", "rects": [Rect2(220.0, 7.2, 15.2, 1.9), Rect2(222.3, -1.7, 5.4, 8.3),
-		Rect2(229.3, -1.7, 5.4, 8.3), Rect2(224.2, 6.4, 1.6, 1.0), Rect2(231.2, 6.4, 1.6, 1.0)],
-		"entry": Vector3(220.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(228.0, 0, 3.6), "roof": true},
-	"basement": {"name": "Wine Bar", "rects": [Rect2(243.8, -1.8, 14.4, 10.3)], "entry": Vector3(244.6, 0, 7.6),
-		"portal": STAIRS_MAIN, "center": Vector3(251.0, 0, 3.4), "roof": true},
-	"hawker": {"name": "Hawker Court", "rects": [Rect2(266.0, -1.0, 20.0, 10.5)], "entry": Vector3(266.8, 0, 4.0),
-		"portal": HAWKER_GATE, "center": Vector3(276.0, 0, 3.2), "build": Rect2(266.4, 0.6, 19.2, 8.7), "roof": false},
+	"private_rooms": {"name": "Private Dining", "rects": [Rect2(300.0, 7.2, 15.2, 1.9), Rect2(302.3, -1.7, 5.4, 8.3),
+		Rect2(309.3, -1.7, 5.4, 8.3), Rect2(304.2, 6.4, 1.6, 1.0), Rect2(311.2, 6.4, 1.6, 1.0)],
+		"entry": Vector3(300.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(308.0, 0, 3.6), "roof": true},
+	"basement": {"name": "Wine Bar", "rects": [Rect2(403.8, -1.8, 14.4, 10.3)], "entry": Vector3(404.6, 0, 7.6),
+		"portal": STAIRS_MAIN, "center": Vector3(411.0, 0, 3.4), "roof": true},
 }
-const LOUNGE_SPOTS := [Vector3(248.2, 0, 0.3), Vector3(249.6, 0, 0.3), Vector3(251.0, 0, 0.3), Vector3(252.4, 0, 0.3),
-	Vector3(253.8, 0, 0.3), Vector3(246.5, 0, 4.2), Vector3(247.5, 0, 5.0), Vector3(255.5, 0, 4.6)]
+const LOUNGE_SPOTS := [Vector3(408.2, 0, 0.3), Vector3(409.6, 0, 0.3), Vector3(411.0, 0, 0.3), Vector3(412.4, 0, 0.3),
+	Vector3(413.8, 0, 0.3), Vector3(406.5, 0, 4.2), Vector3(407.5, 0, 5.0), Vector3(415.5, 0, 4.6)]
 
 var game
 var grids := {}           # floor id -> NavGrid
@@ -63,7 +62,7 @@ func zone_of(p: Vector3) -> String:
 		return "main"
 	for id in FLOORS:
 		var c: Vector3 = FLOORS[id].center
-		if absf(p.x - c.x) < 12.0:
+		if absf(p.x - c.x) < 40.0:
 			return id
 	return "main"
 
@@ -113,6 +112,8 @@ func main_rects() -> Array:
 	if owned("east_wing"):
 		out.append(EAST_WING)
 		out.append(EAST_WING_DOOR)
+	if owned("hawker"):
+		out.append(HAWKER)
 	return out
 
 
@@ -125,16 +126,25 @@ func rebuild_navs(furniture: Array) -> void:
 
 
 # ------------------------------------------------------------------ building
+## Where furniture can go outside the main room: the cafe, the East Wing, the rooftop and the
+## hawker court (when owned).
+func build_rects() -> Array:
+	var out: Array = []
+	if owned("sidewalk_cafe"):
+		out.append(CAFE.grow(-0.25))
+	if owned("east_wing"):
+		out.append(EAST_WING.grow(-0.3))
+	if owned("hawker"):
+		out.append(HAWKER_BUILD)
+	for id in FLOORS:
+		if owned(id) and FLOORS[id].has("build"):
+			out.append(FLOORS[id].build)
+	return out
+
+
 ## Can furniture go in this rectangle (outside the main room)?
 func build_ok(r: Rect2) -> bool:
-	if owned("sidewalk_cafe") and CAFE.grow(-0.25).encloses(r):
-		return true
-	if owned("east_wing") and EAST_WING.grow(-0.3).encloses(r):
-		return true
-	for id in FLOORS:
-		if owned(id) and FLOORS[id].has("build") and FLOORS[id].build.encloses(r):
-			return true
-	return false
+	return build_rects().any(func(q): return q.encloses(r))
 
 
 ## Furniture in the private rooms is part of the rooms (can't be moved or sold).
@@ -239,7 +249,7 @@ func build(id: String) -> void:
 				chand.position = Vector3(r.get_center().x, 2.6, r.get_center().y)
 				chand.scale = Vector3.ONE * 0.7
 			_stairs_hut(root, FLOORS.private_rooms.entry)
-			_sign(root, tr("Private Dining"), Vector3(227.5, 2.4, 9.4), Color("ffe6a8"))
+			_sign(root, tr("Private Dining"), Vector3(307.5, 2.4, 9.4), Color("ffe6a8"))
 		"basement":
 			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), false)
 			var r: Rect2 = FLOORS.basement.rects[0]
@@ -249,19 +259,19 @@ func build(id: String) -> void:
 			_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), stone)
 			var bar: Node3D = Art.model("shared_bar_counter")
 			root.add_child(bar)
-			bar.position = Vector3(251.0, 0, -0.9)
+			bar.position = Vector3(411.0, 0, -0.9)
 			for i in 4:
 				var barrel: Node3D = Art.model("italian_wine_barrel")
 				root.add_child(barrel)
-				barrel.position = Vector3(257.0, 0, 0.0 + i * 1.8)
+				barrel.position = Vector3(417.0, 0, 0.0 + i * 1.8)
 			var rack: Node3D = Art.model("italian_wine_rack")
 			root.add_child(rack)
-			rack.position = Vector3(245.0, 0, -1.2)
-			for p in [Vector3(246.5, 0, 3.0), Vector3(255.5, 0, 3.4)]:
+			rack.position = Vector3(405.0, 0, -1.2)
+			for p in [Vector3(406.5, 0, 3.0), Vector3(415.5, 0, 3.4)]:
 				var chair: Node3D = Art.model("oldstyle_velvet_armchair")
 				root.add_child(chair)
 				chair.position = p
-			for p in [Vector3(247.0, 2.4, 2.0), Vector3(251.0, 2.4, 2.0), Vector3(255.0, 2.4, 2.0)]:
+			for p in [Vector3(407.0, 2.4, 2.0), Vector3(411.0, 2.4, 2.0), Vector3(415.0, 2.4, 2.0)]:
 				var l := OmniLight3D.new()
 				l.light_color = Color("ffb36b")
 				l.light_energy = 1.4
@@ -269,20 +279,24 @@ func build(id: String) -> void:
 				root.add_child(l)
 				l.position = p
 			_stairs_hut(root, FLOORS.basement.entry)
-			_sign(root, tr("Wine Bar"), Vector3(251.0, 2.6, -1.5), Color("ffd9a0"))
+			_sign(root, tr("Wine Bar"), Vector3(411.0, 2.6, -1.5), Color("ffd9a0"))
 		"hawker":
-			_floor_backdrop(root, FLOORS.hawker, Color("bfae92"), true)
-			var r: Rect2 = FLOORS.hawker.rects[0]
+			var r := HAWKER
+			_slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("bfae92"))
 			_fence_line(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y))
 			_fence_line(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y))
+			_fence_line(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
+			_fence_line(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, WALKWAY.position.y - 0.1))
+			_fence_line(root, Vector3(r.position.x, 0, WALKWAY.end.y + 0.1), Vector3(r.position.x, 0, r.end.y))
 			var names := ["Laksa", "Satay", "Kolo Mee"]
 			var cols := [Color("d9433a"), Color("2f8f5b"), Color("e0a028")]
 			for i in 3:
-				_stall(root, Vector3(270.0 + i * 6.0, 0, -0.3), tr(names[i]), cols[i])
+				_stall(root, Vector3(r.position.x + 4.5 + i * 5.5, 0, r.position.y + 1.2), tr(names[i]), cols[i])
 			for i in 5:
 				var x := r.position.x + 2.0 + i * 4.0
 				_bulb_string(root, Vector3(x, 3.0, r.position.y + 0.5), Vector3(x, 3.0, r.end.y - 0.5))
-			_sign(root, tr("Hawker Court"), Vector3(266.6, 2.6, 4.0), Color("fff1c9"))
+			_sign(root, tr("Hawker Court"), Vector3(r.position.x + 0.3, 2.6, WALKWAY.get_center().y), Color("fff1c9"))
+			_hide_props(r.grow(1.5))
 	_update_stairs()
 
 
@@ -339,22 +353,28 @@ func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) ->
 	for q in f.rects:
 		r = r.merge(q)
 	_slab(root, Vector3(r.get_center().x, 0, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
-	var below := Outfits._part(Outfits._box(120, 0.1, 90), Color("5d6a72") if open_air else Color("1b1714"),
-		Vector3(r.get_center().x, -14.0 if open_air else -0.3, r.get_center().y))
-	root.add_child(below)
+	var c := r.get_center()
 	if open_air:
-		# the tops of the neighbouring buildings, a few storeys down
+		# up on the roof: the street far below, and the neighbouring buildings around (whole
+		# buildings standing on the street, so nothing floats)
+		root.add_child(Outfits._part(Outfits._box(160, 0.1, 120), Color("6b7378"), Vector3(c.x, -14.0, c.y)))
+		root.add_child(Outfits._part(Outfits._box(160, 0.12, 7.0), Color("3d4246"), Vector3(c.x, -13.9, r.end.y + 9.0)))   # road
+		# the building you're standing on
+		root.add_child(Outfits._part(Outfits._box(r.size.x + 0.4, 13.9, r.size.y + 0.4), Color("d6c4ad"), Vector3(c.x, -7.0, c.y)))
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(r.position.x)
-		for i in 10:
-			var a := TAU * i / 10.0
-			var p := Vector3(r.get_center().x + cos(a) * rng.randf_range(16, 26), 0, r.get_center().y + sin(a) * rng.randf_range(13, 20))
-			var h := rng.randf_range(-9.0, -2.0)
-			var w := rng.randf_range(5, 9)
-			root.add_child(Outfits._part(Outfits._box(w, 0.4, rng.randf_range(5, 9)),
-				Color(0.55, 0.5, 0.47).lerp(Color("8a6f5a"), rng.randf()), Vector3(p.x, h, p.z)))
+		var spots := [Vector2(-22, -14), Vector2(-4, -17), Vector2(14, -16), Vector2(28, -6), Vector2(-28, -2), Vector2(26, 8),
+			Vector2(-24, 10), Vector2(-12, 24), Vector2(6, 25), Vector2(22, 24)]
+		for sp in spots:
+			var w := rng.randf_range(7, 11)
+			var d := rng.randf_range(7, 11)
+			var top := rng.randf_range(-6.0, -1.0) if sp.y < 0 else rng.randf_range(-11.0, -6.0)   # lower in front, so they don't hide the roof
+			var bcol := Color(0.62, 0.55, 0.5).lerp(Color("8a6f5a"), rng.randf())
+			root.add_child(Outfits._part(Outfits._box(w, top + 14.0, d), bcol, Vector3(c.x + sp.x, -14.0 + (top + 14.0) * 0.5, c.y + sp.y)))
+			root.add_child(Outfits._part(Outfits._box(w + 0.3, 0.3, d + 0.3), bcol.darkened(0.25), Vector3(c.x + sp.x, top, c.y + sp.y)))
 	else:
-		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(r.get_center().x, 2.2, r.position.y - 0.4))
+		root.add_child(Outfits._part(Outfits._box(r.size.x + 10.0, 0.1, r.size.y + 10.0), Color("1b1714"), Vector3(c.x, -0.3, c.y)))
+		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(c.x, 2.2, r.position.y - 0.4))
 		root.add_child(b)
 
 

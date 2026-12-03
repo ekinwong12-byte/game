@@ -1056,7 +1056,7 @@ ZH = {
     "a baker out back: sweets cook 30% faster, cakes sell better": "后面请一位面包师：甜点制作快 30%，蛋糕更好卖",
     "a back kitchen with 4 more stoves, passing plates through a hatch": "后厨再加 4 个炉灶，菜从传菜窗口递出",
     "an indoor annex next door for more tables": "隔壁的室内附楼，可以摆更多桌子",
-    "an open-air food court through a gate on the path: big groups come": "从小路的门进去的露天美食广场：会吸引大团体",
+    "an open-air food court past the East Wing: big groups come": "东翼旁边的露天美食广场：会吸引大团体",
     "two rooms upstairs for VIPs and bookings: they pay double": "楼上两间包厢，专供贵宾和预订客人：他们付双倍",
     "guests go down for a nightcap after dinner (needs the Wine Cellar)": "客人饭后会下楼喝一杯睡前酒（需要酒窖）",
     "tables on the roof: +15% tips at sunset": "屋顶上的座位：日落时小费 +15%",

@@ -268,7 +268,7 @@ const EXPANSIONS := [
 	{"id": "bakery", "name": "Bakery Room", "desc": "a baker out back: sweets cook 30% faster, cakes sell better", "cost": 5000, "level": 7, "free": true},
 	{"id": "kitchen_wing", "name": "Kitchen Wing", "desc": "a back kitchen with 4 more stoves, passing plates through a hatch", "cost": 9000, "level": 9, "free": true},
 	{"id": "east_wing", "name": "East Wing", "desc": "an indoor annex next door for more tables", "cost": 10000, "level": 10, "free": true},
-	{"id": "hawker", "name": "Hawker Court", "desc": "an open-air food court through a gate on the path: big groups come", "cost": 11000, "level": 11, "free": true},
+	{"id": "hawker", "name": "Hawker Court", "desc": "an open-air food court past the East Wing: big groups come", "cost": 11000, "level": 11, "free": true},
 	{"id": "private_rooms", "name": "Private Dining Rooms", "desc": "two rooms upstairs for VIPs and bookings: they pay double", "cost": 12000, "level": 12, "free": true},
 	{"id": "basement", "name": "Basement Wine Bar", "desc": "guests go down for a nightcap after dinner (needs the Wine Cellar)", "cost": 14000, "level": 13, "free": true, "needs_upgrade": "wine_cellar"},
 	{"id": "rooftop", "name": "Rooftop Dining", "desc": "tables on the roof: +15% tips at sunset", "cost": 20000, "level": 14, "free": true},

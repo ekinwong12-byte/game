@@ -453,8 +453,9 @@ the price a day; the Second Restaurant has none.
 - **Kitchen Wing** (level 9): a back kitchen with 4 more stoves. Wing chefs pass their plates
   through a hatch onto the pass.
 - **East Wing** (level 10): an indoor annex on the plot next door for more tables.
-- **Hawker Court** (level 11): an open-air food court through a gate on the path; big groups come
-  twice as often.
+- **Hawker Court** (level 11): an open-air food court past the East Wing, along the front path.
+  It's self-service: guests order at the stalls, which cook, serve and clear the tables
+  themselves (no waiters or kitchen needed). Big groups come twice as often.
 - **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
   booked parties; they pay double but lose patience 20% faster.
 - **Basement Wine Bar** (level 13, needs the Wine Cellar): after 18:00 about a third of parties go
@@ -462,9 +463,11 @@ the price a day; the Second Restaurant has none.
 - **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00.
 - **Second Restaurant** (level 16): across the street; sends money every evening.
 
-The rooftop, private rooms, wine bar and hawker court are separate floors: guests and waiters
-take the stairs inside the door (or the gate on the path), and the **Floors** button (top right)
-moves the camera between them. Open-air areas are wet in the rain (guests lose patience faster).
+The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the restaurant, and
+the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit them. The
+rooftop, private rooms and wine bar are separate floors: guests and waiters take the stairs inside
+the door, and the **Floors** button (top right) moves the camera between them. Build mode works in
+every area with room for tables. Open-air areas are wet in the rain (guests lose patience faster).
 
 Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
 60% of the bill. On a 20-day play test tips came to about 33-40% of food sales.

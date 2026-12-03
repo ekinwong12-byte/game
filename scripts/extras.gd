@@ -8,7 +8,7 @@ extends Node
 
 const WING_X := [1.6, 4.1, 6.6, 9.1]     # Kitchen Wing stoves, in a room behind the kitchen
 const WING_Z := -14.2
-const HATCH_Z := -10.75                 # wing cooks pass plates through a hatch in the wall
+const HATCH_Z := -11.35                 # wing cooks pass plates through a hatch in the wall
 const CAR_PARK := Rect2(13.0, -15.6, 18.0, 4.8)
 const BAKERY := Rect2(-9.6, -14.8, 8.4, 4.5)
 const WING := Rect2(0.2, -15.6, 10.6, 5.3)
@@ -430,6 +430,11 @@ func build(id: String) -> void:
 			_sign(root, tr("Kitchen Wing"), Vector3(WING.get_center().x, 2.6, WING.end.y), Color("fff1c9"))
 			for x in WING_X:
 				_box(root, Vector3(0.9, 0.05, 0.4), Color("2f2a26"), Vector3(x, 1.6, -10.15))   # serving hatches
+				var stove: Node3D = game.make_model("stove_multi")                              # a stove per wing cook
+				root.add_child(stove)
+				stove.position = Vector3(x, 0, WING_Z)
+			_box(root, Vector3(WING.size.x - 0.6, 0.9, 0.6), Color("b9bec6"), Vector3(WING.get_center().x, 0.45, -10.65))   # pass-through counter
+			_box(root, Vector3(WING.size.x - 0.6, 0.06, 0.7), Color("e6e8ec"), Vector3(WING.get_center().x, 0.93, -10.65))
 			_hide_props(WING.grow(0.6))
 		"franchise":
 			_sign(root, tr("%s 2") % game.shown_name(), Vector3(-2.0, 4.6, 25.3), Color("ffd34d"))

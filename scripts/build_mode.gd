@@ -296,11 +296,9 @@ func start_ghost(id: String, rot := 0) -> void:
 
 ## Snaps to the half-metre grid, stepping back inward if rounding pushed it over an edge.
 func _snap_inside(p: Vector3, fp: Vector2) -> Vector3:
-	var lo := _clamp_to_room(Vector3(-INF, 0, -INF), fp)
-	var hi := _clamp_to_room(Vector3(INF, 0, INF), fp)
-	if p.x < game.min_x - 0.2 and game.terrace_owned():
-		lo = _clamp_to_room(Vector3(-INF, 0, -INF), fp)
-		hi = _clamp_to_room(Vector3(game.min_x - 1.0, 0, INF), fp)
+	var area := _area_for(p)
+	var lo := _clamp_in(area, Vector3(-INF, 0, -INF), fp)
+	var hi := _clamp_in(area, Vector3(INF, 0, INF), fp)
 	var x := _snap(p.x, fp.x)
 	var z := _snap(p.z, fp.y)
 	while x > hi.x + 0.001:
@@ -340,17 +338,31 @@ func _wall_pos(p: Vector3) -> Vector3:
 	return game.wall_snap(p, it.size).pos if it.kind == "wall" else p
 
 
-## Keeps the item's footprint inside the dining room (or the terrace), so an item dropped
-## near an edge slides in rather than turning red.
+## Keeps the item's footprint inside the area it's over (the dining room, the terrace, the
+## Sidewalk Cafe, East Wing, Rooftop or Hawker Court), so an item dropped near an edge slides in
+## rather than turning red.
 func _clamp_to_room(p: Vector3, fp: Vector2) -> Vector3:
-	var x0: float = game.min_x + 0.3 + fp.x * 0.5
-	var x1: float = 11.7 - fp.x * 0.5
-	var z0: float = game.DINING_Z.x + fp.y * 0.5
-	var z1: float = game.DINING_Z.y - fp.y * 0.5
-	if game.terrace_owned() and p.x < game.min_x - 0.2:
-		x0 = game.TERRACE_MIN_X + 0.3 + fp.x * 0.5
-		x1 = game.min_x - 0.4 - fp.x * 0.5
-		z0 = game.DINING_Z.x - 1.0 + fp.y * 0.5
+	return _clamp_in(_area_for(p), p, fp)
+
+
+## The build area under (or nearest to) a ground point.
+func _area_for(p: Vector3) -> Rect2:
+	var best: Rect2
+	var best_d := INF
+	for r in game.build_areas():
+		var q := Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.z, r.position.y, r.end.y))
+		var d := q.distance_to(Vector2(p.x, p.z))
+		if d < best_d:
+			best_d = d
+			best = r
+	return best
+
+
+func _clamp_in(r: Rect2, p: Vector3, fp: Vector2) -> Vector3:
+	var x0: float = r.position.x + fp.x * 0.5
+	var x1: float = r.end.x - fp.x * 0.5
+	var z0: float = r.position.y + fp.y * 0.5
+	var z1: float = r.end.y - fp.y * 0.5
 	return Vector3(clampf(p.x, x0, maxf(x0, x1)), 0, clampf(p.z, z0, maxf(z0, z1)))
 
 
@@ -447,9 +459,7 @@ func _build_grid() -> void:
 	if _grid_mat == null:
 		_grid_mat = ShaderMaterial.new()
 		_grid_mat.shader = load("res://shaders/build_grid.gdshader")
-	var areas: Array = [Rect2(game.min_x + 0.3, game.DINING_Z.x, 11.7 - (game.min_x + 0.3), game.DINING_Z.y - game.DINING_Z.x)]
-	if game.terrace_owned():
-		areas.append(Rect2(game.TERRACE_MIN_X + 0.3, game.DINING_Z.x - 1.0, game.min_x - 0.4 - (game.TERRACE_MIN_X + 0.3), game.DINING_Z.y - game.DINING_Z.x + 1.0))
+	var areas: Array = game.build_areas()
 	for r in areas:
 		var mi := MeshInstance3D.new()
 		var pm := PlaneMesh.new()

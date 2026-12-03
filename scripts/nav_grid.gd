@@ -5,7 +5,7 @@ extends RefCounted
 
 const CELL := 0.5
 const ORIGIN := Vector2(-40.0, -3.8)       # the main grid: world x, z of cell (0, 0)
-const SIZE := Vector2i(148, 29)            # covers x -40..34 (room, terrace, front path, east plot), z -3.8..10.7
+const SIZE := Vector2i(204, 29)            # covers x -40..62 (room, terrace, front path, east plot), z -3.8..10.7
 const Z_MAX := 10.1
 
 var astar := AStarGrid2D.new()
