@@ -25,8 +25,20 @@ const FLOORS := {
 	"basement": {"name": "Wine Bar", "rects": [Rect2(403.8, -1.8, 14.4, 10.3)], "entry": Vector3(404.6, 0, 7.6),
 		"portal": STAIRS_MAIN, "center": Vector3(411.0, 0, 3.4), "roof": true},
 }
-const LOUNGE_SPOTS := [Vector3(408.2, 0, 0.3), Vector3(409.6, 0, 0.3), Vector3(411.0, 0, 0.3), Vector3(412.4, 0, 0.3),
-	Vector3(413.8, 0, 0.3), Vector3(406.5, 0, 4.2), Vector3(407.5, 0, 5.0), Vector3(415.5, 0, 4.6)]
+## Wine Bar seats for a nightcap: bar stools along the counter, and armchairs in two lounges.
+## pos = the seat, face = the way the guest looks, h = seat height, stand = where they walk to,
+## glass = where their wine goes.
+static func _lounge_spots() -> Array:
+	var out := []
+	for x in [408.6, 409.6, 410.6, 411.4, 412.4, 413.4]:
+		out.append({"pos": Vector3(x, 0, 0.6), "face": PI, "h": 0.8, "stand": Vector3(x, 0, 1.2), "glass": Vector3(x, 1.1, -0.15)})
+	for cx in [407.0, 415.0]:
+		for a in [[Vector3(-1.3, 0, 0), PI / 2], [Vector3(1.3, 0, 0), -PI / 2], [Vector3(0, 0, -1.3), 0.0]]:
+			var p: Vector3 = Vector3(cx, 0, 4.6) + a[0]
+			var f := Vector3(sin(a[1]), 0, cos(a[1]))
+			out.append({"pos": p, "face": a[1], "h": 0.55, "stand": p + f * 0.7, "glass": Vector3(cx, 0.45, 4.6) - f * 0.25, "chair": true})
+	return out
+static var LOUNGE_SPOTS := _lounge_spots()
 
 var game
 var grids := {}           # floor id -> NavGrid
@@ -203,6 +215,7 @@ func build(id: String) -> void:
 	var root := Node3D.new()
 	game.add_child(root)
 	_nodes[id] = [root]
+	game.style_area = id
 	match id:
 		"sidewalk_cafe":
 			game.style_floor(root, CAFE)   # the dining floor carried outside
@@ -229,7 +242,9 @@ func build(id: String) -> void:
 		"rooftop":
 			_floor_backdrop(root, FLOORS.rooftop, Color("9c8b78"), true)
 			for r in FLOORS.rooftop.rects:
+				game.style_floor(root, r)
 				_parapet(root, r)
+				_sky_lounge(root, r)
 			_stairs_hut(root, FLOORS.rooftop.entry)
 			var lights := Node3D.new()
 			root.add_child(lights)
@@ -263,29 +278,9 @@ func build(id: String) -> void:
 			game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.position.x, 0, r.position.y), 0.7)
 			game.style_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), 0.7)
 			_pillars(root, [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)], 0.7)
-			var bar: Node3D = Art.model("shared_bar_counter")
-			root.add_child(bar)
-			bar.position = Vector3(411.0, 0, -0.9)
-			for i in 4:
-				var barrel: Node3D = Art.model("italian_wine_barrel")
-				root.add_child(barrel)
-				barrel.position = Vector3(417.0, 0, 0.0 + i * 1.8)
-			var rack: Node3D = Art.model("italian_wine_rack")
-			root.add_child(rack)
-			rack.position = Vector3(405.0, 0, -1.2)
-			for p in [Vector3(406.5, 0, 3.0), Vector3(415.5, 0, 3.4)]:
-				var chair: Node3D = Art.model("oldstyle_velvet_armchair")
-				root.add_child(chair)
-				chair.position = p
-			for p in [Vector3(407.0, 2.4, 2.0), Vector3(411.0, 2.4, 2.0), Vector3(415.0, 2.4, 2.0)]:
-				var l := OmniLight3D.new()
-				l.light_color = Color("ffb36b")
-				l.light_energy = 1.4
-				l.omni_range = 5.5
-				root.add_child(l)
-				l.position = p
+			_wine_bar(root)
 			_stairs_hut(root, FLOORS.basement.entry)
-			_sign(root, tr("Wine Bar"), Vector3(411.0, 2.6, -1.5), Color("ffd9a0"))
+			_sign(root, tr("Wine Bar"), Vector3(411.0, 2.55, -1.3), Color("ffd9a0"))
 		"hawker":
 			var r := HAWKER
 			var tiles := _slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("bfae92"))
@@ -304,6 +299,7 @@ func build(id: String) -> void:
 				_bulb_string(root, Vector3(x, 3.0, r.position.y + 0.5), Vector3(x, 3.0, r.end.y - 0.5))
 			_sign(root, tr("Hawker Court"), Vector3(r.position.x + 0.3, 2.6, WALKWAY.get_center().y), Color("fff1c9"))
 			_hide_props(r.grow(1.5))
+	game.style_area = "main"
 	_update_stairs()
 
 
@@ -355,6 +351,68 @@ func _parapet(root: Node3D, r: Rect2) -> void:
 
 ## The floor, plus what's around it: the street far below for open-air floors, darkness for
 ## indoor ones.
+## The Wine Bar: a counter with stools and a bartender, a back-bar of bottles, wine racks and
+## barrels, two armchair lounges on rugs, a grand piano and warm low lights.
+func _wine_bar(root: Node3D) -> void:
+	for x in [409.0, 411.0, 413.0]:
+		_model(root, "shared_bar_counter", Vector3(x, 0, -0.4), 0.0)
+	# back-bar shelves full of bottles
+	var wood := Color("4a2c1c")
+	root.add_child(Outfits._part(Outfits._box(6.2, 2.0, 0.35), wood, Vector3(411.0, 1.0, -1.42)))
+	var bottle_cols := [Color("5a1020"), Color("2f4a22"), Color("7a1830"), Color("c9a85a"), Color("3a2a50")]
+	for row in 3:
+		root.add_child(Outfits._part(Outfits._box(6.0, 0.05, 0.3), wood.lightened(0.15), Vector3(411.0, 0.85 + row * 0.42, -1.3)))
+		for k in 16:
+			var b := Outfits._part(CylinderMesh.new(), bottle_cols[(k * 3 + row) % bottle_cols.size()], Vector3(408.2 + k * 0.37, 1.0 + row * 0.42, -1.3))
+			(b.mesh as CylinderMesh).top_radius = 0.05
+			(b.mesh as CylinderMesh).bottom_radius = 0.06
+			(b.mesh as CylinderMesh).height = 0.28
+			root.add_child(b)
+	for x in [405.4, 416.6]:
+		_model(root, "italian_wine_rack", Vector3(x, 0, -1.3), 0.0)
+	for z in [0.6, 1.8]:
+		_model(root, "italian_wine_barrel", Vector3(417.4, 0, z), 0.0)
+		_model(root, "italian_wine_barrel", Vector3(404.6, 0, z), 0.0)
+	_model(root, "italian_wine_barrel", Vector3(417.4, 0, 7.6), 0.0)
+	for s in LOUNGE_SPOTS:
+		if s.has("chair"):
+			_model(root, "oldstyle_velvet_armchair", s.pos, s.face)
+		else:
+			_model(root, "shared_bar_stool", s.pos, 0.0)
+	for cx in [407.0, 415.0]:
+		var rug := _model(root, "oldstyle_persian_rug", Vector3(cx, 0.01, 4.9), 0.0)
+		rug.scale = Vector3(1.05, 1.0, 1.0)
+		root.add_child(Outfits._part(Outfits._box(0.9, 0.45, 0.9), wood, Vector3(cx, 0.225, 4.6)))     # low table
+		root.add_child(Outfits._part(Outfits._box(0.08, 0.14, 0.08), Color("fff1c9"), Vector3(cx + 0.25, 0.52, 4.45)))   # candle
+		var c := OmniLight3D.new()
+		c.light_color = Color("ffb35c")
+		c.light_energy = 0.9
+		c.omni_range = 3.2
+		root.add_child(c)
+		c.position = Vector3(cx, 1.0, 4.6)
+	_model(root, "oldstyle_grand_piano", Vector3(411.0, 0, 6.3), PI)
+	# warm pendant lights over the bar and the lounges
+	for p in [Vector3(409.0, 2.3, 0.2), Vector3(413.0, 2.3, 0.2), Vector3(407.0, 2.4, 4.6), Vector3(415.0, 2.4, 4.6), Vector3(411.0, 2.4, 5.0)]:
+		root.add_child(Outfits._part(SphereMesh.new(), Color("ffcf8a"), p, Vector3.ZERO, Vector3.ONE * 0.28))
+		root.add_child(Outfits._part(Outfits._box(0.02, 0.6, 0.02), Color("222222"), p + Vector3(0, 0.4, 0)))
+		var l := OmniLight3D.new()
+		l.light_color = Color("ffb36b")
+		l.light_energy = 1.2
+		l.omni_range = 5.0
+		root.add_child(l)
+		l.position = p + Vector3(0, -0.3, 0)
+	if game.extras:
+		game.extras._person("wine_bartender", "waitstaff", Vector3(411.0, 0, -1.0), 0.0)
+
+
+func _model(root: Node3D, id: String, at: Vector3, yaw: float) -> Node3D:
+	var m: Node3D = Art.model(id)
+	root.add_child(m)
+	m.position = at
+	m.rotation.y = yaw
+	return m
+
+
 ## Hawker-centre floor: big terracotta and cream tiles with grout lines (world-space, 1 m).
 func _hawker_tiles() -> ShaderMaterial:
 	var sh := Shader.new()
@@ -407,30 +465,196 @@ func _lamp(root: Node3D, at: Vector3) -> void:
 func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
 	var r := _merged(f.rects)
 	# indoors the rooms get the restaurant's own floor on top; this is just the edge around it
-	_slab(root, Vector3(r.get_center().x, 0.0 if open_air else -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
+	_slab(root, Vector3(r.get_center().x, -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
 	var c := r.get_center()
 	if open_air:
-		# up on the roof: the street far below, and the neighbouring buildings around (whole
-		# buildings standing on the street, so nothing floats)
-		root.add_child(Outfits._part(Outfits._box(160, 0.1, 120), Color("6b7378"), Vector3(c.x, -14.0, c.y)))
-		root.add_child(Outfits._part(Outfits._box(160, 0.12, 7.0), Color("3d4246"), Vector3(c.x, -13.9, r.end.y + 9.0)))   # road
-		# the building you're standing on
-		root.add_child(Outfits._part(Outfits._box(r.size.x + 0.4, 13.9, r.size.y + 0.4), Color("d6c4ad"), Vector3(c.x, -7.0, c.y)))
-		var rng := RandomNumberGenerator.new()
-		rng.seed = int(r.position.x)
-		var spots := [Vector2(-22, -14), Vector2(-4, -17), Vector2(14, -16), Vector2(28, -6), Vector2(-28, -2), Vector2(26, 8),
-			Vector2(-24, 10), Vector2(-12, 24), Vector2(6, 25), Vector2(22, 24)]
-		for sp in spots:
-			var w := rng.randf_range(7, 11)
-			var d := rng.randf_range(7, 11)
-			var top := rng.randf_range(-6.0, -1.0) if sp.y < 0 else rng.randf_range(-11.0, -6.0)   # lower in front, so they don't hide the roof
-			var bcol := Color(0.62, 0.55, 0.5).lerp(Color("8a6f5a"), rng.randf())
-			root.add_child(Outfits._part(Outfits._box(w, top + 14.0, d), bcol, Vector3(c.x + sp.x, -14.0 + (top + 14.0) * 0.5, c.y + sp.y)))
-			root.add_child(Outfits._part(Outfits._box(w + 0.3, 0.3, d + 0.3), bcol.darkened(0.25), Vector3(c.x + sp.x, top, c.y + sp.y)))
+		_sky_city(root, r)
 	else:
 		root.add_child(Outfits._part(Outfits._box(r.size.x + 10.0, 0.1, r.size.y + 10.0), Color("1b1714"), Vector3(c.x, -0.5, c.y)))
 		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(c.x, 2.2, r.position.y - 0.4))
 		root.add_child(b)
+
+
+# ------------------------------------------------------------------ the sky lounge
+const _CLOUD_SEA := """shader_type spatial;
+render_mode cull_disabled, depth_draw_never;
+// a slow sea of clouds far below the rooftop
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float n(vec2 p) {
+	vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y);
+}
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz * 0.045 + vec2(TIME * 0.012, TIME * 0.004);
+	float v = n(p) * 0.5 + n(p * 2.1 + 3.7) * 0.25 + n(p * 4.3 - 1.3) * 0.125;
+	float a = smoothstep(0.32, 0.7, v);
+	ALBEDO = mix(vec3(0.82, 0.86, 0.93), vec3(1.0), smoothstep(0.5, 0.85, v));
+	ROUGHNESS = 1.0;
+	ALPHA = a * 0.92;
+}
+"""
+const _TOWER := """shader_type spatial;
+// glass-and-concrete towers with rows of windows; some windows stay lit into the night
+uniform vec3 base_col : source_color = vec3(0.45, 0.48, 0.55);
+uniform float seed = 1.0;
+varying vec3 wp;
+varying vec3 wn;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23)) + seed) * 43758.5); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = abs(NORMAL); }
+void fragment() {
+	vec2 q = wn.x > 0.5 ? wp.zy : wp.xy;
+	if (wn.y > 0.5) { ALBEDO = base_col * 0.7; ROUGHNESS = 0.9; }
+	else {
+		vec2 cell = floor(q / vec2(1.2, 1.6));
+		vec2 f = fract(q / vec2(1.2, 1.6));
+		float win = step(0.18, f.x) * step(f.x, 0.82) * step(0.2, f.y) * step(f.y, 0.8);
+		float lit = step(0.55, h(cell));
+		ALBEDO = mix(base_col, vec3(0.16, 0.2, 0.28), win);
+		METALLIC = win * 0.4;
+		ROUGHNESS = mix(0.85, 0.15, win);
+		EMISSION = vec3(1.0, 0.82, 0.5) * win * lit * 0.9;
+	}
+}
+"""
+
+var _clouds: Array = []        # drifting puffs around the rooftop
+var _beacons: Array = []       # red aircraft lights on the towers
+var _sky_t := 0.0
+var _tower_shader: Shader
+
+
+## Far below the roof: a sea of clouds, the street just showing through, and towers around with
+## lit windows; puffy clouds drift past at eye level.
+func _sky_city(root: Node3D, r: Rect2) -> void:
+	var c := r.get_center()
+	_clouds.clear()
+	_beacons.clear()
+	root.add_child(Outfits._part(Outfits._box(300, 0.1, 260), Color("4f5a63"), Vector3(c.x, -60.0, c.y)))   # the street, far down
+	var sea := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(300, 260)
+	sea.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = Shader.new()
+	sm.shader.code = _CLOUD_SEA
+	sea.material_override = sm
+	sea.position = Vector3(c.x, -9.0, c.y)
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(sea)
+	# the tower you're standing on
+	_tower(root, Vector3(c.x, 0, c.y), Vector2(r.size.x + 0.4, r.size.y + 0.4), -0.05, Color("b9b2a8"), 0.0, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(r.position.x)
+	var spots := [Vector2(-30, -26), Vector2(-8, -32), Vector2(16, -30), Vector2(36, -18), Vector2(-40, -6), Vector2(40, 6),
+		Vector2(-36, 16), Vector2(-16, 34), Vector2(10, 36), Vector2(34, 30), Vector2(-52, -30), Vector2(54, -30)]
+	var cols := [Color("6d7a8a"), Color("8a8f99"), Color("5c6b7d"), Color("9a8f86"), Color("4e5a6b")]
+	for k in spots.size():
+		var sp: Vector2 = spots[k]
+		var behind := sp.y < 0
+		# behind the roof they can rise above it; in front they stay low so the roof stays in view
+		var top := rng.randf_range(2.0, 16.0) if behind else rng.randf_range(-12.0, -5.0)
+		_tower(root, Vector3(c.x + sp.x, 0, c.y + sp.y), Vector2(rng.randf_range(7, 12), rng.randf_range(7, 12)), top,
+			cols[k % cols.size()], float(k) * 1.7, behind and top > 6.0)
+	# puffy clouds drifting past
+	for k in 9:
+		var cl := Node3D.new()
+		root.add_child(cl)
+		var ang := float(k) / 9.0 * TAU
+		cl.position = Vector3(c.x + cos(ang) * rng.randf_range(16, 30), rng.randf_range(-5.0, 3.0), c.y + sin(ang) * rng.randf_range(14, 26))
+		for b in rng.randi_range(4, 7):
+			var puff := Outfits._part(SphereMesh.new(), Color(1, 1, 1), Vector3(rng.randf_range(-2.2, 2.2), rng.randf_range(-0.3, 0.6), rng.randf_range(-1.0, 1.0)),
+				Vector3.ZERO, Vector3.ONE * rng.randf_range(1.6, 3.0))
+			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			cl.add_child(puff)
+		_clouds.append({"node": cl, "speed": rng.randf_range(0.25, 0.6), "x0": c.x})
+
+
+func _tower(root: Node3D, at: Vector3, size: Vector2, top: float, col: Color, seed: float, beacon: bool) -> void:
+	var height := top + 60.0
+	var m := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(size.x, height, size.y)
+	m.mesh = bm
+	if _tower_shader == null:
+		_tower_shader = Shader.new()
+		_tower_shader.code = _TOWER
+	var sm := ShaderMaterial.new()
+	sm.shader = _tower_shader
+	sm.set_shader_parameter("base_col", col)
+	sm.set_shader_parameter("seed", seed)
+	m.material_override = sm
+	m.position = Vector3(at.x, -60.0 + height * 0.5, at.z)
+	root.add_child(m)
+	if top < -0.1 or beacon:
+		root.add_child(Outfits._part(Outfits._box(size.x + 0.3, 0.35, size.y + 0.3), col.darkened(0.3), Vector3(at.x, top, at.z)))
+	if beacon:
+		root.add_child(Outfits._part(Outfits._box(0.15, 4.0, 0.15), Color("3a3a3a"), Vector3(at.x, top + 2.0, at.z)))
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color("ff2a2a")
+		mat.emission_enabled = true
+		mat.emission = Color("ff2a2a")
+		mat.emission_energy_multiplier = 3.0
+		var b := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.25
+		sp.height = 0.5
+		sp.material = mat
+		b.mesh = sp
+		b.position = Vector3(at.x, top + 4.1, at.z)
+		root.add_child(b)
+		_beacons.append(b)
+
+
+## The rooftop itself: glass railing on the parapet, palms in planters at the corners, a bar
+## cart, festoon lights (built by the caller) and a glowing sign.
+func _sky_lounge(root: Node3D, r: Rect2) -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.75, 0.9, 1.0, 0.25)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.3
+	glass.roughness = 0.05
+	for seg in [[Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y)],
+			[Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y)],
+			[Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)]]:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var d := b - a
+		var len := maxf(absf(d.x), absf(d.z))
+		var size := Vector3(len, 0.7, 0.06) if absf(d.x) > absf(d.z) else Vector3(0.06, 0.7, len)
+		var g := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = size
+		g.mesh = bm
+		g.material_override = glass
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g.position = (a + b) * 0.5 + Vector3(0, 1.25, 0)
+		root.add_child(g)
+		root.add_child(Outfits._part(Outfits._box(size.x + 0.04 if size.x > 1 else 0.1, 0.05, size.z + 0.04 if size.z > 1 else 0.1), Color("d9d9d9"), (a + b) * 0.5 + Vector3(0, 1.62, 0), Vector3.ZERO, Vector3.ONE, true))
+	for p in [Vector3(r.end.x - 0.6, 0, r.position.y + 0.3), Vector3(r.end.x - 0.6, 0, r.end.y - 0.4), Vector3(r.position.x + 0.6, 0, r.end.y - 0.4)]:
+		var palm: Node3D = Art.model("italian_olive_tree")
+		root.add_child(palm)
+		palm.position = p
+		palm.scale = Vector3.ONE * 0.8
+	_sign(root, tr("Rooftop"), Vector3(r.get_center().x, 2.9, r.position.y - 0.1), Color("7fe7ff"))
+
+
+func _process(delta: float) -> void:
+	if _clouds.is_empty() or current != "rooftop":
+		return
+	_sky_t += delta
+	for cl in _clouds:
+		var n: Node3D = cl.node
+		if not is_instance_valid(n):
+			continue
+		n.position.x += cl.speed * delta
+		if n.position.x > cl.x0 + 34.0:
+			n.position.x = cl.x0 - 34.0
+	var on := fmod(_sky_t, 1.6) < 0.5
+	for b in _beacons:
+		if is_instance_valid(b):
+			b.visible = on
 
 
 func _stairs_hut(root: Node3D, at: Vector3) -> void:

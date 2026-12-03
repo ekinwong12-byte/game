@@ -23,6 +23,7 @@ var _bob := 0.0
 var from_x := 34.0        # where on the sidewalk this guest came from (and will leave to)
 var takeaway := false     # ordering at the takeaway window (Dining.try_takeaway)
 var _lounge := -1         # Basement Wine Bar spot while having a nightcap
+var _glass: Node3D
 
 
 func begin(g, p: Party, i: int, entry: Dictionary) -> void:
@@ -115,10 +116,20 @@ func _on_arrived() -> void:
 			state = "wants_order"
 			order_now()
 		"to_lounge":
+			# take the stool or armchair; the bartender pours a glass
 			state = "lounging"
 			_timer = randf_range(14.0, 24.0)
-			rotation.y = PI
-			set_pose("Interact")
+			var s: Dictionary = Zones.LOUNGE_SPOTS[_lounge] if _lounge >= 0 else {}
+			if s.is_empty():
+				return
+			_sit_at(s.pos, s.face, s.h, 0.05, false)
+			_glass = Node3D.new()
+			game.add_child(_glass)
+			_glass.position = s.glass
+			_glass.add_child(Outfits._part(Outfits._box(0.03, 0.1, 0.03), Color("e8eef2"), Vector3(0, 0.05, 0)))
+			_glass.add_child(Outfits._part(Outfits._box(0.1, 0.1, 0.1), Color("7a1426"), Vector3(0, 0.15, 0)))
+			if randf() < 0.4:
+				react("heart")
 		"leave":
 			game.customer_gone(self)
 			queue_free()
@@ -151,16 +162,7 @@ const SIT_FLOOR_HIPS := Vector2(0.12, 0.08)
 
 
 func _sit() -> void:
-	rotation.y = seat.facing
-	var floor_seat: bool = seat.get("floor", false)
-	set_pose("Sit_Floor_Idle" if floor_seat else "Sit_Chair_Idle")
-	# place the character so their hips land on the middle of this seat
-	var k: float = model.scale.x if model else 1.0
-	var hips: Vector2 = SIT_FLOOR_HIPS if floor_seat else SIT_CHAIR_HIPS
-	var fwd := Vector3(sin(seat.facing), 0, cos(seat.facing))   # towards the table
-	var target: Vector3 = seat.pos + fwd * float(seat.get("seat_c", 0.05))
-	position = target - fwd * hips.x * k
-	position.y = float(seat.get("seat_h", 0.5)) + 0.04 - hips.y * k
+	_sit_at(seat.pos, seat.facing, float(seat.get("seat_h", 0.5)), float(seat.get("seat_c", 0.05)), seat.get("floor", false))
 	state = "ordering"
 	_timer = randf_range(0.3, 0.6)   # a quick look at the menu; they keep reading while the waiter comes
 	if randf() < 0.35:
@@ -296,14 +298,28 @@ func nightcap() -> bool:
 			state = "to_lounge"
 			var from: Vector3 = seat.approach if not seat.is_empty() else position
 			var pts: Array = [from] if not seat.is_empty() else []
-			pts.append_array(game.route(from, Zones.LOUNGE_SPOTS[i]))
+			pts.append_array(game.route(from, Zones.LOUNGE_SPOTS[i].stand))
 			seat = {}
 			walk(pts)
 			return true
 	return false
 
 
+## Sits down on the seat at pos, looking along facing, hips landing on the middle of it.
+func _sit_at(pos: Vector3, facing: float, h: float, c: float, floor_seat: bool) -> void:
+	rotation.y = facing
+	set_pose("Sit_Floor_Idle" if floor_seat else "Sit_Chair_Idle")
+	var k: float = model.scale.x if model else 1.0
+	var hips: Vector2 = SIT_FLOOR_HIPS if floor_seat else SIT_CHAIR_HIPS
+	var fwd := Vector3(sin(facing), 0, cos(facing))   # towards the table
+	position = pos + fwd * c - fwd * hips.x * k
+	position.y = h + 0.04 - hips.y * k
+
+
 func _end_lounge() -> void:
+	if is_instance_valid(_glass):
+		_glass.queue_free()
+	_glass = null
 	if _lounge >= 0 and game.zones.lounge_used.get(_lounge) == self:
 		game.zones.lounge_used.erase(_lounge)
 	_lounge = -1

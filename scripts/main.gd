@@ -133,6 +133,14 @@ var camera: CameraRig
 var room_root: Node3D
 var wall_mat: ShaderMaterial
 var floor_mat: ShaderMaterial
+## Each area can have its own wall and floor finish (Build > Walls & Floors). "main" is the
+## dining room (wall_style / floor_style); the others follow it until given their own.
+const STYLE_AREAS := {"main": "Dining Room", "east_wing": "East Wing", "kitchen_wing": "Kitchen Wing", "bakery": "Bakery Room",
+	"private_rooms": "Private Dining", "basement": "Wine Bar", "rooftop": "Rooftop Dining", "sidewalk_cafe": "Sidewalk Cafe"}
+const FLOOR_ONLY_AREAS := ["rooftop", "sidewalk_cafe"]
+var area_styles := {}          # area -> {"walls": style, "floors": style}
+var _area_mats := {}           # area -> [wall material, floor material]
+var style_area := "main"       # the area being built right now (style_wall / style_floor use its finish)
 var upgrade_nodes := {}
 var _awning_style := ""
 var _glows: Array = []
@@ -539,12 +547,70 @@ func _room_wall(model_name: String, pos: Vector3, rot_y: float) -> void:
 
 
 func _style_wall_meshes(n: Node3D) -> void:
+	var mat := area_mat(style_area, "walls")
 	var base_mat: BaseMaterial3D
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		base_mat = mi.get_active_material(0) as BaseMaterial3D
 		if base_mat and base_mat.albedo_texture:
-			wall_mat.set_shader_parameter("albedo_tex", base_mat.albedo_texture)
-		mi.material_override = wall_mat
+			mat.set_shader_parameter("albedo_tex", base_mat.albedo_texture)
+		mi.material_override = mat
+
+
+## The finish of an area's walls or floors (kind "walls" / "floors").
+func area_style(area: String, kind: String) -> String:
+	if area == "main" or not area_styles.get(area, {}).has(kind):
+		return wall_style if kind == "walls" else floor_style
+	return area_styles[area][kind]
+
+
+func area_mat(area: String, kind: String) -> ShaderMaterial:
+	if area == "main":
+		return wall_mat if kind == "walls" else floor_mat
+	if not _area_mats.has(area):
+		var w := ShaderMaterial.new()
+		w.shader = wall_mat.shader
+		var f := ShaderMaterial.new()
+		f.shader = floor_mat.shader
+		_area_mats[area] = [w, f]
+		_style_mats(w, f, area_style(area, "walls"), area_style(area, "floors"))
+	return _area_mats[area][0 if kind == "walls" else 1]
+
+
+## Which area a point is in, for styling (the camera's focus picks the area in Build).
+func style_area_at(p: Vector3) -> String:
+	var z: String = zones.zone_of(p)
+	if z != "main":
+		return z if STYLE_AREAS.has(z) else "main"
+	var v := Vector2(p.x, p.z)
+	if "east_wing" in expansions and Zones.EAST_WING.grow(1.0).has_point(v):
+		return "east_wing"
+	if "sidewalk_cafe" in expansions and Zones.CAFE.grow(0.5).has_point(v):
+		return "sidewalk_cafe"
+	if "kitchen_wing" in expansions and Extras.WING.grow(0.5).has_point(v):
+		return "kitchen_wing"
+	if "bakery" in expansions and extras.bakery_rect().grow(0.5).has_point(v):
+		return "bakery"
+	return "main"
+
+
+## Build > Walls & Floors: shows the area being styled.
+func focus_style_area(area: String) -> void:
+	if area in Zones.FLOORS:
+		zones.show_floor(area)
+		return
+	if zones.current != "main":
+		zones.show_floor("main")
+	var rects := {"east_wing": Zones.EAST_WING, "sidewalk_cafe": Zones.CAFE, "kitchen_wing": Extras.WING, "bakery": extras.bakery_rect()}
+	if rects.has(area):
+		var r: Rect2 = rects[area]
+		camera._target_focus = Vector3(r.get_center().x, 0, r.get_center().y)
+	else:
+		camera._target_focus = camera.home_focus
+
+
+## Areas you own that can be styled.
+func style_areas() -> Array:
+	return STYLE_AREAS.keys().filter(func(a): return a == "main" or a in expansions)
 
 
 ## A straight wall from a to b made of the dining room's wall pieces, so it follows the
@@ -568,7 +634,7 @@ func style_wall(parent: Node3D, a: Vector3, b: Vector3, h := 1.0, models: Array 
 
 ## A floor for an area: the dining floor style (Build > Floors), or kitchen tiles.
 func style_floor(parent: Node3D, r: Rect2, kitchen := false) -> void:
-	if kitchen:
+	if kitchen and not area_styles.get(style_area, {}).has("floors"):   # kitchen tiles until given a floor
 		var nx := maxi(1, roundi(r.size.x / 2.0))
 		var nz := maxi(1, roundi(r.size.y / 2.0))
 		for i in nx:
@@ -582,7 +648,7 @@ func style_floor(parent: Node3D, r: Rect2, kitchen := false) -> void:
 	var box := BoxMesh.new()
 	box.size = Vector3(r.size.x, 0.3, r.size.y)
 	f.mesh = box
-	f.material_override = floor_mat
+	f.material_override = area_mat(style_area, "floors")
 	f.position = Vector3(r.get_center().x, -0.15, r.get_center().y)
 	parent.add_child(f)
 
@@ -596,6 +662,7 @@ func _rebuild_room() -> void:
 		room_root.queue_free()
 	room_root = Node3D.new()
 	add_child(room_root)
+	style_area = "main"
 	var width := 12.0 - min_x
 	# kitchen tiles and dining floor
 	var x := min_x + 1.0
@@ -723,16 +790,22 @@ func _build_terrace() -> void:
 
 ## Applies the chosen wall and floor finishes.
 func _apply_styles() -> void:
+	_style_mats(wall_mat, floor_mat, wall_style, floor_style)
+	for a in _area_mats:
+		_style_mats(_area_mats[a][0], _area_mats[a][1], area_style(a, "walls"), area_style(a, "floors"))
+
+
+func _style_mats(wm: ShaderMaterial, fm: ShaderMaterial, ws: String, fs: String) -> void:
 	var tiles := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0, "sarawak": 3.6}
-	wall_mat.set_shader_parameter("mode", 0 if wall_style == "bistro" else 1)
-	if wall_style != "bistro":
-		wall_mat.set_shader_parameter("style_tex", _wall_tex[wall_style])
-		wall_mat.set_shader_parameter("tile_m", tiles[wall_style])
-	floor_mat.set_shader_parameter("mode", 0 if floor_style == "bistro" else 1)
-	if floor_style != "bistro":
-		floor_mat.set_shader_parameter("style_tex", _floor_tex[floor_style])
-		floor_mat.set_shader_parameter("tile_m", {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0, "sarawak": 2.5}[floor_style])
-		floor_mat.set_shader_parameter("glossy", 1.0 if floor_style == "french" else 0.0)
+	wm.set_shader_parameter("mode", 0 if ws == "bistro" else 1)
+	if ws != "bistro":
+		wm.set_shader_parameter("style_tex", _wall_tex[ws])
+		wm.set_shader_parameter("tile_m", tiles[ws])
+	fm.set_shader_parameter("mode", 0 if fs == "bistro" else 1)
+	if fs != "bistro":
+		fm.set_shader_parameter("style_tex", _floor_tex[fs])
+		fm.set_shader_parameter("tile_m", {"japanese": 7.2, "oldstyle": 4.0, "italian": 5.0, "french": 4.0, "sarawak": 2.5}[fs])
+		fm.set_shader_parameter("glossy", 1.0 if fs == "french" else 0.0)
 
 
 # =========================================================== placed items
@@ -1067,7 +1140,7 @@ func item_at(p: Vector3) -> Dictionary:
 
 
 ## Buys (or switches to) a wall or floor finish.
-func apply_surface(kind: String, style: String) -> void:
+func apply_surface(kind: String, style: String, area := "main") -> void:
 	var table: Dictionary = Catalog.WALLS if kind == "walls" else Catalog.FLOORS
 	var s: Dictionary = table[style]
 	if not style in owned_surfaces[kind]:
@@ -1076,6 +1149,18 @@ func apply_surface(kind: String, style: String) -> void:
 		money -= s.cost
 		owned_surfaces[kind].append(style)
 		add_xp(20)
+	if area != "main":
+		if not area_styles.has(area):
+			area_styles[area] = {}
+		var first: bool = kind == "floors" and not area_styles[area].has("floors")
+		area_styles[area][kind] = style
+		_apply_styles()
+		if first and area in ["kitchen_wing", "bakery"]:
+			extras.build(area)   # the kitchen tiles give way to the chosen floor
+		sfx("coin")
+		show_toast(tr("%s: %s") % [tr(STYLE_AREAS[area]), tr(s.name)])
+		_save_game()
+		return
 	if kind == "walls":
 		wall_style = style
 	else:
@@ -3413,7 +3498,7 @@ func _save_game() -> void:
 		"chefs": _staff_saves(chefs), "waiters": _staff_saves(waiters), "today": today, "debt_days": debt_days,
 		"weather": weather.weather if weather else "", "tomorrow": weather.tomorrow if weather else "",
 		"guestbook": guestbook.keys(), "staff_hired": staff_hired.keys(), "placed": items, "expansions": expansions,
-		"wall_style": wall_style, "floor_style": floor_style, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
+		"wall_style": wall_style, "floor_style": floor_style, "area_styles": area_styles, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
 		"service": service_ema, "food_review": food_review, "buzz": buzz,
 		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked, "zones_v": 2})
@@ -3483,6 +3568,14 @@ func _load_game() -> bool:
 				min_x = minf(min_x, x.get("min_x", min_x))
 	wall_style = str(data.get("wall_style", "bistro"))
 	floor_style = str(data.get("floor_style", "bistro"))
+	var ast = data.get("area_styles", {})
+	if ast is Dictionary:
+		for a in ast:
+			if STYLE_AREAS.has(a) and ast[a] is Dictionary:
+				area_styles[a] = {}
+				for k in ast[a]:
+					if k in ["walls", "floors"]:
+						area_styles[a][k] = str(ast[a][k])
 	var os_ = data.get("owned_surfaces", {})
 	if os_ is Dictionary:
 		for k in ["walls", "floors"]:

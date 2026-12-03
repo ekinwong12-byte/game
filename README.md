@@ -459,8 +459,11 @@ the price a day; the Second Restaurant has none.
 - **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
   booked parties; they pay double but lose patience 20% faster.
 - **Basement Wine Bar** (level 13, needs the Wine Cellar): after 18:00 about a third of parties go
-  downstairs for a $10 nightcap.
-- **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00.
+  downstairs for a $10 nightcap. They sit at the bar stools or in the armchair lounges and the
+  bartender pours them a glass; the bar has a back-bar of bottles, wine racks, barrels and a piano.
+- **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00. A sky lounge above a
+  sea of clouds, with glass railings, towers whose windows light up at night and blinking
+  aircraft lights.
 - **Second Restaurant** (level 16): across the street; sends money every evening.
 
 The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the restaurant, and
@@ -468,10 +471,15 @@ the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit 
 rooftop, private rooms and wine bar are separate floors: guests and waiters take the stairs inside
 the door, and the **Floors** button (top right) moves the camera between them. Build mode works in
 every area with room for tables. Open-air areas are wet in the rain (guests lose patience faster).
-The Bakery and Kitchen Wing join the kitchen through doorways (and a serving hatch for the wing)
-in its back wall. The East Wing, Bakery, Kitchen Wing, private rooms and wine bar are built from
-the same wall pieces as the dining room and follow **Build > Walls / Floors**; the back rooms keep
-kitchen tiles, the cafe carries the dining floor outside, and the hawker court has its own tiles.
+The Bakery and Kitchen Wing join the kitchen through doorways at the two ends of the stove line,
+so no stove blocks them. Wing cooks carry plates out through their door to their own end of the
+pass, and the wash-up (sink and porter) moves into the wing; the baker brings trays of cakes in.
+
+**Build > Walls & Floors** styles one area at a time: pick the Dining Room, East Wing, Kitchen
+Wing, Bakery, Private Dining, Wine Bar, Rooftop or Sidewalk Cafe, and the camera goes there. An
+area follows the dining room until you give it its own finish (a finish bought once can be used
+everywhere). The back rooms keep kitchen tiles until you choose a floor for them; the hawker court
+has its own tiles.
 
 Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
 60% of the bill. On a 20-day play test tips came to about 33-40% of food sales.

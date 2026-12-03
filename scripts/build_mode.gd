@@ -34,6 +34,7 @@ var _last_cell := Vector2i(-999, -999)
 var _ok_mat: StandardMaterial3D
 var _bad_mat: StandardMaterial3D
 var _thumbs := {}
+var _style_area := ""        # the area Walls & Floors is styling
 
 
 func setup(g) -> void:
@@ -171,7 +172,14 @@ func _fill_cards() -> void:
 		cards.remove_child(c)
 		c.queue_free()
 	if tab == "surfaces":
+		var areas: Array = game.style_areas()
+		if not _style_area in areas:
+			_style_area = game.style_area_at(game.camera.focus)
+		if areas.size() > 1:
+			cards.add_child(_area_picker(areas))
 		for kind in ["walls", "floors"]:
+			if kind == "walls" and _style_area in game.FLOOR_ONLY_AREAS:
+				continue
 			var table: Dictionary = Catalog.WALLS if kind == "walls" else Catalog.FLOORS
 			for style in table:
 				cards.add_child(_surface_card(kind, style, table[style]))
@@ -221,9 +229,35 @@ func _item_card(id: String) -> Button:
 	return b
 
 
+## Which area the wall and floor cards style: each area keeps its own finish.
+func _area_picker(areas: Array) -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	var title := Label.new()
+	title.text = tr("Style which area?")
+	title.add_theme_font_size_override("font_size", 13)
+	box.add_child(title)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("v_separation", 3)
+	box.add_child(grid)
+	for a in areas:
+		var b: Button = game._button(tr(game.STYLE_AREAS[a]), Vector2(128, 24))
+		b.add_theme_font_size_override("font_size", 12)
+		if a == _style_area:
+			b.add_theme_color_override("font_color", Color("ffd34d"))
+		b.pressed.connect(func():
+			_style_area = a
+			game.focus_style_area(a)
+			_fill_cards())
+		grid.add_child(b)
+	return box
+
+
 func _surface_card(kind: String, style: String, s: Dictionary) -> Button:
 	var owned: bool = style in game.owned_surfaces[kind]
-	var current: bool = (game.wall_style if kind == "walls" else game.floor_style) == style
+	var current: bool = game.area_style(_style_area, kind) == style
 	var locked: bool = game.level < s.level
 	# rendered preview of the finish in a room corner (tools/make_thumbnails.gd)
 	var b := _card(_thumb("surface_%s_%s" % [kind, style]), "")
@@ -231,7 +265,7 @@ func _surface_card(kind: String, style: String, s: Dictionary) -> Button:
 	b.text = (tr("%s: %s") + "\n%s") % [tr("Walls") if kind == "walls" else tr("Floor"), tr(s.name), status]
 	b.disabled = current or locked
 	b.pressed.connect(func():
-		game.apply_surface(kind, style)
+		game.apply_surface(kind, style, _style_area)
 		_fill_cards())
 	return b
 

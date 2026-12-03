@@ -335,6 +335,7 @@ func build(id: String) -> void:
 	var root := Node3D.new()
 	game.add_child(root)
 	_nodes[id] = [root]
+	game.style_area = id
 	match id:
 		"queue_benches":
 			var lv: int = game.station_level("queue_benches")

@@ -1065,6 +1065,8 @@ ZH = {
     "Happy New Year": "新年快乐",
     "Selamat Gawai": "达雅丰收节快乐",
     "Mid-Autumn Festival": "中秋快乐",
+    "Style which area?": "装修哪个区域？",
+    "Rooftop": "屋顶",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",
