@@ -468,6 +468,10 @@ the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit 
 rooftop, private rooms and wine bar are separate floors: guests and waiters take the stairs inside
 the door, and the **Floors** button (top right) moves the camera between them. Build mode works in
 every area with room for tables. Open-air areas are wet in the rain (guests lose patience faster).
+The Bakery and Kitchen Wing join the kitchen through doorways (and a serving hatch for the wing)
+in its back wall. The East Wing, Bakery, Kitchen Wing, private rooms and wine bar are built from
+the same wall pieces as the dining room and follow **Build > Walls / Floors**; the back rooms keep
+kitchen tiles, the cafe carries the dining floor outside, and the hawker court has its own tiles.
 
 Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
 60% of the bill. On a 20-day play test tips came to about 33-40% of food sales.

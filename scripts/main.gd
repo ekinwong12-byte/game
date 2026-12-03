@@ -535,13 +535,56 @@ func _room_place(model_name: String, pos: Vector3, rot_y := 0.0, s := 1.0) -> No
 
 
 func _room_wall(model_name: String, pos: Vector3, rot_y: float) -> void:
-	var n := _room_place(model_name, pos, rot_y)
+	_style_wall_meshes(_room_place(model_name, pos, rot_y))
+
+
+func _style_wall_meshes(n: Node3D) -> void:
 	var base_mat: BaseMaterial3D
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		base_mat = mi.get_active_material(0) as BaseMaterial3D
 		if base_mat and base_mat.albedo_texture:
 			wall_mat.set_shader_parameter("albedo_tex", base_mat.albedo_texture)
 		mi.material_override = wall_mat
+
+
+## A straight wall from a to b made of the dining room's wall pieces, so it follows the
+## Build > Walls style. Pieces are stretched a little to fit; h scales the height and
+## models[i] swaps piece i for another (a doorway, a hatch, a window).
+func style_wall(parent: Node3D, a: Vector3, b: Vector3, h := 1.0, models: Array = []) -> void:
+	var d := b - a
+	var length := d.length()
+	if length < 0.3:
+		return
+	var n := maxi(1, roundi(length / 4.0))
+	var rot := atan2(-d.z, d.x)
+	for i in n:
+		var w := make_model(models[i] if i < models.size() and models[i] != "" else "wall")
+		parent.add_child(w)
+		w.position = a + d * ((i + 0.5) / n)
+		w.rotation.y = rot
+		w.scale = Vector3(length / (n * 4.0), h, 1.0)
+		_style_wall_meshes(w)
+
+
+## A floor for an area: the dining floor style (Build > Floors), or kitchen tiles.
+func style_floor(parent: Node3D, r: Rect2, kitchen := false) -> void:
+	if kitchen:
+		var nx := maxi(1, roundi(r.size.x / 2.0))
+		var nz := maxi(1, roundi(r.size.y / 2.0))
+		for i in nx:
+			for k in nz:
+				var t := make_model("floor_kitchen_small")
+				parent.add_child(t)
+				t.scale = Vector3(r.size.x / (nx * 2.0), 1.0, r.size.y / (nz * 2.0))
+				t.position = Vector3(r.position.x + (i + 0.5) * r.size.x / nx, -0.5, r.position.y + (k + 0.5) * r.size.y / nz)
+		return
+	var f := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(r.size.x, 0.3, r.size.y)
+	f.mesh = box
+	f.material_override = floor_mat
+	f.position = Vector3(r.get_center().x, -0.15, r.get_center().y)
+	parent.add_child(f)
 
 
 ## (Re)builds walls, floors, the pass counter and the kitchen for the current size.
@@ -570,7 +613,7 @@ func _rebuild_room() -> void:
 	# walls: back, west (with a door to the terrace if owned) and east (with the front door)
 	x = min_x + 2.0
 	while x < 12.0:
-		_room_wall("wall", Vector3(x, 0, -10), 0.0)
+		_room_wall(extras.back_wall_piece(x) if extras else "wall", Vector3(x, 0, -10), 0.0)
 		x += 4.0
 	for z in range(-8, 9, 4):
 		var west := "wall_window_open" if z in [0, 8] else "wall"
@@ -3195,6 +3238,8 @@ func _open_area(id: String) -> void:
 		zones.build(id)
 	else:
 		extras.build(id)
+	if id in ["kitchen_wing", "bakery"]:
+		_rebuild_room()   # knock a doorway through the kitchen's back wall
 	if id == "private_rooms":
 		for t in PRIVATE_TABLES:
 			_spawn_record(_add_record(t[0], t[1], 0))

@@ -205,20 +205,25 @@ func build(id: String) -> void:
 	_nodes[id] = [root]
 	match id:
 		"sidewalk_cafe":
-			_slab(root, Vector3(CAFE.get_center().x, 0.0, CAFE.get_center().y), Vector3(CAFE.size.x, 0.06, CAFE.size.y), Color("cdb99a"))
+			game.style_floor(root, CAFE)   # the dining floor carried outside
+			_slab(root, Vector3(CAFE.get_center().x, -0.06, CAFE.end.y + 0.15), Vector3(CAFE.size.x, 0.08, 0.3), Color("8f8577"))   # kerb
 			_fence_line(root, Vector3(CAFE.position.x, 0, CAFE.end.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
 			_fence_line(root, Vector3(CAFE.end.x, 0, CAFE.position.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
 			_sign(root, tr("Sidewalk Cafe"), Vector3(CAFE.position.x + 0.4, 2.2, CAFE.end.y - 0.3), Color("fff1c9"))
 			_hide_props(CAFE.grow(1.0))
 		"east_wing":
 			var r := EAST_WING
-			_slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("b98a5a"))
-			var wall := Color("efe3cc")
-			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), wall)
-			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), wall)
-			_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), wall)
-			_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(EAST_WING_DOOR.position.x, 0, r.end.y), wall)
-			_wall(root, Vector3(EAST_WING_DOOR.end.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y), wall)
+			# built like the dining room: its floor and wall styles, tall walls behind and a low
+			# wall along the front (with the door) so you can see in
+			game.style_floor(root, r)
+			game.style_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
+			game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.position.x, 0, r.position.y), 1.0, ["wall_window_open"])
+			game.style_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), 1.0, ["", "wall_window_open"])
+			game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(EAST_WING_DOOR.position.x, 0, r.end.y), 0.3)
+			game.style_wall(root, Vector3(EAST_WING_DOOR.end.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y), 0.3)
+			_pillars(root, [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)])
+			for lx in [r.position.x + 2.8, r.end.x - 2.8]:
+				_lamp(root, Vector3(lx, 3.4, r.get_center().y))
 			_sign(root, tr("East Wing"), Vector3(EAST_WING_DOOR.get_center().x, 2.6, r.end.y + 0.2), Color("fff1c9"))
 			_hide_props(r.grow(1.0))
 		"rooftop":
@@ -234,16 +239,16 @@ func build(id: String) -> void:
 				_bulb_string(root, Vector3(x, 2.8, r0.position.y + 0.3), Vector3(x, 2.8, r0.end.y - 0.3))
 		"private_rooms":
 			_floor_backdrop(root, FLOORS.private_rooms, Color("7a2e2e"), false)
-			var wall := Color("f1e4cf")
+			game.style_floor(root, _merged(FLOORS.private_rooms.rects))
 			var A: Rect2 = FLOORS.private_rooms.rects[1]
 			var B: Rect2 = FLOORS.private_rooms.rects[2]
 			for r in [A, B]:
-				_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), wall)
-				_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), wall)
-				_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), wall)
+				game.style_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), 0.65)
+				game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.position.x, 0, r.position.y), 0.65, ["wall_window_open"])
+				game.style_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), 0.65, ["", "wall_window_open"])
 				var door_x: float = r.position.x + 1.9
-				_wall(root, Vector3(r.position.x, 0, r.end.y + 0.15), Vector3(door_x, 0, r.end.y + 0.15), wall)
-				_wall(root, Vector3(door_x + 1.6, 0, r.end.y + 0.15), Vector3(r.end.x, 0, r.end.y + 0.15), wall)
+				game.style_wall(root, Vector3(r.position.x, 0, r.end.y + 0.15), Vector3(door_x, 0, r.end.y + 0.15), 0.4)
+				game.style_wall(root, Vector3(door_x + 1.6, 0, r.end.y + 0.15), Vector3(r.end.x, 0, r.end.y + 0.15), 0.4)
 				var chand: Node3D = Art.model("oldstyle_chandelier")
 				root.add_child(chand)
 				chand.position = Vector3(r.get_center().x, 2.6, r.get_center().y)
@@ -253,10 +258,11 @@ func build(id: String) -> void:
 		"basement":
 			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), false)
 			var r: Rect2 = FLOORS.basement.rects[0]
-			var stone := Color("6d655c")
-			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), stone)
-			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), stone)
-			_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), stone)
+			game.style_floor(root, r)
+			game.style_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), 0.7)
+			game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.position.x, 0, r.position.y), 0.7)
+			game.style_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), 0.7)
+			_pillars(root, [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)], 0.7)
 			var bar: Node3D = Art.model("shared_bar_counter")
 			root.add_child(bar)
 			bar.position = Vector3(411.0, 0, -0.9)
@@ -282,7 +288,8 @@ func build(id: String) -> void:
 			_sign(root, tr("Wine Bar"), Vector3(411.0, 2.6, -1.5), Color("ffd9a0"))
 		"hawker":
 			var r := HAWKER
-			_slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("bfae92"))
+			var tiles := _slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("bfae92"))
+			tiles.material_override = _hawker_tiles()
 			_fence_line(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y))
 			_fence_line(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y))
 			_fence_line(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
@@ -348,11 +355,59 @@ func _parapet(root: Node3D, r: Rect2) -> void:
 
 ## The floor, plus what's around it: the street far below for open-air floors, darkness for
 ## indoor ones.
-func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
-	var r: Rect2 = f.rects[0]
-	for q in f.rects:
+## Hawker-centre floor: big terracotta and cream tiles with grout lines (world-space, 1 m).
+func _hawker_tiles() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+varying vec3 wp;
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	vec2 p = wp.xz;
+	vec2 c = floor(p);
+	float chk = mod(c.x + c.y, 2.0);
+	vec3 col = mix(vec3(0.72, 0.42, 0.30), vec3(0.86, 0.80, 0.68), chk);
+	float n = fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5);
+	col *= 0.93 + 0.1 * n;
+	vec2 f = fract(p);
+	float g = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+	col = mix(vec3(0.55, 0.52, 0.48), col, smoothstep(0.015, 0.03, g));
+	ALBEDO = col;
+	ROUGHNESS = 0.8;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+
+func _merged(rects: Array) -> Rect2:
+	var r: Rect2 = rects[0]
+	for q in rects:
 		r = r.merge(q)
-	_slab(root, Vector3(r.get_center().x, 0, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
+	return r
+
+
+func _pillars(root: Node3D, at: Array, h := 1.0) -> void:
+	for p in at:
+		var pil: Node3D = game.make_model("pillar_B")
+		root.add_child(pil)
+		pil.position = p
+		pil.scale = Vector3(0.9, 0.9 * h, 0.9)
+
+
+func _lamp(root: Node3D, at: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color("ffe2b8")
+	l.light_energy = 0.8
+	l.omni_range = 7.0
+	root.add_child(l)
+	l.position = at
+
+
+func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
+	var r := _merged(f.rects)
+	# indoors the rooms get the restaurant's own floor on top; this is just the edge around it
+	_slab(root, Vector3(r.get_center().x, 0.0 if open_air else -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
 	var c := r.get_center()
 	if open_air:
 		# up on the roof: the street far below, and the neighbouring buildings around (whole
@@ -373,7 +428,7 @@ func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) ->
 			root.add_child(Outfits._part(Outfits._box(w, top + 14.0, d), bcol, Vector3(c.x + sp.x, -14.0 + (top + 14.0) * 0.5, c.y + sp.y)))
 			root.add_child(Outfits._part(Outfits._box(w + 0.3, 0.3, d + 0.3), bcol.darkened(0.25), Vector3(c.x + sp.x, top, c.y + sp.y)))
 	else:
-		root.add_child(Outfits._part(Outfits._box(r.size.x + 10.0, 0.1, r.size.y + 10.0), Color("1b1714"), Vector3(c.x, -0.3, c.y)))
+		root.add_child(Outfits._part(Outfits._box(r.size.x + 10.0, 0.1, r.size.y + 10.0), Color("1b1714"), Vector3(c.x, -0.5, c.y)))
 		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(c.x, 2.2, r.position.y - 0.4))
 		root.add_child(b)
 

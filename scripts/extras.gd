@@ -10,8 +10,8 @@ const WING_X := [1.6, 4.1, 6.6, 9.1]     # Kitchen Wing stoves, in a room behind
 const WING_Z := -14.2
 const HATCH_Z := -11.35                 # wing cooks pass plates through a hatch in the wall
 const CAR_PARK := Rect2(13.0, -15.6, 18.0, 4.8)
-const BAKERY := Rect2(-9.6, -14.8, 8.4, 4.5)
-const WING := Rect2(0.2, -15.6, 10.6, 5.3)
+const BAKERY := Rect2(-10.0, -16.0, 8.0, 6.0)
+const WING := Rect2(0.0, -16.0, 10.0, 6.0)
 
 var game
 var _nodes := {}             # id -> built nodes
@@ -415,26 +415,42 @@ func build(id: String) -> void:
 			_sign(root, tr("Car Park"), Vector3(r.position.x + 0.8, 2.0, r.end.y), Color("e9f4ff"))
 			_hide_props(r)
 		"bakery":
-			_room(root, BAKERY, Color("f3dcc2"), Color("e8d2b5"))
+			_room(root, BAKERY)
 			var oven: Node3D = game.make_model("oven")
 			root.add_child(oven)
-			oven.position = Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 0.7)
+			oven.position = Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 0.8)
 			var shelf: Node3D = Art.model("italian_pasta_shelf")
 			root.add_child(shelf)
-			shelf.position = Vector3(BAKERY.end.x - 1.5, 0, BAKERY.position.y + 0.6)
-			_sign(root, tr("Bakery"), Vector3(BAKERY.get_center().x, 2.6, BAKERY.end.y), Color("ffe6c4"))
-			_person(id, "chefs", Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 1.9), PI)
+			shelf.position = Vector3(BAKERY.end.x - 1.5, 0, BAKERY.position.y + 0.7)
+			for i in 2:   # a floury work counter and a cake display by the door
+				var c: Node3D = game.make_model("kitchencounter_straight_A_decorated" if i == 0 else "kitchencounter_straight_A")
+				root.add_child(c)
+				c.position = Vector3(BAKERY.position.x + 0.75, 0, BAKERY.position.y + 3.0 + i * 2.0)
+				c.rotation.y = -PI / 2
+			_box(root, Vector3(1.6, 0.9, 0.7), Color("8a5a35"), Vector3(BAKERY.end.x - 1.4, 0.45, BAKERY.end.y - 1.5))
+			_box(root, Vector3(1.5, 0.35, 0.6), Color(0.85, 0.95, 1.0, 1.0), Vector3(BAKERY.end.x - 1.4, 1.08, BAKERY.end.y - 1.5))
+			for k in 3:
+				_box(root, Vector3(0.3, 0.18, 0.3), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(BAKERY.end.x - 1.9 + k * 0.5, 1.0, BAKERY.end.y - 1.5))
+			_lamp(root, Vector3(BAKERY.get_center().x, 3.2, BAKERY.get_center().y))
+			_sign(root, tr("Bakery"), Vector3(BAKERY.get_center().x, 3.4, BAKERY.position.y + 0.3), Color("ffe6c4"))
+			_person(id, "chefs", Vector3(BAKERY.position.x + 1.4, 0, BAKERY.position.y + 2.0), PI)
 			_hide_props(BAKERY.grow(0.6))
 		"kitchen_wing":
-			_room(root, WING, Color("d9d4cc"), Color("e5e0d8"))
-			_sign(root, tr("Kitchen Wing"), Vector3(WING.get_center().x, 2.6, WING.end.y), Color("fff1c9"))
+			_room(root, WING)
+			_sign(root, tr("Kitchen Wing"), Vector3(WING.get_center().x, 3.4, WING.position.y + 0.3), Color("fff1c9"))
 			for x in WING_X:
-				_box(root, Vector3(0.9, 0.05, 0.4), Color("2f2a26"), Vector3(x, 1.6, -10.15))   # serving hatches
 				var stove: Node3D = game.make_model("stove_multi")                              # a stove per wing cook
 				root.add_child(stove)
 				stove.position = Vector3(x, 0, WING_Z)
-			_box(root, Vector3(WING.size.x - 0.6, 0.9, 0.6), Color("b9bec6"), Vector3(WING.get_center().x, 0.45, -10.65))   # pass-through counter
-			_box(root, Vector3(WING.size.x - 0.6, 0.06, 0.7), Color("e6e8ec"), Vector3(WING.get_center().x, 0.93, -10.65))
+			for x in hatch_xs():   # pass-through counters behind the serving hatches
+				_box(root, Vector3(3.4, 0.9, 0.6), Color("b9bec6"), Vector3(x, 0.45, -10.8))
+				_box(root, Vector3(3.4, 0.06, 0.7), Color("e6e8ec"), Vector3(x, 0.93, -10.8))
+			var fridge: Node3D = game.make_model("fridge_A")
+			root.add_child(fridge)
+			fridge.position = Vector3(WING.end.x - 0.7, 0, WING.end.y - 1.4)
+			fridge.rotation.y = -PI / 2
+			for lx in [WING.position.x + 2.5, WING.end.x - 2.5]:
+				_lamp(root, Vector3(lx, 3.2, WING.get_center().y))
 			_hide_props(WING.grow(0.6))
 		"franchise":
 			_sign(root, tr("%s 2") % game.shown_name(), Vector3(-2.0, 4.6, 25.3), Color("ffd34d"))
@@ -443,16 +459,57 @@ func build(id: String) -> void:
 			_sign(root, "★ Michelin ★", Vector3(13.2, 4.5, 4.0), Color("ff4f4f"))
 
 
-func _room(root: Node3D, r: Rect2, floor_col: Color, wall_col: Color) -> void:
-	_box(root, Vector3(r.size.x, 0.06, r.size.y), floor_col, Vector3(r.get_center().x, 0.03, r.get_center().y))
-	for seg in [[Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)],
-			[Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y)],
-			[Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y)]]:
-		var a: Vector3 = seg[0]
-		var b: Vector3 = seg[1]
-		var d := b - a
-		var size := Vector3(absf(d.x) + 0.2, 2.0, 0.2) if absf(d.x) > absf(d.z) else Vector3(0.2, 2.0, absf(d.z) + 0.2)
-		_box(root, size, wall_col, (a + b) * 0.5 + Vector3(0, 1.0, 0))
+## A room out back, built like the kitchen: tiled floor and walls in the restaurant's wall style.
+## Its front is the kitchen's own back wall, which gets a doorway (see back_wall_piece).
+func _room(root: Node3D, r: Rect2) -> void:
+	game.style_floor(root, r, true)
+	game.style_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
+	game.style_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.position.x, 0, r.position.y), 1.0, ["wall_window_open"])
+	game.style_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), 1.0, ["", "wall_window_open"])
+	for p in [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)]:
+		var pil: Node3D = game.make_model("pillar_B")
+		root.add_child(pil)
+		pil.position = p
+		pil.scale = Vector3.ONE * 0.9
+
+
+func _lamp(root: Node3D, at: Vector3) -> void:
+	var l := OmniLight3D.new()
+	l.light_color = Color("ffe2b8")
+	l.light_energy = 0.8
+	l.omni_range = 6.0
+	root.add_child(l)
+	l.position = at
+
+
+## Centres of the kitchen back-wall pieces that open onto a back room.
+func _openings(r: Rect2) -> Array:
+	var out := []
+	var x: float = game.min_x + 2.0
+	while x < 12.0:
+		if x >= r.position.x + 1.9 and x <= r.end.x - 1.9:
+			out.append(x)
+		x += 4.0
+	return out
+
+
+## Where the Kitchen Wing passes plates through to the kitchen.
+func hatch_xs() -> Array:
+	var o := _openings(WING)
+	return o.slice(1) if o.size() > 1 else []
+
+
+## Which piece the kitchen's back wall has at x: a doorway (and serving hatches) where the
+## Kitchen Wing and the Bakery join on, a plain wall elsewhere.
+func back_wall_piece(x: float) -> String:
+	for pair in [["kitchen_wing", WING, "wall_orderwindow"], ["bakery", BAKERY, "wall_window_open"]]:
+		if not has_exp(pair[0]):
+			continue
+		var o := _openings(pair[1])
+		if o.is_empty() or not x in o:
+			continue
+		return "wall_doorway" if x == o[0] else pair[2]
+	return "wall"
 
 
 func _box(root: Node3D, size: Vector3, col: Color, at: Vector3) -> MeshInstance3D:
