@@ -137,7 +137,7 @@ var floor_mat: ShaderMaterial
 ## dining room (wall_style / floor_style); the others follow it until given their own.
 const STYLE_AREAS := {"main": "Dining Room", "east_wing": "East Wing", "kitchen_wing": "Kitchen Wing", "bakery": "Bakery Room",
 	"private_rooms": "Private Dining", "basement": "Wine Bar", "rooftop": "Rooftop Dining", "sidewalk_cafe": "Sidewalk Cafe"}
-const FLOOR_ONLY_AREAS := ["rooftop", "sidewalk_cafe"]
+const FLOOR_ONLY_AREAS := ["sidewalk_cafe"]
 var area_styles := {}          # area -> {"walls": style, "floors": style}
 var _area_mats := {}           # area -> [wall material, floor material]
 var style_area := "main"       # the area being built right now (style_wall / style_floor use its finish)
@@ -694,7 +694,7 @@ func _rebuild_room() -> void:
 			east = "wall_window_open"
 		_room_wall(east, Vector3(12, 0, z), -PI / 2)
 	for p in [Vector3(min_x, 0, -10), Vector3(12, 0, -10)]:
-		_room_place("pillar_B", p, 0, 0.9)
+		_style_wall_meshes(_room_place("pillar_B", p, 0, 0.9))
 	# the pass (longer with each wing) and kitchen counters
 	var pass_tables := _pass_layout()
 	for px in pass_tables:
@@ -798,6 +798,9 @@ func _apply_styles() -> void:
 func _style_mats(wm: ShaderMaterial, fm: ShaderMaterial, ws: String, fs: String) -> void:
 	var tiles := {"japanese": 3.0, "oldstyle": 2.5, "italian": 2.5, "french": 3.0, "sarawak": 3.6}
 	wm.set_shader_parameter("mode", 0 if ws == "bistro" else 1)
+	var trims := {"japanese": Color("4a3626"), "oldstyle": Color("5c2a24"), "italian": Color("8a5a3a"), "french": Color("efe9dc"), "sarawak": Color("3d2818")}
+	if trims.has(ws):
+		wm.set_shader_parameter("trim_col", trims[ws])
 	if ws != "bistro":
 		wm.set_shader_parameter("style_tex", _wall_tex[ws])
 		wm.set_shader_parameter("tile_m", tiles[ws])

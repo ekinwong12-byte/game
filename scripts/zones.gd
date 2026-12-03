@@ -336,17 +336,14 @@ func _wall(root: Node3D, a: Vector3, b: Vector3, col: Color) -> void:
 
 
 func _parapet(root: Node3D, r: Rect2) -> void:
-	var col := Color("c9b9a3")
-	for seg in [[Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)],
-			[Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y)],
-			[Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y)],
-			[Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y)]]:
-		var a: Vector3 = seg[0]
-		var b: Vector3 = seg[1]
-		var d := b - a
-		var len := maxf(absf(d.x), absf(d.z))
-		var size := Vector3(len + 0.3, 0.9, 0.3) if absf(d.x) > absf(d.z) else Vector3(0.3, 0.9, len + 0.3)
-		root.add_child(Outfits._part(Outfits._box(size.x, size.y, size.z), col, (a + b) * 0.5 + Vector3(0, 0.45, 0)))
+	# a low wall of the rooftop's wall style (Build > Walls & Floors > Rooftop)
+	var a := Vector3(r.position.x, 0, r.position.y)
+	var b := Vector3(r.end.x, 0, r.position.y)
+	var c := Vector3(r.end.x, 0, r.end.y)
+	var d := Vector3(r.position.x, 0, r.end.y)
+	for seg in [[a, b], [b, c], [c, d], [d, a]]:
+		game.style_wall(root, seg[0], seg[1], 0.25)
+	_pillars(root, [a, b, c, d], 0.3)
 
 
 ## The floor, plus what's around it: the street far below for open-air floors, darkness for
@@ -451,6 +448,7 @@ func _pillars(root: Node3D, at: Array, h := 1.0) -> void:
 		root.add_child(pil)
 		pil.position = p
 		pil.scale = Vector3(0.9, 0.9 * h, 0.9)
+		game._style_wall_meshes(pil)
 
 
 func _lamp(root: Node3D, at: Vector3) -> void:
@@ -465,7 +463,8 @@ func _lamp(root: Node3D, at: Vector3) -> void:
 func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
 	var r := _merged(f.rects)
 	# indoors the rooms get the restaurant's own floor on top; this is just the edge around it
-	_slab(root, Vector3(r.get_center().x, -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
+	var edge := _slab(root, Vector3(r.get_center().x, -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
+	edge.material_override = game.area_mat(game.style_area, "floors")   # the edge matches the area's floor
 	var c := r.get_center()
 	if open_air:
 		_sky_city(root, r)
@@ -629,9 +628,9 @@ func _sky_lounge(root: Node3D, r: Rect2) -> void:
 		g.mesh = bm
 		g.material_override = glass
 		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		g.position = (a + b) * 0.5 + Vector3(0, 1.25, 0)
+		g.position = (a + b) * 0.5 + Vector3(0, 1.35, 0)
 		root.add_child(g)
-		root.add_child(Outfits._part(Outfits._box(size.x + 0.04 if size.x > 1 else 0.1, 0.05, size.z + 0.04 if size.z > 1 else 0.1), Color("d9d9d9"), (a + b) * 0.5 + Vector3(0, 1.62, 0), Vector3.ZERO, Vector3.ONE, true))
+		root.add_child(Outfits._part(Outfits._box(size.x + 0.04 if size.x > 1 else 0.1, 0.05, size.z + 0.04 if size.z > 1 else 0.1), Color("d9d9d9"), (a + b) * 0.5 + Vector3(0, 1.72, 0), Vector3.ZERO, Vector3.ONE, true))
 	for p in [Vector3(r.end.x - 0.6, 0, r.position.y + 0.3), Vector3(r.end.x - 0.6, 0, r.end.y - 0.4), Vector3(r.position.x + 0.6, 0, r.end.y - 0.4)]:
 		var palm: Node3D = Art.model("italian_olive_tree")
 		root.add_child(palm)

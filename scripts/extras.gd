@@ -478,6 +478,7 @@ func _room(root: Node3D, r: Rect2) -> void:
 		root.add_child(pil)
 		pil.position = p
 		pil.scale = Vector3.ONE * 0.9
+		game._style_wall_meshes(pil)
 
 
 func _lamp(root: Node3D, at: Vector3) -> void:

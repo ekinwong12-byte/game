@@ -478,7 +478,8 @@ pass, and the wash-up (sink and porter) moves into the wing; the baker brings tr
 **Build > Walls & Floors** styles one area at a time: pick the Dining Room, East Wing, Kitchen
 Wing, Bakery, Private Dining, Wine Bar, Rooftop or Sidewalk Cafe, and the camera goes there. An
 area follows the dining room until you give it its own finish (a finish bought once can be used
-everywhere). The back rooms keep kitchen tiles until you choose a floor for them; the hawker court
+everywhere). Wall caps, pillars, the rooftop's low wall and the floor edges follow the area's
+style too. The back rooms keep kitchen tiles until you choose a floor for them; the hawker court
 has its own tiles.
 
 Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
