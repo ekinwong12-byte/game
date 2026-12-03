@@ -208,7 +208,7 @@ func _cook(delta: float) -> void:
 	# done: every plate in the batch needs a spot on the pass
 	var slots: Array = []
 	for o in batch:
-		var s: int = game.reserve_pass_slot(stove_x)
+		var s: int = game.reserve_pass_slot(game.extras.wing_door_x() if wing else stove_x)
 		if s < 0:
 			break
 		slots.append(s)

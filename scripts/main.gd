@@ -641,7 +641,7 @@ func _rebuild_room() -> void:
 		_room_place("kitchencounter_straight_A", Vector3(cx, 0, PASS_Z), PI)
 	if pass_left - 2.0 > min_x + 1.0:
 		_room_place("jar_A_large", Vector3(pass_left - 2.0, 1.0, PASS_Z))
-	_room_place("papertowel", Vector3(8.6, 1.0, PASS_Z))
+	_room_place("papertowel", Vector3(6.0 if "kitchen_wing" in expansions else 8.6, 1.0, PASS_Z))
 	_room_place("mustard", Vector3(4.6, 1.0, PASS_Z + 0.2))
 	# the fridge and sink step aside when the Bakery / Kitchen Wing doorways open behind them
 	var bakery_door := extras != null and extras.has_exp("bakery")
@@ -946,7 +946,8 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 		for s in waiter_homes():
 			check.append(s)
 		for px in pass_x:
-			check.append(Vector3(px, 0, PASS_Z + 1.3))
+			if px < 8.0:   # (the wing cooks' spots are skipped while furniture blocks them)
+				check.append(Vector3(px, 0, PASS_Z + 1.3))
 	var tmp_tables: Array = []
 	for r in placed:
 		if r != ignore and Catalog.item(r.id).kind == "table":
@@ -2277,6 +2278,8 @@ func _pass_layout() -> Array:
 	pass_x = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
 	for k in wings * 4:
 		pass_x.append(-3.5 - k)
+	if "kitchen_wing" in expansions:
+		pass_x.append_array([9.9, 8.9])   # the wing cooks' end of the pass, just inside their door
 	while pass_used.size() < pass_x.size():
 		pass_used.append(false)
 	return tables_x
@@ -2292,6 +2295,8 @@ func pass_full() -> bool:
 func reserve_pass_slot(near_x := 0.0) -> int:
 	var best := -1
 	for i in pass_x.size():
+		if pass_x[i] > 8.0 and not nav.is_walkable(Vector3(pass_x[i], 0, PASS_Z + 1.3)):
+			continue   # a waiter couldn't get there
 		if i < pass_used.size() and not pass_used[i] and (best < 0 or absf(pass_x[i] - near_x) < absf(pass_x[best] - near_x)):
 			best = i
 	if best >= 0:
@@ -3267,7 +3272,7 @@ func _open_area(id: String) -> void:
 		extras.build(id)
 	if id in ["kitchen_wing", "bakery"]:
 		_rebuild_room()   # knock a doorway through the kitchen's back wall
-		for u in ["prep", "walk_in_fridge"]:
+		for u in ["prep", "walk_in_fridge", "heat_lamps"]:
 			if u in upgrades:
 				_build_upgrade(u)
 	if id == "private_rooms":
