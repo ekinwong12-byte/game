@@ -21,7 +21,8 @@ const FLOORS := {
 		"portal": STAIRS_MAIN, "center": Vector3(203.0, 0, 3.2), "build": Rect2(196.5, -2.4, 15.0, 11.6), "roof": false},
 	"private_rooms": {"name": "Private Dining", "rects": [Rect2(300.0, 7.2, 15.2, 1.9), Rect2(302.3, -1.7, 5.4, 8.3),
 		Rect2(309.3, -1.7, 5.4, 8.3), Rect2(304.2, 6.4, 1.6, 1.0), Rect2(311.2, 6.4, 1.6, 1.0)],
-		"entry": Vector3(300.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(308.0, 0, 3.6), "roof": true},
+		"entry": Vector3(300.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(308.0, 0, 3.6), "roof": true,
+		"builds": [Rect2(302.65, -1.35, 4.7, 7.6), Rect2(309.65, -1.35, 4.7, 7.6)]},
 	"basement": {"name": "Wine Bar", "rects": [Rect2(403.8, -1.8, 14.4, 10.3)], "entry": Vector3(404.6, 0, 7.6),
 		"portal": STAIRS_MAIN, "center": Vector3(411.0, 0, 3.4), "roof": true},
 }
@@ -151,6 +152,8 @@ func build_rects() -> Array:
 	for id in FLOORS:
 		if owned(id) and FLOORS[id].has("build"):
 			out.append(FLOORS[id].build)
+		if owned(id) and FLOORS[id].has("builds"):
+			out.append_array(FLOORS[id].builds)
 	return out
 
 
@@ -159,9 +162,9 @@ func build_ok(r: Rect2) -> bool:
 	return build_rects().any(func(q): return q.encloses(r))
 
 
-## Furniture in the private rooms is part of the rooms (can't be moved or sold).
-func is_fixed(p: Vector3) -> bool:
-	return zone_of(p) == "private_rooms"
+## Nothing is fixed any more: the private rooms can be furnished in Build like anywhere else.
+func is_fixed(_p: Vector3) -> bool:
+	return false
 
 
 ## Where a layout check starts walking from, for furniture at p.
@@ -240,7 +243,7 @@ func build(id: String) -> void:
 			_sign(root, tr("East Wing"), Vector3(EAST_WING_DOOR.get_center().x, 2.6, r.end.y + 0.2), Color("fff1c9"))
 			_hide_props(r.grow(1.0))
 		"rooftop":
-			_floor_backdrop(root, FLOORS.rooftop, Color("9c8b78"), true)
+			_floor_backdrop(root, FLOORS.rooftop, Color("9c8b78"), "sky")
 			for r in FLOORS.rooftop.rects:
 				game.style_floor(root, r)
 				_parapet(root, r)
@@ -253,7 +256,7 @@ func build(id: String) -> void:
 				var x := r0.position.x + 1.5 + i * 3.0
 				_bulb_string(root, Vector3(x, 2.8, r0.position.y + 0.3), Vector3(x, 2.8, r0.end.y - 0.3))
 		"private_rooms":
-			_floor_backdrop(root, FLOORS.private_rooms, Color("7a2e2e"), false)
+			_floor_backdrop(root, FLOORS.private_rooms, Color("7a2e2e"), "penthouse")
 			game.style_floor(root, _merged(FLOORS.private_rooms.rects))
 			var A: Rect2 = FLOORS.private_rooms.rects[1]
 			var B: Rect2 = FLOORS.private_rooms.rects[2]
@@ -268,10 +271,16 @@ func build(id: String) -> void:
 				root.add_child(chand)
 				chand.position = Vector3(r.get_center().x, 2.6, r.get_center().y)
 				chand.scale = Vector3.ONE * 0.7
+				for lz in [r.position.y + 2.2, r.end.y - 2.2]:   # warm, bright rooms
+					_lamp(root, Vector3(r.get_center().x, 2.3, lz), 1.8, 7.5)
+				for sx in [r.position.x + 0.35, r.end.x - 0.35]:   # wall sconces
+					root.add_child(Outfits._part(SphereMesh.new(), Color("ffe2a8"), Vector3(sx, 1.9, r.get_center().y), Vector3.ZERO, Vector3.ONE * 0.18))
+			_lamp(root, Vector3(304.0, 2.3, 8.2), 1.2, 6.0)   # the corridor
+			_lamp(root, Vector3(311.5, 2.3, 8.2), 1.2, 6.0)
 			_stairs_hut(root, FLOORS.private_rooms.entry)
 			_sign(root, tr("Private Dining"), Vector3(307.5, 2.4, 9.4), Color("ffe6a8"))
 		"basement":
-			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), false)
+			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), "cellar")
 			var r: Rect2 = FLOORS.basement.rects[0]
 			game.style_floor(root, r)
 			game.style_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), 0.7)
@@ -451,23 +460,28 @@ func _pillars(root: Node3D, at: Array, h := 1.0) -> void:
 		game._style_wall_meshes(pil)
 
 
-func _lamp(root: Node3D, at: Vector3) -> void:
+func _lamp(root: Node3D, at: Vector3, energy := 0.8, reach := 7.0) -> void:
 	var l := OmniLight3D.new()
 	l.light_color = Color("ffe2b8")
-	l.light_energy = 0.8
-	l.omni_range = 7.0
+	l.light_energy = energy
+	l.omni_range = reach
 	root.add_child(l)
 	l.position = at
 
 
-func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
+func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, kind: String) -> void:
+	var open_air := kind == "sky"
 	var r := _merged(f.rects)
 	# indoors the rooms get the restaurant's own floor on top; this is just the edge around it
 	var edge := _slab(root, Vector3(r.get_center().x, -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
 	edge.material_override = game.area_mat(game.style_area, "floors")   # the edge matches the area's floor
 	var c := r.get_center()
-	if open_air:
-		_sky_city(root, r)
+	if kind in ["sky", "penthouse"]:
+		_sky_city(root, r, f.name, -0.05 if open_air else -0.4)
+		if kind == "penthouse":
+			_glass_walls(root, r.grow(0.3), 2.7)
+	elif kind == "cellar":
+		_cellar_cutaway(root, r)
 	else:
 		root.add_child(Outfits._part(Outfits._box(r.size.x + 10.0, 0.1, r.size.y + 10.0), Color("1b1714"), Vector3(c.x, -0.5, c.y)))
 		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(c.x, 2.2, r.position.y - 0.4))
@@ -526,10 +540,10 @@ var _tower_shader: Shader
 
 ## Far below the roof: a sea of clouds, the street just showing through, and towers around with
 ## lit windows; puffy clouds drift past at eye level.
-func _sky_city(root: Node3D, r: Rect2) -> void:
+func _sky_city(root: Node3D, r: Rect2, key: String, top_y: float) -> void:
 	var c := r.get_center()
-	_clouds.clear()
-	_beacons.clear()
+	_clouds = _clouds.filter(func(cl): return cl.key != key and is_instance_valid(cl.node))
+	_beacons = _beacons.filter(func(b): return is_instance_valid(b))
 	root.add_child(Outfits._part(Outfits._box(300, 0.1, 260), Color("4f5a63"), Vector3(c.x, -60.0, c.y)))   # the street, far down
 	var sea := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
@@ -543,7 +557,7 @@ func _sky_city(root: Node3D, r: Rect2) -> void:
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(sea)
 	# the tower you're standing on
-	_tower(root, Vector3(c.x, 0, c.y), Vector2(r.size.x + 0.4, r.size.y + 0.4), -0.05, Color("b9b2a8"), 0.0, false)
+	_tower(root, Vector3(c.x, 0, c.y), Vector2(r.size.x + 0.4, r.size.y + 0.4), top_y, Color("b9b2a8"), 0.0, false)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(r.position.x)
 	var spots := [Vector2(-30, -26), Vector2(-8, -32), Vector2(16, -30), Vector2(36, -18), Vector2(-40, -6), Vector2(40, 6),
@@ -567,7 +581,7 @@ func _sky_city(root: Node3D, r: Rect2) -> void:
 				Vector3.ZERO, Vector3.ONE * rng.randf_range(1.6, 3.0))
 			puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			cl.add_child(puff)
-		_clouds.append({"node": cl, "speed": rng.randf_range(0.25, 0.6), "x0": c.x})
+		_clouds.append({"node": cl, "speed": rng.randf_range(0.25, 0.6), "x0": c.x, "key": key})
 
 
 func _tower(root: Node3D, at: Vector3, size: Vector2, top: float, col: Color, seed: float, beacon: bool) -> void:
@@ -640,12 +654,13 @@ func _sky_lounge(root: Node3D, r: Rect2) -> void:
 
 
 func _process(delta: float) -> void:
-	if _clouds.is_empty() or current != "rooftop":
+	if _clouds.is_empty() or not current in ["rooftop", "private_rooms"]:
 		return
 	_sky_t += delta
+	var key: String = FLOORS[current].name
 	for cl in _clouds:
 		var n: Node3D = cl.node
-		if not is_instance_valid(n):
+		if not is_instance_valid(n) or cl.key != key:
 			continue
 		n.position.x += cl.speed * delta
 		if n.position.x > cl.x0 + 34.0:
@@ -654,6 +669,120 @@ func _process(delta: float) -> void:
 	for b in _beacons:
 		if is_instance_valid(b):
 			b.visible = on
+
+
+## Floor-to-ceiling glass round an upper floor, with slim frames: the city shows through.
+func _glass_walls(root: Node3D, r: Rect2, h: float) -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.7, 0.85, 1.0, 0.16)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.metallic = 0.4
+	glass.roughness = 0.05
+	var a := Vector3(r.position.x, 0, r.position.y)
+	var b := Vector3(r.end.x, 0, r.position.y)
+	var c := Vector3(r.end.x, 0, r.end.y)
+	var d := Vector3(r.position.x, 0, r.end.y)
+	for seg in [[a, b, h], [b, c, h], [d, a, h], [c, d, 1.1]]:   # low at the front so you can see in
+		var p: Vector3 = seg[0]
+		var q: Vector3 = seg[1]
+		var hh: float = seg[2]
+		var len := p.distance_to(q)
+		var along_x := absf(q.x - p.x) > absf(q.z - p.z)
+		var pane := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(len, hh, 0.05) if along_x else Vector3(0.05, hh, len)
+		pane.mesh = bm
+		pane.material_override = glass
+		pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		pane.position = (p + q) * 0.5 + Vector3(0, hh * 0.5, 0)
+		root.add_child(pane)
+		var n := int(len / 2.0)
+		for k in n + 1:
+			var m := p.lerp(q, float(k) / maxf(n, 1))
+			root.add_child(Outfits._part(Outfits._box(0.08, hh, 0.08), Color("2b2f36"), m + Vector3(0, hh * 0.5, 0), Vector3.ZERO, Vector3.ONE, true))
+		root.add_child(Outfits._part(Outfits._box(bm.size.x + 0.04, 0.08, bm.size.z + 0.04), Color("2b2f36"), (p + q) * 0.5 + Vector3(0, hh, 0), Vector3.ZERO, Vector3.ONE, true))
+
+
+## The Wine Bar is underground: the room sits in a cut-away of the earth (soil layers, stones,
+## old pipes), with the street above: grass, a pavement, lamp posts and bushes.
+func _cellar_cutaway(root: Node3D, r: Rect2) -> void:
+	var soil := ShaderMaterial.new()
+	soil.shader = Shader.new()
+	soil.shader.code = """shader_type spatial;
+varying vec3 wp;
+float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void fragment() {
+	float y = wp.y + 0.35 * sin(wp.x * 0.6 + wp.z * 0.4);
+	vec3 col = y > 2.2 ? vec3(0.36, 0.25, 0.16) : (y > 0.6 ? vec3(0.45, 0.31, 0.2) : (y > -1.2 ? vec3(0.52, 0.39, 0.26) : vec3(0.38, 0.33, 0.3)));
+	vec2 cell = floor(vec2(wp.x + wp.z, wp.y) * 2.2);
+	float st = step(0.93, h(cell));
+	col = mix(col, vec3(0.62, 0.6, 0.56), st);
+	col *= 0.9 + 0.12 * h(floor(vec2(wp.x + wp.z, wp.y) * 9.0));
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+}
+"""
+	var top := 2.9
+	var m := 16.0
+	var g := r.grow(0.35)
+	# earth round the back and sides, up to street level; in front only to the floor, so you see in
+	var blocks := [
+		[Vector3(r.get_center().x, 0, g.position.y - m * 0.5), Vector3(g.size.x + 2 * m, 0, m), top],
+		[Vector3(g.position.x - m * 0.5, 0, r.get_center().y + 1.5), Vector3(m, 0, g.size.y + 3.0), top],
+		[Vector3(g.end.x + m * 0.5, 0, r.get_center().y + 1.5), Vector3(m, 0, g.size.y + 3.0), top],
+	]
+	for bk in blocks:
+		var at: Vector3 = bk[0]
+		var size: Vector3 = bk[1]
+		var t: float = bk[2]
+		var e := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(size.x, t + 4.0, size.z)
+		e.mesh = bm
+		e.material_override = soil
+		e.position = Vector3(at.x, t - (t + 4.0) * 0.5, at.z)
+		root.add_child(e)
+		root.add_child(Outfits._part(Outfits._box(size.x, 0.12, size.z), Color("6fa356"), Vector3(at.x, t + 0.06, at.z)))   # grass
+	var front := MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(g.size.x + 2 * m, 4.0, 3.0)
+	front.mesh = fm
+	front.material_override = soil
+	front.position = Vector3(r.get_center().x, -2.36, g.end.y + 1.5)
+	root.add_child(front)
+	# the pavement and street furniture up top
+	root.add_child(Outfits._part(Outfits._box(g.size.x + 2 * m, 0.14, 2.2), Color("b9b2a6"), Vector3(r.get_center().x, top + 0.07, g.position.y - 1.4)))
+	for k in 4:
+		var lx: float = g.position.x + 1.5 + k * (g.size.x - 3.0) / 3.0
+		var post := Vector3(lx, top, g.position.y - 0.9)
+		root.add_child(Outfits._part(Outfits._box(0.12, 2.6, 0.12), Color("2d2d2d"), post + Vector3(0, 1.3, 0), Vector3.ZERO, Vector3.ONE, true))
+		var bulb := Outfits._part(SphereMesh.new(), Color("ffe6a8"), post + Vector3(0, 2.7, 0), Vector3.ZERO, Vector3.ONE * 0.32)
+		var bm2 := StandardMaterial3D.new()
+		bm2.albedo_color = Color("ffe6a8")
+		bm2.emission_enabled = true
+		bm2.emission = Color("ffc860")
+		bm2.emission_energy_multiplier = 2.0
+		bulb.material_override = bm2
+		root.add_child(bulb)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for k in 10:
+		var side := k % 2 == 0
+		var bx := (g.position.x - rng.randf_range(1.0, m - 1.0)) if side else (g.end.x + rng.randf_range(1.0, m - 1.0))
+		var bush := Outfits._part(SphereMesh.new(), Color("3f7f3a").lightened(rng.randf() * 0.2), Vector3(bx, top + 0.35, rng.randf_range(g.position.y - 3.0, g.end.y)),
+			Vector3.ZERO, Vector3.ONE * rng.randf_range(0.7, 1.2))
+		root.add_child(bush)
+	# old pipes and a few rocks in the cut face
+	for k in 3:
+		var py := 0.6 + k * 0.7
+		var pipe := Outfits._part(CylinderMesh.new(), Color("6b5a4a") if k != 1 else Color("8a8f96"), Vector3(r.get_center().x, py, g.position.y - 0.05),
+			Vector3(0, 0, PI / 2), Vector3(0.18, g.size.x + 2 * m, 0.18), true)
+		root.add_child(pipe)
+	for k in 8:
+		var rx := rng.randf_range(g.position.x - m, g.end.x + m)
+		root.add_child(Outfits._part(SphereMesh.new(), Color("8a8580"), Vector3(rx, rng.randf_range(-1.5, -0.4), g.end.y + 0.02),
+			Vector3.ZERO, Vector3(rng.randf_range(0.4, 0.8), rng.randf_range(0.3, 0.5), 0.3)))
 
 
 func _stairs_hut(root: Node3D, at: Vector3) -> void:

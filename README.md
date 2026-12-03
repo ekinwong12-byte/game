@@ -457,10 +457,14 @@ the price a day; the Second Restaurant has none.
   It's self-service: guests order at the stalls, which cook, serve and clear the tables
   themselves (no waiters or kitchen needed). Big groups come twice as often.
 - **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
-  booked parties; they pay double but lose patience 20% faster.
+  booked parties; they pay double but lose patience 20% faster. The rooms are warmly lit and
+  can be furnished in Build (any table placed there is VIP/booking only); the banquet tables can
+  be moved or sold. It's a penthouse floor: glass walls look out on the city towers and clouds.
 - **Basement Wine Bar** (level 13, needs the Wine Cellar): after 18:00 about a third of parties go
   downstairs for a $10 nightcap. They sit at the bar stools or in the armchair lounges and the
   bartender pours them a glass; the bar has a back-bar of bottles, wine racks, barrels and a piano.
+  The room is shown as a cut-away underground: soil layers, rocks and old pipes, with grass,
+  a pavement, lamp posts and bushes at street level above.
 - **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00. A sky lounge above a
   sea of clouds, with glass railings, towers whose windows light up at night and blinking
   aircraft lights.
