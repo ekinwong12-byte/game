@@ -21,6 +21,7 @@ var _food: Node3D
 var _icon: Node3D
 var _bob := 0.0
 var from_x := 34.0        # where on the sidewalk this guest came from (and will leave to)
+var takeaway := false     # ordering at the takeaway window (Dining.try_takeaway)
 
 
 func begin(g, p: Party, i: int, entry: Dictionary) -> void:
@@ -37,7 +38,8 @@ func _process(delta: float) -> void:
 	tick_move(delta)
 	_update_umbrella(delta)
 	# catalog patience_mult < 1 means a shorter fuse; VIPs are extra demanding on top
-	var drain: float = game.patience_mult() / maxf(float(stats.patience_mult), 0.1) * (1.25 if party.vip else 1.0)
+	var drain: float = game.patience_mult() / maxf(float(stats.patience_mult), 0.1) * (1.25 if party.vip else 1.0) \
+		* game.dining.drain_mult(self)
 	match state:
 		"queue":
 			patience -= delta / 42.0 * drain * game.queue_mult() / game.patience_mult()
@@ -56,7 +58,11 @@ func _process(delta: float) -> void:
 			patience = maxf(patience - delta / 60.0 * drain, minf(patience, 0.2))
 			_wait_order += delta
 			# no waiter free for a while (or the one coming is held up): order at the counter
-			if (_wait_order > 6.0 and not party.order_claimed) or _wait_order > 15.0:
+			# (with QR menus they order from their phones much sooner)
+			var qr: bool = "qr_menus" in game.upgrades
+			if (_wait_order > (2.0 if qr else 6.0) and not party.order_claimed) or _wait_order > (8.0 if qr else 15.0):
+				if qr and not party.order_claimed:
+					game.popup_text(global_position + Vector3(0, 2.3, 0), tr("QR order"), Color("9be7ff"), 0.5)
 				game.take_party_order(party, null)
 		"waiting_food":
 			patience -= delta / 50.0 * drain
@@ -84,6 +90,10 @@ func _on_arrived() -> void:
 			face_toward(global_position + Vector3(-1, 0, 0))
 		"to_seat":
 			_sit()
+		"to_takeaway":
+			rotation.y = -PI / 2
+			state = "wants_order"
+			order_now()
 		"leave":
 			game.customer_gone(self)
 			queue_free()
@@ -163,7 +173,7 @@ func serve(food: Node3D) -> void:
 	food.global_position = seat.food_pos
 	food.rotation = Vector3.ZERO
 	state = "eating"
-	_timer = randf_range(4.5, 6.5)
+	_timer = randf_range(4.5, 6.5) if not takeaway else 0.8
 	game.sfx("plate")
 	if patience > 0.7:
 		react("heart")
@@ -202,7 +212,9 @@ func leave(angry: bool) -> void:
 	if angry:
 		speed = 3.3 * float(stats.walk_speed_mult)
 		react("storm")
-	if position.x < 11.0:  # inside the restaurant: step out of the seat, then around the furniture
+	if takeaway and position.x > 11.0 and position.z < 2.0:   # round the tree by the takeaway window
+		walk([Vector3(15.0, 0, 1.6)] + game.exit_path(self))
+	elif position.x < 11.0:  # inside the restaurant: step out of the seat, then around the furniture
 		var pts: Array = []
 		if not seat.is_empty():
 			pts.append(seat.approach)

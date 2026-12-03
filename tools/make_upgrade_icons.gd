@@ -16,6 +16,10 @@ const JOBS := [
 	["chefs_table", "rb", "table_round_A_decorated"], ["golden_service", "rb", "menu"], ["staff_academy", "kaykit", "book_set"],
 	["extractor_hood", "rb", "extractorhood"], ["walk_in_fridge", "rb", "fridge_B"], ["kitchen_ext", "rb", "stove_multi"],
 	["kitchen_porter", "rb", "kitchencounter_sink"], ["prep_cook", "rb", "food_ingredient_carrot_chopped"], ["sous_chef", "rb", "stew_pot"],
+	["restaurant_rank", "pack", "oldstyle_chandelier"], ["comfy_seating", "kaykit", "armchair_pillows"], ["climate", "pack", "shared_patio_heater"],
+	["restrooms", "rb", "door_A"], ["kids_corner", "pack", "japanese_lucky_cat"], ["stage", "pack", "oldstyle_grand_piano"],
+	["card_machine", "kaykit", "book_single"], ["qr_menus", "rb", "menu"], ["bar_counter", "pack", "shared_bar_counter"],
+	["takeaway", "rb", "crate_buns"], ["delivery", "pack", "italian_vespa"], ["reservations", "kaykit", "pictureframe_standing_A"],
 ]
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 var vp: SubViewport
@@ -67,6 +71,9 @@ func _process(_d: float) -> bool:
 	holder = Node3D.new()
 	vp.add_child(holder)
 	var j: Array = JOBS[i]
+	var only := OS.get_environment("ONLY")   # e.g. ONLY=stage,delivery renders just those
+	if only != "" and not j[0] in only.split(","):
+		return false
 	var n: Node3D
 	match j[1]:
 		"item": n = Art.build(j[2], [])

@@ -110,6 +110,8 @@ var today := {}
 var spawn_timer := 2.0
 var demo := false
 var factory: BistroCharacterFactory
+var dining: Dining
+var _pending_booking_note := ""
 var event_spawn_mult := 1.0
 var event_tip_mult := 1.0        # festivals: guests tip more
 var power_out := false
@@ -191,6 +193,9 @@ func _ready() -> void:
 	_reset_today()
 	factory = BistroCharacterFactory.new()
 	add_child(factory)
+	dining = Dining.new()
+	add_child(dining)
+	dining.setup(self)
 	_build_environment()
 	visuals = Visuals.new()
 	add_child(visuals)
@@ -244,6 +249,8 @@ func _ready() -> void:
 		buzz = 0.0
 	for u in upgrades:
 		_build_upgrade(u)
+	dining.new_day()
+	_pending_booking_note = ""   # (the Reserved cards show them)
 	events = EventDirector.new()
 	events.game = self
 	add_child(events)
@@ -383,6 +390,8 @@ func _reset_today() -> void:
 	for c in chefs:
 		c.day_stats = {"cooked": 0, "stars": 0, "fires": 0, "burnt": 0}
 	special_dish = _pick_special()
+	if dining and weather:
+		dining.new_day()
 
 
 func _pick_special() -> String:
@@ -1022,6 +1031,8 @@ func ambience() -> int:
 		total += 2
 	if floor_style != "bistro":
 		total += 2
+	if dining:
+		total += dining.ambience_bonus()
 	return total
 
 
@@ -1262,6 +1273,7 @@ func _process(delta: float) -> void:
 		_autopilot(delta)
 	_time += delta
 	_cool_pass_plates()
+	dining.tick(delta)
 	_mishap_quiet = maxf(_mishap_quiet - delta, 0.0)
 	_update_rush()
 	# lighting, goals and the HUD don't need updating every frame (real time, so they keep
@@ -1322,7 +1334,7 @@ func _spawn_interval() -> float:
 		base *= 0.7
 	base *= event_spawn_mult
 	if weather:
-		base /= weather.effect("guests")
+		base /= dining.weather_guests(weather.effect("guests"))
 	var h := hour()
 	if h < 8.0 or h > 22.0:
 		base *= 1.8
@@ -1338,8 +1350,10 @@ func _spawn_party() -> void:
 	if biggest >= 6 and randf() < 0.08:
 		n = randi_range(5, 6)
 	n = mini(n, maxi(biggest, 1))
-	var vip_chance := 0.24 if "chefs_table" in upgrades else 0.12
-	spawn_party(n, n <= 2 and randf() < vip_chance and day + served_total > 3)
+	var vip_chance := (0.24 if "chefs_table" in upgrades else 0.12) + dining.vip_bonus()
+	var p := spawn_party(n, n <= 2 and randf() < vip_chance and day + served_total > 3)
+	if "kids_corner" in upgrades and n >= 3 and randf() < 0.4:
+		p.tag = 'family'
 
 
 func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
@@ -1363,7 +1377,7 @@ func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 
 ## The smallest free, clean table that fits the party.
 func _free_table(n: int) -> Dictionary:
-	var fits := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and t.seats.size() >= n)
+	var fits := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and t.seats.size() >= n and not t.get("booked", false))
 	if fits.is_empty():
 		return {}
 	var smallest: int = fits.map(func(t): return t.seats.size()).min()
@@ -1376,9 +1390,24 @@ func party_at_door(p: Party) -> void:
 	sfx("bell")
 	if p.vip:
 		show_toast(tr("VIP arriving: ") + " & ".join(p.members.map(func(m): return m.display_name())))
+	if p.tag == "booking":
+		# a booked party: straight to their table, or first in line if it isn't ready
+		var held := dining.held_table(p)
+		if held.is_empty():
+			held = _free_table(p.size())
+		if not held.is_empty():
+			_seat_party(p, held)
+			popup_text(p.leader().global_position + Vector3(0, 2.4, 0), tr("Booked table"), Color("c9f2b4"), 0.7)
+		else:
+			queue.push_front(p)
+			p.state = "queue"
+			_reflow_queue()
+		return
 	var t := _free_table(p.size())
 	if not t.is_empty() and queue.is_empty():
 		_seat_party(p, t)
+	elif (queue.size() >= 1 or t.is_empty()) and randf() < 0.6 and dining.try_takeaway(p):
+		pass
 	elif queue.size() < MAX_QUEUE:
 		queue.append(p)
 		p.state = "queue"
@@ -1434,6 +1463,8 @@ func party_storm_out(p: Party) -> void:
 		m.leave(true)
 	today.lost += p.size()
 	walkout_review(p, never_seated)
+	if p.tag == "booking":
+		walkout_review(p, false)   # they had booked: twice as harsh
 	popup_text(where + Vector3(0, 2.4, 0), tr("Too slow!"), Color("ff5a4f"))
 	sfx("angry")
 	if p.tag == "critic":
@@ -1443,14 +1474,30 @@ func party_storm_out(p: Party) -> void:
 
 func member_finished(c: Customer) -> void:
 	var p := c.party
-	if p.state != "seated" or not p.all_done():
+	if p.state != "seated" or not p.all_done() or p.paying:
 		return
+	p.paying = true
+	if p.tag == "takeaway":
+		_pay_party(p)
+		return
+	# waiting for the bill (a card machine makes it instant)
+	if dining.bill_wait() > 1.0 and randf() < 0.5:
+		popup_text(p.leader().global_position + Vector3(0, 2.4, 0), tr("Bill, please!"), Color("fff1c9"), 0.55)
+	get_tree().create_timer(dining.bill_wait(), false).timeout.connect(func():
+		if p.state == "seated":
+			_pay_party(p))
+
+
+func _pay_party(p: Party) -> void:
 	var total := 0
 	var tips := 0
 	var bonus := style_tip_bonus()
 	for m in p.members:
 		var price: int = int(DISHES[m.dish].price * (VIP_MULT if p.vip else 1.0)
-			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0))
+			* (1.3 if m.dish == special_dish else 1.0) * (1.2 if is_rush() else 1.0) * dining.price_mult()
+			* (1.2 if p.tag == "booking" else 1.0) * (0.9 if p.tag == "takeaway" else 1.0))
+		if p.tag == "family":
+			price += 5
 		if "espresso" in upgrades:
 			price += 4
 		if "wine_cellar" in upgrades:
@@ -1468,10 +1515,15 @@ func member_finished(c: Customer) -> void:
 			w_mult += 0.04 * (server.level - 1)
 			if p.vip and Staff.waiter_specialty(server.data) == "vip":
 				w_mult += 0.25
-		# (balanced on a 30-day play test: tips come to roughly 35-60% of food sales)
-		var tip := int(round(price * 0.24 * m.patience * float(m.stats.tip_multiplier) * q_mult * w_mult
-			* (1.0 + 0.01 * mini(ambience(), 40) + bonus) * weather.effect("tips")
-			* (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult))
+		# every bonus multiplies, but past 1x they count only half, and a tip is never more than 60%
+		# of the bill (late-game bonuses used to push tips above food sales)
+		var boost: float = float(m.stats.tip_multiplier) * q_mult * w_mult * (1.0 + 0.01 * mini(ambience(), 40) + bonus) \
+			* weather.effect("tips") * (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult * dining.tip_mult()
+		if boost > 1.0:
+			boost = 1.0 + (boost - 1.0) * 0.5
+		var tip := mini(int(round(price * 0.24 * m.patience * boost)), int(price * 0.6))
+		if p.tag == "takeaway":
+			tip = int(tip * 0.3)
 		total += price + tip
 		tips += tip
 		if is_instance_valid(server):
@@ -1481,6 +1533,8 @@ func member_finished(c: Customer) -> void:
 		today_dishes[m.dish] = [td[0] + 1, td[1] + m.quality]
 	money += total
 	today.revenue += total - tips
+	if p.tag == "takeaway":
+		today.takeaway = int(today.get("takeaway", 0)) + p.size()
 	_record_guests(p)
 	var avg := 0.0
 	for m in p.members:
@@ -1564,6 +1618,7 @@ func clear_guests() -> int:
 	customers.clear()
 	queue.clear()
 	orders.clear()
+	dining.clear()
 	for t in tables:
 		t.party = null
 		t.claimed = false
@@ -2148,7 +2203,7 @@ func take_from_pass(it: Dictionary) -> Node3D:
 
 
 func patience_mult() -> float:
-	var w: float = weather.effect("patience") if weather else 1.0
+	var w: float = dining.weather_patience(weather.effect("patience")) if weather else 1.0
 	return w / (1.0 + 0.05 * mini(ambience(), 40))
 
 
@@ -2348,7 +2403,7 @@ const REVIEW_RATE := 0.08     # how much one guest's review moves the running av
 func guest_review(m, vip := false) -> void:
 	var k := REVIEW_RATE * (2.0 if vip else 1.0)
 	food_review = lerpf(food_review, FOOD_SCORE[clampi(m.quality, 1, 3) - 1], k)
-	service_ema = lerpf(service_ema, clampf(m.patience, 0.0, 1.0), k)
+	service_ema = lerpf(service_ema, clampf(m.patience + (0.02 if "restrooms" in upgrades else 0.0), 0.0, 1.0), k)
 	update_rating()
 
 
@@ -2417,6 +2472,7 @@ func wages() -> int:
 	for id in HELPER_WAGES:
 		if id in upgrades:
 			total += HELPER_WAGES[id]
+	total += dining.wages()
 	return int(total)
 
 
@@ -2516,6 +2572,11 @@ func _show_summary(costs: int, net: int) -> void:
 		[tr("Rent & upkeep"), "-$%d" % rent()], [tr("Staff wages"), "-$%d" % wages()], [tr("Groceries"), "-$%d" % _last_groceries],
 		[tr("Rating"), "%.1f  ->  %.1f" % [today.rating_start, rating]], [tr("Weather"), weather.icon_text()],
 	]
+	# the dining-room upgrades' share of the day (only when there was some)
+	if int(today.get("takeaway", 0)) + int(today.get("delivery", 0)) > 0:
+		rows.insert(3, [tr("Takeaway / delivery"), "%d / %d" % [int(today.get("takeaway", 0)), int(today.get("delivery", 0))]])
+	if int(today.get("bar", 0)) > 0:
+		rows.insert(rows.size() - 5, [tr("Bar drinks"), "$%d" % int(today.bar)])
 	for r in rows:
 		grid.add_child(_label(r[0], 16, Color("f3e6d3")))
 		var v := _label(r[1], 16, Color("ff8a7a") if r[1].begins_with("-") else Color("ffffff"))
@@ -2645,6 +2706,10 @@ func _close_summary() -> void:
 		event_banner(_pending_banner)
 		_pending_banner = ""
 		return
+	if _pending_booking_note != "":
+		show_toast(_pending_booking_note, 4.5)
+		_pending_booking_note = ""
+		return
 	show_toast(tr("Day %d - %s is open!") % [day, shown_name()])
 
 
@@ -2659,17 +2724,28 @@ func station_level(id: String) -> int:
 	return int(upgrade_levels.get(id, 1)) if id in upgrades else 0
 
 
+## Upgrades bought again to level them up (cooking stations, restaurant rank, comfy seating).
+func is_leveled(id: String) -> bool:
+	return id in Kitchen.STATIONS or Catalog.UPGRADES[id].has("level_costs")
+
+
 func next_level_cost(id: String) -> int:
-	return int(Catalog.UPGRADES[id].cost * [1.0, 2.5, 5.0][clampi(station_level(id), 0, 2)])
+	var u: Dictionary = Catalog.UPGRADES[id]
+	if u.has("level_costs"):
+		return int(u.level_costs[clampi(station_level(id), 0, 2)])
+	return int(u.cost * [1.0, 2.5, 5.0][clampi(station_level(id), 0, 2)])
 
 
 func next_level_needs(id: String) -> int:
-	return int(Catalog.UPGRADES[id].level) + 3 * station_level(id)
+	var u: Dictionary = Catalog.UPGRADES[id]
+	if u.has("level_needs"):
+		return int(u.level_needs[clampi(station_level(id), 0, 2)])
+	return int(u.level) + 3 * station_level(id)
 
 
 func buy_upgrade(id: String) -> void:
 	var u: Dictionary = Catalog.UPGRADES[id]
-	if id in Kitchen.STATIONS and id in upgrades:
+	if is_leveled(id) and id in upgrades:
 		var lv := station_level(id)
 		if lv >= STATION_MAX or money < next_level_cost(id) or level < next_level_needs(id):
 			return
@@ -2800,6 +2876,16 @@ func _build_upgrade(id: String) -> void:
 			nodes = [ext]
 		"kitchen_porter", "prep_cook", "sous_chef":
 			_hire_helper(id)
+		"qr_menus", "restaurant_rank":
+			dining.rebuild_table_extras()
+		"reservations":
+			if dining.bookings.is_empty():
+				dining.new_day()
+				if _pending_booking_note != "":
+					show_toast(_pending_booking_note, 4.0)
+					_pending_booking_note = ""
+		_:
+			nodes = dining.build(id)
 	upgrade_nodes[id] = nodes
 	for n in nodes:
 		if n is Node3D:
@@ -2891,6 +2977,8 @@ func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
 
 
 func _rebuild_table_vases() -> void:
+	if dining:
+		dining.rebuild_table_extras()
 	_clear_upgrade("vases")
 	if not "vases" in upgrades:
 		return

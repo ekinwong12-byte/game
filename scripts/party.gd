@@ -9,6 +9,7 @@ var tag := ""             # "critic" for the food critic event
 var state := "arriving"   # arriving, queue, seated, leaving
 var paid := 0
 var order_claimed := false   # a waiter is on the way to take the order
+var paying := false          # eaten, waiting for the bill
 
 
 func leader() -> Node3D:

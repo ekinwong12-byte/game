@@ -151,6 +151,7 @@ const REACTION_ICONS := {
 	"alert": ["hourglass", "alert2"],                                           # waiting too long for food
 	"dizzy": ["cloud_dizzy", "cloud_cry", "cloud_rain"],                        # waiting too long in the queue
 	"served": ["cloche", "soup"],                                               # food arrives
+	"music": ["music"],                                                         # live music on the stage
 }
 static var _reaction_tex := {}
 

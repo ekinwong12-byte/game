@@ -399,6 +399,34 @@ Table Flowers, Flower Planters, Awning & Sign (shows your restaurant's name), Wa
 Lounge, Host Stand, Fairy Lights, Jukebox, Dishwasher (tables cleared twice as fast),
 Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 
+### Dining room
+- **Restaurant Rank** (levels 1-3: Fine Bistro, Fine Dining, Grand Restaurant): menu prices
+  +12% a rank, more VIPs and candles on every table, but guests lose patience 6% faster a rank.
+- **Comfy Seating** (levels 1-3): seated guests lose patience 10 / 20 / 30% slower.
+- **Air Conditioning & Heaters**: bad weather no longer drains patience and keeps only half as
+  many guests away. Patio heaters stand by the queue.
+- **Restrooms**: +2 ambience and a slightly better service review.
+- **Kids' Corner**: some groups of 3+ are families: 20% more patient, +$5 dessert each.
+- **Live Music Stage**: a pianist plays outside from 17:00: +4 ambience and +8% tips in the
+  evening ($30 a day).
+
+### Service and income
+- **Card Machine**: guests pay at once (without it they wait about 2 seconds for the bill) and
+  tip 6% more.
+- **QR Menus**: guests order from their phones after 2 seconds when no waiter is free.
+- **Bar Counter**: guests in the queue buy $4 drinks (up to two each) and lose patience 20% slower.
+- **Takeaway Window**: when it's full, parties of 1-2 may order at the window beside the door
+  (10% cheaper, small tips) instead of queueing or leaving.
+- **Delivery Rider**: phone orders from 11:00 to 21:30 (more with a better rating). The kitchen
+  cooks them, a waiter brings them to the door and the rider scoots off: dish price + $4.
+  Orders not ready in about 95 seconds are cancelled. $25 a day.
+- **Reservations Book**: 2-3 parties book each day (shown when the day starts). A table is held
+  with a "Reserved" sign a little before; on time they pay 20% more, but if they have to wait
+  and walk out the review counts twice.
+
+Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
+60% of the bill. On a 20-day play test tips came to about 33-40% of food sales.
+
 ## Goals, rushes and specials
 
 - **Goals:** a ladder of 20 goals with cash rewards appears in the top-right corner,
@@ -507,6 +535,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/outfits.gd`: per-character sizing from the catalog (and the shape helpers used by decorations)
 - `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
+- `scripts/dining.gd`: the dining room and service upgrades (rank, bookings, takeaway, delivery, bar, live music)
 - `scripts/staff.gd`: chef and waiter behaviour
 - `scripts/decor.gd`: builders for the exterior upgrades (awning and sign, planters, lounge, fairy lights, table flowers)
 - `scripts/goals.gd`: the goal ladder

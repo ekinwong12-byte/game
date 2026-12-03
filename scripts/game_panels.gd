@@ -209,7 +209,7 @@ func _refresh_upgrades() -> void:
 		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
 		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
 			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
-	for cat in ["Exterior & Service", "Kitchen", "Kitchen staff", "Prestige"]:
+	for cat in ["Exterior & Service", "Dining room", "Service & income", "Kitchen", "Kitchen staff", "Prestige"]:
 		_section(upgrades_list, tr(cat))
 		if cat == "Kitchen":
 			var lay: Button = game._button(tr("Kitchen layout: move stoves and stations"), Vector2(0, 40))
@@ -230,6 +230,17 @@ func _refresh_upgrades() -> void:
 					var need: int = game.next_level_needs(id)
 					var lab: String = (tr("Level %d") % need) if game.level < need else tr("Level %d  $%d") % [lv + 1, game.next_level_cost(id)]
 					_row(upgrades_list, title, info, lab, game.level >= need, game.buy_upgrade.bind(id), game.next_level_cost(id), _upgrade_picture(id))
+				continue
+			if u.has("level_desc") and id in game.upgrades:
+				# dining room upgrades with levels: rank and comfy seating
+				var lv2: int = game.station_level(id)
+				var title2 := "%s   %s" % [tr(u.name), game.dining.rank_name() if id == "restaurant_rank" else tr("Level %d") % lv2]
+				if lv2 >= game.STATION_MAX:
+					_row(upgrades_list, title2, tr(u.level_desc[lv2 - 1]), tr("Max"), false, Callable(), 0, _upgrade_picture(id))
+				else:
+					var need2: int = game.next_level_needs(id)
+					var lab2: String = (tr("Level %d") % need2) if game.level < need2 else tr("Level %d  $%d") % [lv2 + 1, game.next_level_cost(id)]
+					_row(upgrades_list, title2, tr("Next: ") + tr(u.level_desc[lv2]), lab2, game.level >= need2, game.buy_upgrade.bind(id), game.next_level_cost(id), _upgrade_picture(id))
 				continue
 			if id in game.upgrades:
 				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable(), 0, _upgrade_picture(id))
