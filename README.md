@@ -456,6 +456,9 @@ the price a day; the Second Restaurant has none.
 - **Hawker Court** (level 11): an open-air food court past the East Wing, along the front path.
   It's self-service: guests order at the stalls, which cook, serve and clear the tables
   themselves (no waiters or kitchen needed). Big groups come twice as often.
+  The three stalls (Laksa, Satay, Kolo Mee) are Sarawak-style: attap roofs with crossed gable
+  horns and a hornbill on top, painted signs with the dish, striped awnings, carved-motif
+  counters laid with their food (Satay's grill smokes), lanterns, banners and hibiscus pots.
 - **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
   booked parties; they pay double but lose patience 20% faster. The rooms are warmly lit and
   can be furnished in Build (any table placed there is VIP/booking only); the banquet tables can

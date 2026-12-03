@@ -300,8 +300,13 @@ static func hornbill_pole(nb: Node3D, pos: Vector3) -> void:
 	var motif := _tex_mat("motif.png", Vector3(3, 1.5, 1))
 	_mesh(root, _cyl(0.3, 0.34, 4.6, 12), motif, Vector3(0, 2.7, 0))
 	_mesh(root, _cyl(0.42, 0.42, 0.18, 12), _col(Color("2a1a10")), Vector3(0, 5.05, 0))
-	var bird := _node(root, Vector3(0, 5.15, 0))
-	bird.scale = Vector3.ONE * 1.3
+	hornbill(root, Vector3(0, 5.15, 0), 1.3)
+
+
+## A kenyalang (rhinoceros hornbill) figure, facing +z.
+static func hornbill(root: Node3D, at: Vector3, size: float, yaw := 0.0) -> void:
+	var bird := _node(root, at, yaw)
+	bird.scale = Vector3.ONE * size
 	var black := _col(Color("1b1716"), true, 0.5)
 	var white := _col(Color("f2eee6"))
 	var yellow := _col(Color("f2c12e"), true, 0.4)
