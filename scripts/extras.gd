@@ -6,7 +6,7 @@ extends Node
 ## waiter; the Car Park, Bakery and Kitchen Wing behind the restaurant, the second restaurant
 ## across the street and the Michelin star challenge.
 
-const WING_X := [1.6, 4.1, 6.6, 9.1]     # Kitchen Wing stoves, in a room behind the kitchen
+const WING_X := [1.4, 3.6, 5.8, 8.0]     # Kitchen Wing stoves, in a room behind the kitchen
 const WING_Z := -14.2
 const HATCH_Z := -11.35                 # wing cooks pass plates through a hatch in the wall
 const CAR_PARK := Rect2(13.0, -15.6, 18.0, 4.8)
@@ -447,9 +447,13 @@ func build(id: String) -> void:
 			for x in hatch_xs():   # pass-through counters behind the serving hatches
 				_box(root, Vector3(3.4, 0.9, 0.6), Color("b9bec6"), Vector3(x, 0.45, -10.8))
 				_box(root, Vector3(3.4, 0.06, 0.7), Color("e6e8ec"), Vector3(x, 0.93, -10.8))
+			# the wash-up moves in here, out of the kitchen doorway's way
+			var sink: Node3D = game.make_model("kitchencounter_sink")
+			root.add_child(sink)
+			sink.position = Vector3(10.4, 0, WING.position.y + 1.25)
 			var fridge: Node3D = game.make_model("fridge_A")
 			root.add_child(fridge)
-			fridge.position = Vector3(WING.end.x - 0.7, 0, WING.position.y + 1.0)
+			fridge.position = Vector3(WING.end.x - 0.7, 0, -12.4)
 			fridge.rotation.y = -PI / 2
 			for lx in [WING.position.x + 2.5, WING.end.x - 2.5]:
 				_lamp(root, Vector3(lx, 3.2, WING.get_center().y))
@@ -518,12 +522,12 @@ func hatch_xs() -> Array:
 
 ## A wing cook's walk from their stove through the door to the pass at x (and back, reversed).
 func wing_route(pass_x: float) -> Array:
-	var d := wing_door_x()
+	var d := wing_door_x() - 0.2
 	return [Vector3(d, 0, -11.6), Vector3(d, 0, -9.3), Vector3(d, 0, -6.4), Vector3(pass_x, 0, game.PASS_Z - 1.45)]
 
 
 func wing_route_home(home: Vector3) -> Array:
-	var d := wing_door_x()
+	var d := wing_door_x() - 0.2
 	return [Vector3(d, 0, -6.4), Vector3(d, 0, -9.3), Vector3(d, 0, -11.6), home]
 
 

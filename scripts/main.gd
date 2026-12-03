@@ -653,8 +653,8 @@ func _rebuild_room() -> void:
 	_towelrail = _room_place("towelrail", Vector3(min_x + 4.0, 0, -9.6))
 	_towelrail.visible = not "stone_oven" in upgrades
 	if wing_door:
-		_room_place("kitchencounter_sink", Vector3(11.2, 0, -8.9), -PI / 2)
-		_room_place("kitchencounter_straight_A_decorated", Vector3(11.2, 0, -6.9), -PI / 2)
+		# the sink goes into the Kitchen Wing; only a counter stays, flat against the east wall
+		_room_place("kitchencounter_straight_A_decorated", Vector3(11.25, 0, -8.6), -PI / 2)
 	else:
 		_room_place("kitchencounter_sink", Vector3(9.6, 0, -9.0))
 		_room_place("kitchencounter_straight_A_decorated", Vector3(11, 0, -7.5), -PI / 2)
@@ -676,6 +676,10 @@ func _rebuild_room() -> void:
 		x += 11.0
 	if terrace_owned():
 		_build_terrace()
+	for h in helpers:   # the porter washes up wherever the sink is
+		if is_instance_valid(h) and h.helper_kind == "kitchen_porter":
+			h.home = porter_spot()
+			h.position = h.home
 	if extras and extras.has_exp("bakery") and extras._nodes.has("bakery"):
 		extras.build("bakery")   # it follows the west end of the kitchen as the room grows
 	_apply_styles()
@@ -2228,6 +2232,12 @@ func _update_pantry() -> void:
 			p.queue_free()
 	_pantry_props.clear()
 	var spots := [Vector3(min_x + 1.2, 0, -6.6), Vector3(min_x + 1.2, 0, -5.6), Vector3(10.8, 0, -5.4), Vector3(10.8, 0, -6.4)]
+	if "bakery" in expansions:   # the fridges stand along the west wall, out of the Bakery door's way
+		spots[0] = Vector3(min_x + 0.8, 0, -5.4)
+		spots[1] = Vector3(min_x + 1.7, 0, -5.4)
+	if "kitchen_wing" in expansions:   # keep the walk from the wing's door clear
+		spots[2] = Vector3(8.6, 0, -5.5)
+		spots[3] = Vector3(11.4, 0, -5.3)
 	var i := 0
 	for g in Kitchen.GROUPS:
 		if levels[g] > 0:
@@ -2993,8 +3003,8 @@ func _build_upgrade(id: String) -> void:
 			var st := Art.steam(m, Vector3(0.15, 0.6, 0.1))
 			st.emitting = true
 			nodes = [m]
-		"prep":
-			nodes = [_upgrade_model("shared_prep_station", Vector3(10.3, 0, -6.9), -PI / 2)]
+		"prep":   # against the east wall when the Kitchen Wing's door needs the corner clear
+			nodes = [_upgrade_model("shared_prep_station", Vector3(11.2, 0, -6.4) if "kitchen_wing" in expansions else Vector3(10.3, 0, -6.9), -PI / 2)]
 		"busser":
 			if bussers.is_empty():
 				_hire_busser()
@@ -3054,7 +3064,7 @@ func _build_upgrade(id: String) -> void:
 			light.position = Vector3((x0 + x1) * 0.5, 1.8, PASS_Z)
 			nodes.append(light)
 		"walk_in_fridge":
-			nodes = [_upgrade_model_rb("fridge_B", Vector3(min_x + 1.7, 0, -6.6), PI / 2, 0.8)]
+			nodes = [_upgrade_model_rb("fridge_B", Vector3(min_x + (0.8 if "bakery" in expansions else 1.7), 0, -6.6), PI / 2, 0.8)]
 		"sprinkler":
 			# a fire extinguisher on the wall and sprinkler heads over the stoves
 			var ext := MeshInstance3D.new()
@@ -3157,13 +3167,18 @@ func _hire_helper(id: String) -> void:
 			return
 	var pool: String = "waitstaff" if id == "kitchen_porter" else "chefs"
 	var entry: Dictionary = factory.pick_entry(pool, false, _staff_ids(chefs + waiters + helpers))
-	var spot: Vector3 = {"kitchen_porter": Vector3(9.6, 0, -7.75), "prep_cook": Vector3(min_x + 3.0, 0, PASS_Z - 1.25),
+	var spot: Vector3 = {"kitchen_porter": porter_spot(), "prep_cook": Vector3(min_x + 3.0, 0, PASS_Z - 1.25),
 		"sous_chef": Vector3(0.0, 0, STOVE_Z + 2.6)}[id]
 	var h := Staff.new()
 	h.helper_kind = id
 	add_child(h)
 	h.begin(self, "helper", spot, entry)
 	helpers.append(h)
+
+
+## Where the kitchen porter washes up: at the sink, which moves into the Kitchen Wing.
+func porter_spot() -> Vector3:
+	return Vector3(10.4, 0, -13.6) if "kitchen_wing" in expansions else Vector3(9.6, 0, -7.75)
 
 
 func _upgrade_model(id: String, pos: Vector3, yaw: float) -> Node3D:
@@ -3252,6 +3267,9 @@ func _open_area(id: String) -> void:
 		extras.build(id)
 	if id in ["kitchen_wing", "bakery"]:
 		_rebuild_room()   # knock a doorway through the kitchen's back wall
+		for u in ["prep", "walk_in_fridge"]:
+			if u in upgrades:
+				_build_upgrade(u)
 	if id == "private_rooms":
 		for t in PRIVATE_TABLES:
 			_spawn_record(_add_record(t[0], t[1], 0))
