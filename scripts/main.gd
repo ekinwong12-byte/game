@@ -114,6 +114,7 @@ var dining: Dining
 var zones: Zones
 var extras: Extras
 var floors_button: Button
+var restaurants_button: Button
 var _pending_booking_note := ""
 var _extra_lines: Array = []       # end-of-day income from the food truck / second restaurant
 var event_spawn_mult := 1.0
@@ -228,13 +229,17 @@ func _ready() -> void:
 	roll_market()
 	var loaded := false
 	if not demo and not "--new" in args:
+		slot = _read_slot()
 		loaded = _load_game()
+	if not loaded and slot == 1 and _branch_name() != "":
+		restaurant_name = _branch_name()
 	_rebuild_room()
 	if not loaded:
 		_start_layout()
 	for p in placed:
 		_spawn_record(p, false)
 	_refresh_layout()
+	_update_floors_button()
 	if not loaded:
 		hire_chef()
 		hire_waiter()
@@ -319,7 +324,7 @@ func rebuild_ui() -> void:
 	get_tree().paused = was_paused
 	_refresh_hud()
 	if at_title:
-		ui.show_title(FileAccess.file_exists(SAVE_PATH))
+		ui.show_title(FileAccess.file_exists(save_path()))
 	ui.toggle_settings()   # back where the player was: the settings panel, now in the new language
 
 
@@ -3330,6 +3335,10 @@ func buy_expansion(index: int) -> void:
 			if u in upgrades:
 				_build_upgrade(u)
 		add_xp(100)
+		if e.id == "franchise":
+			_update_floors_button()
+			event_banner(tr("Your second restaurant is ready! Tap the Restaurants button to go there and start it from scratch."))
+			return
 		event_banner(tr("%s is open! More room to build and decorate.") % tr(e.name) if e.id in AREA_ROOMS
 			else tr("%s is open!") % tr(e.name))
 		_update_floors_button()
@@ -3343,7 +3352,7 @@ const AREA_ROOMS := ["west_wing", "grand_hall", "terrace", "sidewalk_cafe", "eas
 ## Can this expansion be bought now (level reached, and what it needs is there)?
 func expansion_available(index: int) -> bool:
 	var e: Dictionary = Catalog.EXPANSIONS[index]
-	if e.id in expansions or level < e.level:
+	if e.id in expansions or level < e.level or (e.id == "franchise" and slot == 1):
 		return false
 	if e.get("free", false):
 		return not e.has("needs_upgrade") or e.needs_upgrade in upgrades
@@ -3386,6 +3395,8 @@ const PRIVATE_TABLES := [["oldstyle_banquet_table", Vector3(305.0, 0, 2.2)], ["o
 func _update_floors_button() -> void:
 	if floors_button:
 		floors_button.visible = zones.any_floor()
+	if restaurants_button:
+		restaurants_button.visible = has_second_restaurant() and not demo
 
 
 ## The camera's home view, also widened to the east plot when the cafe or East Wing is built.
@@ -3423,7 +3434,7 @@ func buy_dish(d: String) -> void:
 func _write_save(data: Dictionary) -> void:
 	if demo:
 		return
-	var tmp := SAVE_PATH + ".tmp"
+	var tmp := save_path() + ".tmp"
 	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return
@@ -3431,13 +3442,82 @@ func _write_save(data: Dictionary) -> void:
 	f.close()
 	# keep the previous save as a backup (used if the main save is ever damaged), then swap in the
 	# new one; the new file is complete on disk before anything is replaced
-	if FileAccess.file_exists(SAVE_PATH) and _readable_save(SAVE_PATH):
-		DirAccess.copy_absolute(ProjectSettings.globalize_path(SAVE_PATH), ProjectSettings.globalize_path(BACKUP_PATH))
-	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SAVE_PATH))
+	if FileAccess.file_exists(save_path()) and _readable_save(save_path()):
+		DirAccess.copy_absolute(ProjectSettings.globalize_path(save_path()), ProjectSettings.globalize_path(backup_path()))
+	DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(save_path()))
 
 
 const BACKUP_PATH := "user://bistro_save.bak.json"
 var _restored_backup := false
+
+
+# ------------------------------------------------------- two restaurants
+## 0 = your main restaurant, 1 = the second restaurant (bought as "Second Restaurant"). Each has
+## its own save; the one you last played is remembered in user://restaurant.cfg.
+var slot := 0
+const SLOT_PATH := "user://restaurant.cfg"
+
+
+func save_path() -> String:
+	return SAVE_PATH if slot == 0 else "user://bistro_save_2.json"
+
+
+func backup_path() -> String:
+	return BACKUP_PATH if slot == 0 else "user://bistro_save_2.bak.json"
+
+
+func _read_slot() -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(SLOT_PATH) != OK:
+		return 0
+	return clampi(int(cfg.get_value("game", "slot", 0)), 0, 1)
+
+
+func _write_slot(n: int, new_name := "") -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SLOT_PATH)
+	cfg.set_value("game", "slot", n)
+	if new_name != "":
+		cfg.set_value("game", "branch_name", new_name)   # the name the new second restaurant gets
+	cfg.save(SLOT_PATH)
+
+
+func _branch_name() -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(SLOT_PATH) != OK:
+		return ""
+	return str(cfg.get_value("game", "branch_name", ""))
+
+
+## Can the player go to the other restaurant from here?
+func has_second_restaurant() -> bool:
+	return slot == 1 or "franchise" in expansions
+
+
+## The other restaurant's name, from its save (or the name the new one will get).
+func other_restaurant_name() -> String:
+	var other := "user://bistro_save_2.json" if slot == 0 else SAVE_PATH
+	if FileAccess.file_exists(other):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(other))
+		if typeof(data) == TYPE_DICTIONARY and data.has("name"):
+			var n := str(data.name)
+			return tr("Bistro Tycoon") if n == "Bistro Tycoon" else n
+	return tr("%s 2") % shown_name()
+
+
+## Saves this restaurant and opens the other one. The second restaurant starts from scratch the
+## first time (day 1, level 1, starting money); the main one is kept exactly as it was.
+func switch_restaurant() -> void:
+	if not has_second_restaurant() or demo:
+		return
+	if build and build.active:
+		build.close()
+	_save_game()
+	var to := 1 - slot
+	_write_slot(to, tr("%s 2") % restaurant_name if to == 1 and not FileAccess.file_exists("user://bistro_save_2.json") else "")
+	Engine.set_meta("skip_title", true)
+	get_tree().paused = false
+	visuals.transition(func(): get_tree().reload_current_scene())
 
 
 ## Saves from before the floors were spread out (and the hawker court moved next door).
@@ -3460,7 +3540,7 @@ func _readable_save(path: String) -> bool:
 ## The save as text (saved first, so it is up to date).
 func save_text() -> String:
 	_save_game()
-	return FileAccess.get_file_as_string(SAVE_PATH) if FileAccess.file_exists(SAVE_PATH) else ""
+	return FileAccess.get_file_as_string(save_path()) if FileAccess.file_exists(save_path()) else ""
 
 
 ## A save code: the save compressed and written as letters, to copy and paste on another device.
@@ -3508,11 +3588,11 @@ func _save_game() -> void:
 
 
 func _load_game() -> bool:
-	var path := SAVE_PATH
+	var path := save_path()
 	if not FileAccess.file_exists(path) or not _readable_save(path):
 		# the save is missing or damaged (e.g. the phone died while saving): use the backup
-		if FileAccess.file_exists(BACKUP_PATH) and _readable_save(BACKUP_PATH):
-			path = BACKUP_PATH
+		if FileAccess.file_exists(backup_path()) and _readable_save(backup_path()):
+			path = backup_path()
 			_restored_backup = true
 		else:
 			return false
@@ -3671,7 +3751,7 @@ func _notification(what: int) -> void:
 
 
 func _new_game() -> void:
-	for path in [SAVE_PATH, BACKUP_PATH]:   # (the backup too, or it would bring the old restaurant back)
+	for path in [save_path(), backup_path()]:   # (the backup too, or it would bring the old restaurant back)
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	Engine.set_meta("skip_title", true)
@@ -4139,6 +4219,10 @@ func _build_hud() -> void:
 	floors_button.pressed.connect(func(): zones.next_floor())
 	floors_button.visible = false
 	corner.add_child(floors_button)
+	restaurants_button = _icon_button("chef", tr("Restaurants"))
+	restaurants_button.pressed.connect(func(): ui.restaurants_dialog())
+	restaurants_button.visible = false
+	corner.add_child(restaurants_button)
 	for b in [["guestbook", "Guestbook", func(): ui.toggle_book()], ["achievements", "Achievements", func(): panels.toggle_achievements()],
 			["photo", "Photo", func(): panels.photo_mode()], ["settings", "Settings", func(): ui.toggle_settings()]]:
 		var btn := _icon_button(b[0], tr(b[1]))

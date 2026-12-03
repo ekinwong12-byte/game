@@ -137,10 +137,6 @@ func end_of_day() -> Array:
 		var t := int((60 + 35 * game.rating + 4 * game.unlocked.size()) * price_mult())
 		_earn(t)
 		lines.append([tr("Food truck"), "$%d" % t])
-	if has_exp("franchise"):
-		var f := int((150 + 120 * game.rating + 8 * game.unlocked.size()) * price_mult())
-		_earn(f)
-		lines.append([tr("Second restaurant"), "$%d" % f])
 	if not contract.is_empty() and contract.get("accepted", false) and contract.state == "open":
 		_contract_failed()
 	contract = {}

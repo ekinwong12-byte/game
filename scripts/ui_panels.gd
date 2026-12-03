@@ -450,6 +450,15 @@ func _choice_row(parent: Container, text: String, options: Array, selected: int,
 
 ## A yes/no question drawn inside the HUD (not a separate popup window, which some devices don't
 ## let you tap). Dims everything behind it; "Cancel" or tapping outside closes it.
+## The Restaurants button: go to the other restaurant (each keeps its own money, staff and building).
+func restaurants_dialog() -> void:
+	var where: String = tr("You are in your second restaurant.") if game.slot == 1 else tr("You are in your main restaurant.")
+	var fresh: bool = game.slot == 0 and not FileAccess.file_exists("user://bistro_save_2.json")
+	var note: String = tr("It starts from scratch: day 1, level 1 and starting money. This restaurant is saved and kept just as it is.") if fresh \
+		else tr("Each restaurant keeps its own money, staff, menu and building. This one is saved and waits for you.")
+	confirm(game.hud, "%s\n\n%s\n%s" % [where, tr("Go to %s?") % game.other_restaurant_name(), note], tr("Go"), game.switch_restaurant)
+
+
 func confirm(layer: Node, question: String, ok_text: String, on_ok: Callable) -> void:
 	var dim := ColorRect.new()
 	dim.color = Color(0, 0, 0, 0.55)

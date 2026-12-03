@@ -468,7 +468,10 @@ the price a day; the Second Restaurant has none.
 - **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00. A sky lounge above a
   sea of clouds, with glass railings, towers whose windows light up at night and blinking
   aircraft lights.
-- **Second Restaurant** (level 16): across the street; sends money every evening.
+- **Second Restaurant** (level 16): a real second restaurant you run yourself. It starts from
+  scratch (day 1, level 1, starting money, an empty room) and has its own save; your main
+  restaurant is saved and kept exactly as it was. The Restaurants button (top right) switches
+  between the two, and the game reopens the one you played last.
 
 The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the restaurant, and
 the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit them. The

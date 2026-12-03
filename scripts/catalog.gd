@@ -272,7 +272,7 @@ const EXPANSIONS := [
 	{"id": "private_rooms", "name": "Private Dining Rooms", "desc": "two rooms upstairs for VIPs and bookings: they pay double", "cost": 12000, "level": 12, "free": true},
 	{"id": "basement", "name": "Basement Wine Bar", "desc": "guests go down for a nightcap after dinner (needs the Wine Cellar)", "cost": 14000, "level": 13, "free": true, "needs_upgrade": "wine_cellar"},
 	{"id": "rooftop", "name": "Rooftop Dining", "desc": "tables on the roof: +15% tips at sunset", "cost": 20000, "level": 14, "free": true},
-	{"id": "franchise", "name": "Second Restaurant", "desc": "open a second restaurant across town: it sends money every day", "cost": 50000, "level": 16, "free": true},
+	{"id": "franchise", "name": "Second Restaurant", "desc": "open a second restaurant across town and run it from scratch; switch between them with the Restaurants button", "cost": 50000, "level": 16, "free": true},
 ]
 
 ## Themed dishes need style points (decorate in that style) before you can add them.

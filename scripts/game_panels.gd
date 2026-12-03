@@ -206,6 +206,13 @@ func _refresh_upgrades() -> void:
 		if free and not areas_head:
 			areas_head = true
 			_section(upgrades_list, tr("New areas & buildings"))
+		if e.id == "franchise" and game.slot == 1:
+			continue   # (this is the second restaurant)
+		if e.id == "franchise" and e.id in game.expansions:
+			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Go"), true, func():
+				close_all()
+				game.ui.restaurants_dialog(), 0, _upgrade_picture(e.id))
+			continue
 		if e.id in game.expansions:
 			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Open"), false, Callable(), 0, _upgrade_picture(e.id))
 			continue
