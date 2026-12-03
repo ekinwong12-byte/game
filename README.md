@@ -347,6 +347,10 @@ Settings > **Frame rate**: Auto, 30 or 60. Settings > **Resolution**: Auto, 720p
 - **Modern look:** soft rounded cards with hairline borders and soft shadows, flat buttons with
   no leftover outlines, and a set of line icons (`tools/make_ui_icons.py` draws them into
   `assets/ui/icons`).
+- **Upgrade icons:** every upgrade and expansion has an illustrated badge: a rounded tile in its
+  category's colour (green exterior, red dining, gold income, orange kitchen, blue staff, purple
+  prestige, sky-blue areas) with a bold cartoon picture. `tools/make_upgrade_art.py` draws them
+  into `assets/ui/upgrades` (pass ids to redraw only some).
 - **Stats card** (top left): name, money, stars, level bar, day and clock, weather and a rush
   badge; **More** (the arrow) shows served / lost / today, the special, ambience, costs, the
   pantry bars and kitchen cleanliness (remembered).
