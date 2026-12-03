@@ -561,7 +561,7 @@ func _tick_baker(delta: float) -> void:
 				for k in 3:
 					tray.add_child(Outfits._part(Outfits._box(0.13, 0.1, 0.13), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(-0.15 + k * 0.15, 0.07, 0)))
 				a.carry(tray)
-				a.walk([Vector3(d, 0, -11.6), Vector3(d, 0, -9.3), Vector3(d, 0, -6.6)])
+				a.walk([Vector3(d, 0, -11.6), Vector3(d, 0, -9.3), Vector3(d, 0, -7.6)])
 				_baker_state = "out"
 		"out":
 			var t := a.drop()
