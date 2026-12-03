@@ -20,6 +20,14 @@ const JOBS := [
 	["restrooms", "rb", "door_A"], ["kids_corner", "pack", "japanese_lucky_cat"], ["stage", "pack", "oldstyle_grand_piano"],
 	["card_machine", "kaykit", "book_single"], ["qr_menus", "rb", "menu"], ["bar_counter", "pack", "shared_bar_counter"],
 	["takeaway", "rb", "crate_buns"], ["delivery", "pack", "italian_vespa"], ["reservations", "kaykit", "pictureframe_standing_A"],
+	["queue_benches", "item", "french_bistro_chair"], ["generator", "rb", "crate"], ["herb_garden", "item", "japanese_bonsai"],
+	["loyalty_cards", "item", "french_easel_menu"], ["valet", "rb", "door_B"], ["seasonal_decor", "item", "japanese_paper_lantern"],
+	["dessert_case", "item", "french_macaron_case"], ["food_truck", "rb", "food_burger"], ["catering", "rb", "food_dinner"],
+	["gift_shop", "item", "french_eiffel_model"], ["break_room", "item", "oldstyle_velvet_armchair"], ["head_waiter", "item", "oldstyle_grandfather_clock"],
+	["michelin_challenge", "item", "oldstyle_globe"], ["sidewalk_cafe", "item", "french_cafe_table"], ["car_park", "item", "french_bicycle"],
+	["bakery", "item", "italian_pizza_oven"], ["kitchen_wing", "rb", "stove_multi"], ["east_wing", "item", "oldstyle_bookshelf"],
+	["hawker", "item", "sarawak_long_table"], ["private_rooms", "item", "oldstyle_banquet_table"], ["basement", "item", "italian_wine_barrel"],
+	["rooftop", "item", "shared_parasol_table"], ["franchise", "item", "italian_fountain"],
 ]
 const RB := "res://addons/kaykit_restaurant_bits/gltf/"
 var vp: SubViewport

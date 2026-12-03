@@ -59,6 +59,14 @@ func drain_mult(c) -> float:
 		m *= 0.8                                 # the kids' corner keeps them busy
 	if c.state == "queue" and has("bar_counter"):
 		m *= 0.8
+	if c.party and c.party.vip and has("valet"):
+		m *= 0.84                                # parked for them: they arrive relaxed
+	if c.seat and not c.seat.is_empty() and c.state in ["wants_order", "waiting_food", "ordering", "eating"]:
+		var z: String = game.zones.zone_of(c.seat.pos)
+		if z == "private_rooms":
+			m *= 1.2                             # private dining: they expect it fast
+		elif (z in ["rooftop", "hawker"] or Zones.CAFE.has_point(Vector2(c.seat.pos.x, c.seat.pos.z))) and c._wet_weather():
+			m *= 1.3                             # open-air tables in the rain
 	return m
 
 
@@ -193,11 +201,12 @@ class Ticket extends Node3D:
 	var flair := false
 	var served_by: Node3D
 	var extra := 0
+	var drain := 1.0 / 95.0     # catering jobs don't time out like this (see Extras)
 
 	func _process(delta: float) -> void:
 		if state != "waiting_food":
 			return
-		patience -= delta / 95.0
+		patience -= delta * drain
 		if patience <= 0.0:
 			state = "done"
 			dining.ticket_expired(self)
@@ -232,6 +241,9 @@ func _tick_delivery(delta: float) -> void:
 
 
 func ticket_done(t: Ticket) -> void:
+	if t.party.tag == "catering":
+		game.extras.catering_done(t)
+		return
 	tickets.erase(t)
 	var price := int(game.DISHES[t.dish].price * price_mult() * (1.2 if game.is_mastered(t.dish) else 1.0)) + 4
 	game.money += price

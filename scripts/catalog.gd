@@ -199,6 +199,13 @@ const UPGRADES := {
 	"host": {"name": "Host Stand", "cat": "Exterior & Service", "desc": "a greeter: the queue waits 30% longer", "cost": 225, "level": 2, "ambience": 0},
 	"fairy_lights": {"name": "Fairy Lights", "cat": "Exterior & Service", "desc": "twinkling string lights (+3 ambience)", "cost": 420, "level": 3, "ambience": 3},
 	"music": {"name": "Jukebox", "cat": "Exterior & Service", "desc": "music for the dining room (+2 ambience)", "cost": 360, "level": 3, "ambience": 2},
+	"queue_benches": {"name": "Queue Benches", "cat": "Exterior & Service", "desc": "the queue holds 5 parties", "cost": 300, "level": 2, "ambience": 0,
+		"level_costs": [300, 900, 2200], "level_needs": [2, 5, 9],
+		"level_desc": ["the queue holds 5 parties", "the queue holds 7 parties", "the queue holds 9 parties"]},
+	"loyalty_cards": {"name": "Loyalty Cards", "cat": "Exterior & Service", "desc": "regulars come back more often and tip 8% more", "cost": 600, "level": 4, "ambience": 0},
+	"valet": {"name": "Valet Parking", "cat": "Exterior & Service", "desc": "more VIPs, and they arrive relaxed (needs the Car Park)", "cost": 1500, "level": 8, "ambience": 0, "needs_exp": "car_park"},
+	"food_truck": {"name": "Food Truck", "cat": "Exterior & Service", "desc": "sells your dishes around town: earns money every day", "cost": 2500, "level": 7, "ambience": 0},
+	"gift_shop": {"name": "Gift Shop", "cat": "Exterior & Service", "desc": "some guests buy an $8 souvenir on the way out", "cost": 1200, "level": 6, "ambience": 0},
 	# dining room (rank and comfy seating have levels 1-3: "level_costs" / "level_needs" / "level_desc")
 	"restaurant_rank": {"name": "Restaurant Rank", "cat": "Dining room", "desc": "Fine Bistro: prices +12%, more VIPs, candles on every table; guests expect quicker service", "cost": 3000, "level": 6, "ambience": 1,
 		"level_costs": [3000, 12000, 35000], "level_needs": [6, 12, 20],
@@ -209,6 +216,8 @@ const UPGRADES := {
 	"climate": {"name": "Air Conditioning & Heaters", "cat": "Dining room", "desc": "bad weather no longer wears guests down, and keeps fewer away", "cost": 900, "level": 5, "ambience": 0},
 	"restrooms": {"name": "Restrooms", "cat": "Dining room", "desc": "+2 ambience, guests leave a little happier", "cost": 450, "level": 2, "ambience": 2},
 	"kids_corner": {"name": "Kids' Corner", "cat": "Dining room", "desc": "families come: they stay patient longer and add a $5 dessert each", "cost": 650, "level": 4, "ambience": 1},
+	"seasonal_decor": {"name": "Seasonal Decorations", "cat": "Dining room", "desc": "decorations that change with the season (+5 ambience)", "cost": 700, "level": 4, "ambience": 5},
+	"dessert_case": {"name": "Dessert Display Case", "cat": "Dining room", "desc": "some parties buy a cake to take home", "cost": 650, "level": 3, "ambience": 1},
 	"stage": {"name": "Live Music Stage", "cat": "Dining room", "desc": "a pianist plays from 17:00: +4 ambience and +8% tips in the evening ($30/day)", "cost": 1800, "level": 7, "ambience": 0},
 	# service & income
 	"card_machine": {"name": "Card Machine", "cat": "Service & income", "desc": "guests pay at once instead of waiting for the bill, +6% tips", "cost": 300, "level": 2, "ambience": 0},
@@ -216,6 +225,7 @@ const UPGRADES := {
 	"bar_counter": {"name": "Bar Counter", "cat": "Service & income", "desc": "guests in the queue buy $4 drinks and wait 20% longer", "cost": 700, "level": 4, "ambience": 1},
 	"takeaway": {"name": "Takeaway Window", "cat": "Service & income", "desc": "when it's full, small parties take their food away instead of leaving", "cost": 800, "level": 4, "ambience": 0},
 	"delivery": {"name": "Delivery Rider", "cat": "Service & income", "desc": "phone orders from 11:00 to 21:30, delivered by scooter (+$4 each, $25/day)", "cost": 1200, "level": 6, "ambience": 0},
+	"catering": {"name": "Catering Contracts", "cat": "Service & income", "desc": "offers to cook big orders for events: accept or decline", "cost": 900, "level": 6, "ambience": 0},
 	"reservations": {"name": "Reservations Book", "cat": "Service & income", "desc": "parties book a table for a set time and pay 20% more if it's ready", "cost": 500, "level": 3, "ambience": 0},
 	"dishwasher": {"name": "Dishwasher", "cat": "Kitchen", "desc": "tables are cleared twice as fast", "cost": 275, "level": 2, "ambience": 0},
 	"espresso": {"name": "Espresso Machine", "cat": "Kitchen", "desc": "every guest adds a $4 coffee", "cost": 390, "level": 3, "ambience": 0},
@@ -226,6 +236,8 @@ const UPGRADES := {
 	"cold_prep": {"name": "Cold Prep Counter", "cat": "Kitchen", "desc": "sushi, salads & cold desserts 20% faster", "cost": 360, "level": 5, "ambience": 0},
 	"stone_oven": {"name": "Stone Oven", "cat": "Kitchen", "desc": "baking & desserts cook 20% faster", "cost": 450, "level": 5, "ambience": 0},
 	"prep": {"name": "Prep Station", "cat": "Kitchen", "desc": "cooking 12% faster", "cost": 560, "level": 4, "ambience": 0},
+	"generator": {"name": "Backup Generator", "cat": "Kitchen", "desc": "the kitchen keeps cooking in a power cut", "cost": 800, "level": 5, "ambience": 0},
+	"herb_garden": {"name": "Herb Garden", "cat": "Kitchen", "desc": "grow your own: groceries cost 15% less", "cost": 1100, "level": 6, "ambience": 1},
 	"heat_lamps": {"name": "Heat Lamps", "cat": "Kitchen", "desc": "plates stay hot on the pass 3x longer", "cost": 500, "level": 3, "ambience": 0},
 	"sprinkler": {"name": "Fire Sprinklers", "cat": "Kitchen", "desc": "pan fires go out by themselves", "cost": 600, "level": 4, "ambience": 0},
 	"extractor_hood": {"name": "Extractor Hoods", "cat": "Kitchen", "desc": "60% fewer pan fires, 30% less mess", "cost": 700, "level": 4, "ambience": 0},
@@ -234,12 +246,15 @@ const UPGRADES := {
 	"kitchen_porter": {"name": "Kitchen Porter", "cat": "Kitchen staff", "desc": "washes up all day: the kitchen stays clean ($15/day)", "cost": 400, "level": 3, "ambience": 0},
 	"prep_cook": {"name": "Prep Cook", "cat": "Kitchen staff", "desc": "prepares ingredients: every dish 10% faster ($20/day)", "cost": 500, "level": 4, "ambience": 0},
 	"sous_chef": {"name": "Sous Chef", "cat": "Kitchen staff", "desc": "helps the busiest chef: everyone cooks 15% faster ($30/day)", "cost": 900, "level": 6, "ambience": 0},
+	"break_room": {"name": "Staff Break Room", "cat": "Kitchen staff", "desc": "rested staff learn faster: +30% XP", "cost": 800, "level": 5, "ambience": 0},
+	"head_waiter": {"name": "Head Waiter", "cat": "Kitchen staff", "desc": "runs the floor: waiters move 12% faster and take orders quicker ($35/day)", "cost": 1400, "level": 7, "ambience": 0},
 	"busser2": {"name": "Second Busser", "cat": "Kitchen", "desc": "another busser for busy dining rooms", "cost": 900, "level": 8, "ambience": 0},
 	"copper_cookware": {"name": "Copper Cookware", "cat": "Prestige", "desc": "every dish 2+ stars, cooking 10% faster", "cost": 4000, "level": 10, "ambience": 0},
 	"wine_cellar": {"name": "Wine Cellar", "cat": "Prestige", "desc": "every guest adds a $6 drink", "cost": 6000, "level": 12, "ambience": 1},
 	"chefs_table": {"name": "Chef's Table", "cat": "Prestige", "desc": "VIP parties come twice as often", "cost": 8000, "level": 14, "ambience": 1},
 	"golden_service": {"name": "Golden Service", "cat": "Prestige", "desc": "+20% tips from every guest", "cost": 12000, "level": 16, "ambience": 0},
 	"staff_academy": {"name": "Staff Academy", "cat": "Prestige", "desc": "staff can train up to level 8", "cost": 15000, "level": 18, "ambience": 0},
+	"michelin_challenge": {"name": "Michelin Star Challenge", "cat": "Prestige", "desc": "invite the inspectors: impress 3 of them for a star (+10% prices, more guests; needs Grand Restaurant)", "cost": 20000, "level": 20, "ambience": 0, "needs_rank": 3},
 }
 
 ## Each expansion pushes the west wall out (and widens the kitchen).
@@ -247,6 +262,17 @@ const EXPANSIONS := [
 	{"id": "west_wing", "name": "West Wing", "desc": "+8 m dining room, +2 stoves, +2 server spots", "cost": 2000, "level": 4, "min_x": -20.0},
 	{"id": "grand_hall", "name": "Grand Hall", "desc": "+8 m more dining room, +2 stoves, +2 server spots", "cost": 7500, "level": 8, "min_x": -28.0},
 	{"id": "terrace", "name": "Garden Terrace", "desc": "open-air terrace through a side door (needs the Grand Hall)", "cost": 15000, "level": 12, "min_x": -28.0},
+	# extra areas ("free": bought in any order once the level is reached)
+	{"id": "sidewalk_cafe", "name": "Sidewalk Cafe", "desc": "open-air tables on the plot next door (busy in good weather)", "cost": 1200, "level": 3, "free": true},
+	{"id": "car_park", "name": "Car Park", "desc": "parking behind the restaurant: 8% more guests (unlocks Valet Parking)", "cost": 2500, "level": 5, "free": true},
+	{"id": "bakery", "name": "Bakery Room", "desc": "a baker out back: sweets cook 30% faster, cakes sell better", "cost": 5000, "level": 7, "free": true},
+	{"id": "kitchen_wing", "name": "Kitchen Wing", "desc": "a back kitchen with 4 more stoves, passing plates through a hatch", "cost": 9000, "level": 9, "free": true},
+	{"id": "east_wing", "name": "East Wing", "desc": "an indoor annex next door for more tables", "cost": 10000, "level": 10, "free": true},
+	{"id": "hawker", "name": "Hawker Court", "desc": "an open-air food court through a gate on the path: big groups come", "cost": 11000, "level": 11, "free": true},
+	{"id": "private_rooms", "name": "Private Dining Rooms", "desc": "two rooms upstairs for VIPs and bookings: they pay double", "cost": 12000, "level": 12, "free": true},
+	{"id": "basement", "name": "Basement Wine Bar", "desc": "guests go down for a nightcap after dinner (needs the Wine Cellar)", "cost": 14000, "level": 13, "free": true, "needs_upgrade": "wine_cellar"},
+	{"id": "rooftop", "name": "Rooftop Dining", "desc": "tables on the roof: +15% tips at sunset", "cost": 20000, "level": 14, "free": true},
+	{"id": "franchise", "name": "Second Restaurant", "desc": "open a second restaurant across town: it sends money every day", "cost": 50000, "level": 16, "free": true},
 ]
 
 ## Themed dishes need style points (decorate in that style) before you can add them.

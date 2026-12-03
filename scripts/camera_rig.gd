@@ -11,6 +11,7 @@ const HOME_OFFSET := Vector3(3.4, 26, 23.4)   # from the focus point to the came
 const ZOOM_MIN := 0.38
 const ZOOM_MAX := 1.9
 const PAN_LIMIT := Vector2(22, 12)
+var pan_limit := PAN_LIMIT
 
 var focus := HOME_FOCUS
 var zoom := 1.0
@@ -169,8 +170,8 @@ func _process(_delta: float) -> void:
 
 
 func _clamp() -> void:
-	_target_focus.x = clampf(_target_focus.x, home_focus.x - PAN_LIMIT.x, home_focus.x + PAN_LIMIT.x)
-	_target_focus.z = clampf(_target_focus.z, home_focus.z - PAN_LIMIT.y, home_focus.z + PAN_LIMIT.y)
+	_target_focus.x = clampf(_target_focus.x, home_focus.x - pan_limit.x, home_focus.x + pan_limit.x)
+	_target_focus.z = clampf(_target_focus.z, home_focus.z - pan_limit.y, home_focus.z + pan_limit.y)
 
 
 func _apply() -> void:

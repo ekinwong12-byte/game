@@ -1,0 +1,428 @@
+class_name Zones
+extends Node
+## The extra areas bought as expansions after the Garden Terrace:
+## - next door on the main grid: the Sidewalk Cafe (open-air, east plot, south) and the East Wing
+##   (an indoor annex, east plot, north), both reached along the front path;
+## - separate floors, built far off to the side and reached by teleporting stairs/gates: the
+##   Rooftop, the Private Dining Rooms, the Basement Wine Bar and the Hawker Court.
+## Each separate floor has its own walk grid; route() stitches paths across them. The Floors
+## button moves the camera between them.
+
+const STAIRS_MAIN := Vector3(9.9, 0, 2.75)      # inside, by the door (kept clear: reserved spot)
+const HAWKER_GATE := Vector3(24.5, 0, 5.0)      # on the front path
+const WALKWAY := Rect2(11.5, 2.95, 22.5, 2.1)   # out of the door and along the front path to the east plot
+const CAFE := Rect2(26.0, 5.05, 7.6, 5.0)
+const EAST_WING := Rect2(26.4, -3.6, 7.0, 5.6)
+const EAST_WING_DOOR := Rect2(28.7, 1.9, 1.6, 1.15)
+
+const FLOORS := {
+	"rooftop": {"name": "Rooftop", "rects": [Rect2(194.3, -2.7, 17.4, 12.2)], "entry": Vector3(195.2, 0, 3.0),
+		"portal": STAIRS_MAIN, "center": Vector3(203.0, 0, 3.2), "build": Rect2(196.5, -2.4, 15.0, 11.6), "roof": false},
+	"private_rooms": {"name": "Private Dining", "rects": [Rect2(220.0, 7.2, 15.2, 1.9), Rect2(222.3, -1.7, 5.4, 8.3),
+		Rect2(229.3, -1.7, 5.4, 8.3), Rect2(224.2, 6.4, 1.6, 1.0), Rect2(231.2, 6.4, 1.6, 1.0)],
+		"entry": Vector3(220.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(228.0, 0, 3.6), "roof": true},
+	"basement": {"name": "Wine Bar", "rects": [Rect2(243.8, -1.8, 14.4, 10.3)], "entry": Vector3(244.6, 0, 7.6),
+		"portal": STAIRS_MAIN, "center": Vector3(251.0, 0, 3.4), "roof": true},
+	"hawker": {"name": "Hawker Court", "rects": [Rect2(266.0, -1.0, 20.0, 10.5)], "entry": Vector3(266.8, 0, 4.0),
+		"portal": HAWKER_GATE, "center": Vector3(276.0, 0, 3.2), "build": Rect2(266.4, 0.6, 19.2, 8.7), "roof": false},
+}
+const LOUNGE_SPOTS := [Vector3(248.2, 0, 0.3), Vector3(249.6, 0, 0.3), Vector3(251.0, 0, 0.3), Vector3(252.4, 0, 0.3),
+	Vector3(253.8, 0, 0.3), Vector3(246.5, 0, 4.2), Vector3(247.5, 0, 5.0), Vector3(255.5, 0, 4.6)]
+
+var game
+var grids := {}           # floor id -> NavGrid
+var _nodes := {}          # zone id -> built nodes
+var current := "main"     # floor the camera is on
+var lounge_used := {}     # basement spot index -> guest
+
+
+func setup(g) -> void:
+	game = g
+	for id in FLOORS:
+		var r: Rect2 = FLOORS[id].rects[0]
+		for q in FLOORS[id].rects:
+			r = r.merge(q)
+		var grid := NavGrid.new(Vector2(r.position.x - 1.0, r.position.y - 1.0),
+			Vector2i(int(ceil((r.size.x + 2.0) / NavGrid.CELL)), int(ceil((r.size.y + 2.0) / NavGrid.CELL))))
+		grid.only_rects = true
+		grids[id] = grid
+
+
+func owned(id: String) -> bool:
+	return id in game.expansions
+
+
+func any_floor() -> bool:
+	return FLOORS.keys().any(func(id): return owned(id))
+
+
+# ------------------------------------------------------------------ walking
+## Which floor a point is on ("main" for the restaurant, its front and the east plot).
+func zone_of(p: Vector3) -> String:
+	if p.x < 150.0:
+		return "main"
+	for id in FLOORS:
+		var c: Vector3 = FLOORS[id].center
+		if absf(p.x - c.x) < 12.0:
+			return id
+	return "main"
+
+
+func grid_for(p: Vector3) -> NavGrid:
+	var z := zone_of(p)
+	return game.nav if z == "main" else grids[z]
+
+
+## Walking route, across floors if needed: to the stairs (or gate), a jump to the other floor,
+## and on from its entrance. (Actor.tick_move jumps over the long gap.)
+func route(from: Vector3, to: Vector3) -> Array:
+	var za := zone_of(from)
+	var zb := zone_of(to)
+	if za == zb:
+		return grid_for(from).path(from, to)
+	var pts: Array = []
+	var cur := from
+	if za != "main":
+		pts.append_array(grids[za].path(cur, FLOORS[za].entry))
+		cur = FLOORS[za].portal
+		pts.append(cur)
+	if zb != "main":
+		pts.append_array(game.nav.path(cur, FLOORS[zb].portal))
+		pts.append(FLOORS[zb].entry)
+		pts.append_array(grids[zb].path(FLOORS[zb].entry, to))
+	else:
+		pts.append_array(game.nav.path(cur, to))
+	return pts
+
+
+func roofed(p: Vector3) -> bool:
+	if owned("east_wing") and EAST_WING.grow(0.4).has_point(Vector2(p.x, p.z)):
+		return true
+	var z := zone_of(p)
+	return z != "main" and bool(FLOORS[z].roof)
+
+
+## Walkable areas on the main grid besides the room and terrace.
+func main_rects() -> Array:
+	var out: Array = []
+	if owned("sidewalk_cafe") or owned("east_wing") or owned("hawker"):
+		out.append(WALKWAY)
+		out.append(Rect2(11.4, 2.9, 1.2, 2.2))   # the door
+	if owned("sidewalk_cafe"):
+		out.append(CAFE)
+	if owned("east_wing"):
+		out.append(EAST_WING)
+		out.append(EAST_WING_DOOR)
+	return out
+
+
+func rebuild_navs(furniture: Array) -> void:
+	game.nav.rects = main_rects()
+	game.nav.rebuild(game.min_x, game.terrace_owned(), furniture)
+	for id in grids:
+		grids[id].rects = FLOORS[id].rects if owned(id) else []
+		grids[id].rebuild(0.0, false, furniture)
+
+
+# ------------------------------------------------------------------ building
+## Can furniture go in this rectangle (outside the main room)?
+func build_ok(r: Rect2) -> bool:
+	if owned("sidewalk_cafe") and CAFE.grow(-0.25).encloses(r):
+		return true
+	if owned("east_wing") and EAST_WING.grow(-0.3).encloses(r):
+		return true
+	for id in FLOORS:
+		if owned(id) and FLOORS[id].has("build") and FLOORS[id].build.encloses(r):
+			return true
+	return false
+
+
+## Furniture in the private rooms is part of the rooms (can't be moved or sold).
+func is_fixed(p: Vector3) -> bool:
+	return zone_of(p) == "private_rooms"
+
+
+## Where a layout check starts walking from, for furniture at p.
+func reach_start(p: Vector3) -> Vector3:
+	var z := zone_of(p)
+	return game.ENTRY if z == "main" else FLOORS[z].entry
+
+
+# ------------------------------------------------------------------ the floors button
+func floor_ids() -> Array:
+	var out: Array = ["main"]
+	for id in FLOORS:
+		if owned(id):
+			out.append(id)
+	return out
+
+
+func floor_name(id: String) -> String:
+	return tr("Restaurant") if id == "main" else tr(FLOORS[id].name)
+
+
+func next_floor() -> void:
+	var ids := floor_ids()
+	show_floor(ids[(ids.find(current) + 1) % ids.size()])
+
+
+func show_floor(id: String) -> void:
+	current = id
+	var cam = game.camera
+	if id == "main":
+		game._rebuild_camera_home()
+	else:
+		var c: Vector3 = FLOORS[id].center
+		cam.home_focus = Vector3(c.x, 0, c.z)
+		cam._target_focus = cam.home_focus
+		cam._target_zoom = 0.8
+	game.show_toast(floor_name(id), 1.2)
+
+
+# ------------------------------------------------------------------ the buildings
+func build_all() -> void:
+	for id in ["sidewalk_cafe", "east_wing", "rooftop", "private_rooms", "basement", "hawker"]:
+		if owned(id):
+			build(id)
+
+
+func build(id: String) -> void:
+	for n in _nodes.get(id, []):
+		if is_instance_valid(n):
+			n.queue_free()
+	var root := Node3D.new()
+	game.add_child(root)
+	_nodes[id] = [root]
+	match id:
+		"sidewalk_cafe":
+			_slab(root, Vector3(CAFE.get_center().x, 0.0, CAFE.get_center().y), Vector3(CAFE.size.x, 0.06, CAFE.size.y), Color("cdb99a"))
+			_fence_line(root, Vector3(CAFE.position.x, 0, CAFE.end.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
+			_fence_line(root, Vector3(CAFE.end.x, 0, CAFE.position.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
+			_sign(root, tr("Sidewalk Cafe"), Vector3(CAFE.position.x + 0.4, 2.2, CAFE.end.y - 0.3), Color("fff1c9"))
+			_hide_props(CAFE.grow(1.0))
+		"east_wing":
+			var r := EAST_WING
+			_slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("b98a5a"))
+			var wall := Color("efe3cc")
+			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), wall)
+			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), wall)
+			_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), wall)
+			_wall(root, Vector3(r.position.x, 0, r.end.y), Vector3(EAST_WING_DOOR.position.x, 0, r.end.y), wall)
+			_wall(root, Vector3(EAST_WING_DOOR.end.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y), wall)
+			_sign(root, tr("East Wing"), Vector3(EAST_WING_DOOR.get_center().x, 2.6, r.end.y + 0.2), Color("fff1c9"))
+			_hide_props(r.grow(1.0))
+		"rooftop":
+			_floor_backdrop(root, FLOORS.rooftop, Color("9c8b78"), true)
+			for r in FLOORS.rooftop.rects:
+				_parapet(root, r)
+			_stairs_hut(root, FLOORS.rooftop.entry)
+			var lights := Node3D.new()
+			root.add_child(lights)
+			var r0: Rect2 = FLOORS.rooftop.rects[0]
+			for i in 6:
+				var x := r0.position.x + 1.5 + i * 3.0
+				_bulb_string(root, Vector3(x, 2.8, r0.position.y + 0.3), Vector3(x, 2.8, r0.end.y - 0.3))
+		"private_rooms":
+			_floor_backdrop(root, FLOORS.private_rooms, Color("7a2e2e"), false)
+			var wall := Color("f1e4cf")
+			var A: Rect2 = FLOORS.private_rooms.rects[1]
+			var B: Rect2 = FLOORS.private_rooms.rects[2]
+			for r in [A, B]:
+				_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), wall)
+				_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), wall)
+				_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), wall)
+				var door_x: float = r.position.x + 1.9
+				_wall(root, Vector3(r.position.x, 0, r.end.y + 0.15), Vector3(door_x, 0, r.end.y + 0.15), wall)
+				_wall(root, Vector3(door_x + 1.6, 0, r.end.y + 0.15), Vector3(r.end.x, 0, r.end.y + 0.15), wall)
+				var chand: Node3D = Art.model("oldstyle_chandelier")
+				root.add_child(chand)
+				chand.position = Vector3(r.get_center().x, 2.6, r.get_center().y)
+				chand.scale = Vector3.ONE * 0.7
+			_stairs_hut(root, FLOORS.private_rooms.entry)
+			_sign(root, tr("Private Dining"), Vector3(227.5, 2.4, 9.4), Color("ffe6a8"))
+		"basement":
+			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), false)
+			var r: Rect2 = FLOORS.basement.rects[0]
+			var stone := Color("6d655c")
+			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y), stone)
+			_wall(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y), stone)
+			_wall(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y), stone)
+			var bar: Node3D = Art.model("shared_bar_counter")
+			root.add_child(bar)
+			bar.position = Vector3(251.0, 0, -0.9)
+			for i in 4:
+				var barrel: Node3D = Art.model("italian_wine_barrel")
+				root.add_child(barrel)
+				barrel.position = Vector3(257.0, 0, 0.0 + i * 1.8)
+			var rack: Node3D = Art.model("italian_wine_rack")
+			root.add_child(rack)
+			rack.position = Vector3(245.0, 0, -1.2)
+			for p in [Vector3(246.5, 0, 3.0), Vector3(255.5, 0, 3.4)]:
+				var chair: Node3D = Art.model("oldstyle_velvet_armchair")
+				root.add_child(chair)
+				chair.position = p
+			for p in [Vector3(247.0, 2.4, 2.0), Vector3(251.0, 2.4, 2.0), Vector3(255.0, 2.4, 2.0)]:
+				var l := OmniLight3D.new()
+				l.light_color = Color("ffb36b")
+				l.light_energy = 1.4
+				l.omni_range = 5.5
+				root.add_child(l)
+				l.position = p
+			_stairs_hut(root, FLOORS.basement.entry)
+			_sign(root, tr("Wine Bar"), Vector3(251.0, 2.6, -1.5), Color("ffd9a0"))
+		"hawker":
+			_floor_backdrop(root, FLOORS.hawker, Color("bfae92"), true)
+			var r: Rect2 = FLOORS.hawker.rects[0]
+			_fence_line(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y))
+			_fence_line(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y))
+			var names := ["Laksa", "Satay", "Kolo Mee"]
+			var cols := [Color("d9433a"), Color("2f8f5b"), Color("e0a028")]
+			for i in 3:
+				_stall(root, Vector3(270.0 + i * 6.0, 0, -0.3), tr(names[i]), cols[i])
+			for i in 5:
+				var x := r.position.x + 2.0 + i * 4.0
+				_bulb_string(root, Vector3(x, 3.0, r.position.y + 0.5), Vector3(x, 3.0, r.end.y - 0.5))
+			_sign(root, tr("Hawker Court"), Vector3(266.6, 2.6, 4.0), Color("fff1c9"))
+	_update_stairs()
+
+
+## The stairs by the door appear once there is somewhere to go.
+var _stairs: Node3D
+
+
+func _update_stairs() -> void:
+	if not any_floor() or is_instance_valid(_stairs):
+		return
+	_stairs = Node3D.new()
+	game.add_child(_stairs)
+	_stairs.position = Vector3(9.6, 0, 2.45)
+	var wood := Color("6b4428")
+	for i in 5:
+		_stairs.add_child(Outfits._part(Outfits._box(1.1, 0.18, 0.3), wood.lightened(0.05 * i), Vector3(0, 0.09 + 0.18 * i, -0.15 - 0.0 * i)))
+	_sign(_stairs, tr("Stairs"), Vector3(0, 2.2, 0), Color("fff1c9"))
+
+
+# ------------------------------------------------------------------ little builders
+func _slab(root: Node3D, c: Vector3, size: Vector3, col: Color) -> MeshInstance3D:
+	var m := Outfits._part(Outfits._box(size.x, size.y, size.z), col, c + Vector3(0, size.y * 0.5 - 0.02, 0))
+	root.add_child(m)
+	return m
+
+
+func _wall(root: Node3D, a: Vector3, b: Vector3, col: Color) -> void:
+	var d := b - a
+	var len := maxf(absf(d.x), absf(d.z))
+	if len < 0.05:
+		return
+	var size := Vector3(len + 0.2, 2.2, 0.2) if absf(d.x) > absf(d.z) else Vector3(0.2, 2.2, len + 0.2)
+	root.add_child(Outfits._part(Outfits._box(size.x, size.y, size.z), col, (a + b) * 0.5 + Vector3(0, 1.1, 0)))
+
+
+func _parapet(root: Node3D, r: Rect2) -> void:
+	var col := Color("c9b9a3")
+	for seg in [[Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)],
+			[Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y)],
+			[Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y)],
+			[Vector3(r.position.x, 0, r.position.y), Vector3(r.position.x, 0, r.end.y)]]:
+		var a: Vector3 = seg[0]
+		var b: Vector3 = seg[1]
+		var d := b - a
+		var len := maxf(absf(d.x), absf(d.z))
+		var size := Vector3(len + 0.3, 0.9, 0.3) if absf(d.x) > absf(d.z) else Vector3(0.3, 0.9, len + 0.3)
+		root.add_child(Outfits._part(Outfits._box(size.x, size.y, size.z), col, (a + b) * 0.5 + Vector3(0, 0.45, 0)))
+
+
+## The floor, plus what's around it: the street far below for open-air floors, darkness for
+## indoor ones.
+func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, open_air: bool) -> void:
+	var r: Rect2 = f.rects[0]
+	for q in f.rects:
+		r = r.merge(q)
+	_slab(root, Vector3(r.get_center().x, 0, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
+	var below := Outfits._part(Outfits._box(120, 0.1, 90), Color("5d6a72") if open_air else Color("1b1714"),
+		Vector3(r.get_center().x, -14.0 if open_air else -0.3, r.get_center().y))
+	root.add_child(below)
+	if open_air:
+		# the tops of the neighbouring buildings, a few storeys down
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(r.position.x)
+		for i in 10:
+			var a := TAU * i / 10.0
+			var p := Vector3(r.get_center().x + cos(a) * rng.randf_range(16, 26), 0, r.get_center().y + sin(a) * rng.randf_range(13, 20))
+			var h := rng.randf_range(-9.0, -2.0)
+			var w := rng.randf_range(5, 9)
+			root.add_child(Outfits._part(Outfits._box(w, 0.4, rng.randf_range(5, 9)),
+				Color(0.55, 0.5, 0.47).lerp(Color("8a6f5a"), rng.randf()), Vector3(p.x, h, p.z)))
+	else:
+		var b := Outfits._part(Outfits._box(r.size.x + 3.0, 0.2, 0.6), Color("2a2420"), Vector3(r.get_center().x, 2.2, r.position.y - 0.4))
+		root.add_child(b)
+
+
+func _stairs_hut(root: Node3D, at: Vector3) -> void:
+	var hut := Node3D.new()
+	root.add_child(hut)
+	hut.position = at + Vector3(-0.9, 0, 0)
+	hut.add_child(Outfits._part(Outfits._box(1.0, 2.4, 1.6), Color("8a7766"), Vector3(0, 1.2, 0)))
+	hut.add_child(Outfits._part(Outfits._box(0.05, 1.9, 0.9), Color("4a3226"), Vector3(0.52, 0.95, 0)))
+
+
+func _fence_line(root: Node3D, a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var n := int(maxf(absf(d.x), absf(d.z)) / 2.0)
+	for i in n:
+		var f: Node3D = Art.model("shared_terrace_fence")
+		root.add_child(f)
+		f.position = a + d * ((i + 0.5) / n)
+		f.rotation.y = 0.0 if absf(d.x) > absf(d.z) else PI / 2
+
+
+func _bulb_string(root: Node3D, a: Vector3, b: Vector3) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("ffe3a3")
+	mat.emission_enabled = true
+	mat.emission = Color("ffc860")
+	mat.emission_energy_multiplier = 2.0
+	var n := int(a.distance_to(b) / 0.9)
+	for i in n + 1:
+		var bulb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.06
+		sm.height = 0.12
+		sm.material = mat
+		bulb.mesh = sm
+		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(bulb)
+		bulb.position = a.lerp(b, float(i) / maxf(n, 1)) - Vector3(0, sin(PI * float(i) / maxf(n, 1)) * 0.25, 0)
+
+
+func _stall(root: Node3D, at: Vector3, title: String, col: Color) -> void:
+	var s := Node3D.new()
+	root.add_child(s)
+	s.position = at
+	s.add_child(Outfits._part(Outfits._box(3.6, 1.0, 1.2), Color("8a5a35"), Vector3(0, 0.5, 0)))
+	s.add_child(Outfits._part(Outfits._box(3.8, 0.08, 1.6), col, Vector3(0, 2.4, 0.15), Vector3(0.2, 0, 0)))
+	for x in [-1.75, 1.75]:
+		s.add_child(Outfits._part(Outfits._box(0.08, 2.4, 0.08), Color("4a3226"), Vector3(x, 1.2, 0.5)))
+	_sign(s, title, Vector3(0, 2.75, 0.3), Color("fff6d8"))
+
+
+func _sign(root: Node3D, text: String, at: Vector3, col: Color) -> void:
+	var l := Label3D.new()
+	l.text = text
+	l.font_size = 52
+	l.pixel_size = 0.0065
+	l.modulate = col
+	l.outline_size = 10
+	l.outline_modulate = Color(0.15, 0.08, 0.03)
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	root.add_child(l)
+	l.position = at
+
+
+## Hides neighbourhood props (parked car, crates, bins) where a new area goes.
+func _hide_props(r: Rect2) -> void:
+	if game.neighborhood == null:
+		return
+	for n in game.neighborhood.get_children():
+		if n is Node3D and r.has_point(Vector2(n.position.x, n.position.z)):
+			n.visible = false

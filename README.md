@@ -424,6 +424,48 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
   with a "Reserved" sign a little before; on time they pay 20% more, but if they have to wait
   and walk out the review counts twice.
 
+### More upgrades
+- **Queue Benches** (levels 1-3): the queue holds 5 / 7 / 9 parties; the longer queue lines up
+  down the path to the street.
+- **Loyalty Cards**: 7% more guests, and returning guests (already in the Guestbook) tip 8% more.
+- **Valet Parking** (needs the Car Park): 5% more VIPs, and VIPs lose patience 16% slower.
+- **Food Truck**: parked out front; sells your dishes around town and sends money at closing.
+- **Gift Shop**: 1 party in 5 buys an $8 souvenir on the way out.
+- **Seasonal Decorations**: +5 ambience; lanterns and bunting change with the season.
+- **Dessert Display Case**: about 1 party in 3 buys a cake to take home ($6-10 a pair, more with the Bakery).
+- **Catering Contracts**: some mornings a client asks for a big order (e.g. 8 bowls of ramen by
+  17:00). Accept or decline; the kitchen cooks it between guests and you're paid when it's done.
+  Missing the deadline costs rating.
+- **Backup Generator**: the kitchen keeps cooking in a power cut.
+- **Herb Garden**: groceries cost 15% less.
+- **Staff Break Room**: staff earn 30% more XP on average.
+- **Head Waiter**: waiters walk 12% faster and take orders 30% quicker ($35 a day).
+- **Michelin Star Challenge** (Prestige, needs Grand Restaurant): three secret inspectors visit
+  over the next ten days. Serve each one well (patient and with a 3-star dish) to earn a star:
+  prices +10% and 15% more guests for good. Disappoint one and you can try again.
+
+### New areas and buildings
+Bought in any order once the level is reached (Upgrades > New areas & buildings). Rent is 1% of
+the price a day; the Second Restaurant has none.
+- **Sidewalk Cafe** (level 3): open-air tables on the plot next door, along the front path.
+- **Car Park** (level 5): behind the restaurant: 8% more guests, unlocks Valet Parking.
+- **Bakery Room** (level 7): a baker out back: sweets cook 30% faster and cakes sell for more.
+- **Kitchen Wing** (level 9): a back kitchen with 4 more stoves. Wing chefs pass their plates
+  through a hatch onto the pass.
+- **East Wing** (level 10): an indoor annex on the plot next door for more tables.
+- **Hawker Court** (level 11): an open-air food court through a gate on the path; big groups come
+  twice as often.
+- **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
+  booked parties; they pay double but lose patience 20% faster.
+- **Basement Wine Bar** (level 13, needs the Wine Cellar): after 18:00 about a third of parties go
+  downstairs for a $10 nightcap.
+- **Rooftop Dining** (level 14): tables on the roof, +15% tips after 18:00.
+- **Second Restaurant** (level 16): across the street; sends money every evening.
+
+The rooftop, private rooms, wine bar and hawker court are separate floors: guests and waiters
+take the stairs inside the door (or the gate on the path), and the **Floors** button (top right)
+moves the camera between them. Open-air areas are wet in the rain (guests lose patience faster).
+
 Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is never more than
 60% of the bill. On a 20-day play test tips came to about 33-40% of food sales.
 
@@ -537,6 +579,8 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/dining.gd`: the dining room and service upgrades (rank, bookings, takeaway, delivery, bar, live music)
 - `scripts/staff.gd`: chef and waiter behaviour
+- `scripts/zones.gd`: the extra areas (Sidewalk Cafe, East Wing, Rooftop, Private Dining, Wine Bar, Hawker Court): their buildings, walk grids and routes between floors
+- `scripts/extras.gd`: the second batch of upgrades (queue benches to the Michelin challenge) and the back-lot buildings (Car Park, Bakery, Kitchen Wing, Second Restaurant)
 - `scripts/decor.gd`: builders for the exterior upgrades (awning and sign, planters, lounge, fairy lights, table flowers)
 - `scripts/goals.gd`: the goal ladder
 - `shaders/outfit.gdshader`: recolors KayKit clothing while keeping skin, eyes and shading

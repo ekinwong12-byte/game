@@ -75,6 +75,14 @@ func tick_move(delta: float) -> void:
 		var to := target - position
 		to.y = 0.0
 		var dist := to.length()
+		if dist > 40.0:
+			# stairs / gate to another floor (they are built far off to the side): step straight there
+			position = Vector3(target.x, 0.0, target.z)
+			path.pop_front()
+			if path.is_empty():
+				arrived.emit()
+			_place_bubble()
+			return
 		var step := speed * delta
 		if dist > 0.001:
 			rotation.y = lerp_angle(rotation.y, atan2(to.x, to.z), clampf(12.0 * delta, 0.0, 1.0))

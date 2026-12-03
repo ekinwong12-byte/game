@@ -22,6 +22,7 @@ var _icon: Node3D
 var _bob := 0.0
 var from_x := 34.0        # where on the sidewalk this guest came from (and will leave to)
 var takeaway := false     # ordering at the takeaway window (Dining.try_takeaway)
+var _lounge := -1         # Basement Wine Bar spot while having a nightcap
 
 
 func begin(g, p: Party, i: int, entry: Dictionary) -> void:
@@ -75,6 +76,13 @@ func _process(delta: float) -> void:
 			_timer -= delta
 			if _timer <= 0.0:
 				_finish_meal()
+		"lounging":
+			_timer -= delta
+			if _timer <= 0.0:
+				game.extras._earn(10)
+				game.popup_text(global_position + Vector3(0, 2.4, 0), tr("+ nightcap $10"), Color("e8b4ff"), 0.55)
+				_end_lounge()
+				leave(false)
 	if _icon:
 		_bob += delta
 		_icon.position.y = 2.5 + sin(_bob * 3.0) * 0.08
@@ -94,6 +102,11 @@ func _on_arrived() -> void:
 			rotation.y = -PI / 2
 			state = "wants_order"
 			order_now()
+		"to_lounge":
+			state = "lounging"
+			_timer = randf_range(14.0, 24.0)
+			rotation.y = PI
+			set_pose("Interact")
 		"leave":
 			game.customer_gone(self)
 			queue_free()
@@ -109,9 +122,10 @@ func join_queue(spot: Vector3) -> void:
 func go_to_seat(s: Dictionary) -> void:
 	seat = s
 	state = "to_seat"
-	var start: Vector3 = game.ENTRY if position.x > 11.0 else position
+	var outside_seat: bool = s.approach.x > 12.0 or game.zones.zone_of(s.pos) == "hawker"
+	var start: Vector3 = game.ENTRY if position.x > 11.0 and not outside_seat else position
 	var pts: Array = []
-	if position.x > 11.0:
+	if position.x > 11.0 and not outside_seat:
 		pts.append(game.ENTRY + Vector3(0, 0, 0.4 * (index - 1.5)))
 	pts.append_array(game.route(start, seat.approach))
 	pts.append(seat.pos)
@@ -212,7 +226,15 @@ func leave(angry: bool) -> void:
 	if angry:
 		speed = 3.3 * float(stats.walk_speed_mult)
 		react("storm")
-	if takeaway and position.x > 11.0 and position.z < 2.0:   # round the tree by the takeaway window
+	_end_lounge()
+	if game.zones.zone_of(position) != "main" or (not seat.is_empty() and seat.approach.x > 12.0):
+		# upstairs, downstairs, the hawker court or next door: back round to the front door
+		var pts: Array = []
+		if not seat.is_empty() and position.distance_to(seat.pos) < 1.5:
+			pts.append(seat.approach)
+		pts.append_array(game.route(pts[0] if not pts.is_empty() else position, game.DOOR_OUT))
+		walk(pts + game.exit_path(self))
+	elif takeaway and position.x > 11.0 and position.z < 2.0:   # round the tree by the takeaway window
 		walk([Vector3(15.0, 0, 1.6)] + game.exit_path(self))
 	elif position.x < 11.0:  # inside the restaurant: step out of the seat, then around the furniture
 		var pts: Array = []
@@ -239,12 +261,47 @@ var _umbrella: Node3D
 var _umb_open := 0.0
 
 
+## After paying, down to the Basement Wine Bar for a drink (Main._pay_party). False if it's full.
+func nightcap() -> bool:
+	var used: Dictionary = game.zones.lounge_used
+	for k in used.keys():
+		if not is_instance_valid(used[k]):
+			used.erase(k)
+	for i in Zones.LOUNGE_SPOTS.size():
+		if not used.has(i):
+			used[i] = self
+			_lounge = i
+			_clear_icon()
+			if _food:
+				_food.queue_free()
+				_food = null
+			set_pose("")
+			state = "to_lounge"
+			var from: Vector3 = seat.approach if not seat.is_empty() else position
+			var pts: Array = [from] if not seat.is_empty() else []
+			pts.append_array(game.route(from, Zones.LOUNGE_SPOTS[i]))
+			seat = {}
+			walk(pts)
+			return true
+	return false
+
+
+func _end_lounge() -> void:
+	if _lounge >= 0 and game.zones.lounge_used.get(_lounge) == self:
+		game.zones.lounge_used.erase(_lounge)
+	_lounge = -1
+
+
 func _wet_weather() -> bool:
 	return game.weather != null and game.weather.weather in ["Rain", "Storm", "Snow"]
 
 
 func _under_roof() -> bool:
 	var p := position
+	if game.zones.roofed(p):
+		return true
+	if game.zones.zone_of(p) != "main" or p.x > 11.6:
+		return false
 	if seat.get("outdoor", false) or p.x < game.min_x - 0.3:
 		return false   # the garden terrace and beyond are open-air
 	return p.x < 11.2 and p.z > -12.5 and p.z < 10.4

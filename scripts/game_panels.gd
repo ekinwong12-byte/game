@@ -199,16 +199,28 @@ func _dish_row(d: String, pts: Dictionary) -> void:
 func _refresh_upgrades() -> void:
 	_clear(upgrades_list)
 	_section(upgrades_list, tr("Expand the restaurant"))
+	var areas_head := false
 	for i in Catalog.EXPANSIONS.size():
 		var e: Dictionary = Catalog.EXPANSIONS[i]
+		var free: bool = e.get("free", false)
+		if free and not areas_head:
+			areas_head = true
+			_section(upgrades_list, tr("New areas & buildings"))
 		if e.id in game.expansions:
 			_row(upgrades_list, tr(e.name), tr(e.desc), tr("Open"), false, Callable(), 0, _upgrade_picture(e.id))
 			continue
-		var needs_prev: bool = (e.id == "terrace" and not "grand_hall" in game.expansions) or \
-			(i > 0 and e.id != "terrace" and not Catalog.EXPANSIONS[i - 1].id in game.expansions)
-		var label: String = (tr("Level %d") % e.level) if game.level < e.level else (tr("Locked") if needs_prev else "$%d" % e.cost)
-		_row(upgrades_list, tr(e.name), tr(e.desc) + tr("   (+$200/day rent)"), label,
-			not needs_prev and game.level >= e.level, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
+		var ok: bool = game.expansion_available(i)
+		var label: String
+		if game.level < e.level:
+			label = tr("Level %d") % e.level
+		elif not ok:
+			label = (tr("Needs %s") % tr(Catalog.UPGRADES[e.needs_upgrade].name)) if e.has("needs_upgrade") else tr("Locked")
+		else:
+			label = "$%d" % e.cost
+		var rent_note: String = tr("   (+$%d/day rent)") % (int(e.cost * 0.01) if free else 200)
+		if e.id == "franchise":
+			rent_note = ""
+		_row(upgrades_list, tr(e.name), tr(e.desc) + rent_note, label, ok, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
 	for cat in ["Exterior & Service", "Dining room", "Service & income", "Kitchen", "Kitchen staff", "Prestige"]:
 		_section(upgrades_list, tr(cat))
 		if cat == "Kitchen":
@@ -246,7 +258,10 @@ func _refresh_upgrades() -> void:
 				_row(upgrades_list, tr(u.name), tr(u.desc), tr("Owned"), false, Callable(), 0, _upgrade_picture(id))
 				continue
 			var label: String = (tr("Level %d") % u.level) if game.level < u.level else "$%d" % u.cost
-			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level, game.buy_upgrade.bind(id), int(u.cost), _upgrade_picture(id))
+			var unlocked_ok: bool = game.upgrade_unlocked(id)
+			if game.level >= u.level and not unlocked_ok:
+				label = tr("Needs %s") % (tr("Car Park") if u.has("needs_exp") else tr("Grand Restaurant"))
+			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level and unlocked_ok, game.buy_upgrade.bind(id), int(u.cost), _upgrade_picture(id))
 
 
 func _refresh_achievements() -> void:

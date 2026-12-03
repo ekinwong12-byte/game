@@ -31,6 +31,8 @@ var xp := 0
 var level := 1
 var stove_index := 0            # chef: which stove (Kitchen layout can move it)
 var second := false             # chef: the second cook at the stove (Kitchen Extension)
+var wing := false               # chef: cooks in the Kitchen Wing, passing plates through the hatch
+var stove_z := -8.7
 var day_stats := {"cooked": 0, "stars": 0, "fires": 0, "burnt": 0}   # chef: today, for the summary
 var perks: Array = []           # chef: perks picked at levels 3 and 5
 var helper_kind := ""
@@ -155,7 +157,7 @@ func _start_cooking(o: Dictionary) -> void:
 	_uses_steam = tool[1]
 	_pan = game.make_model(tool[0])
 	game.add_child(_pan)
-	_pan.global_position = Vector3(stove_x - 0.45, 1.22, game.STOVE_Z + 0.25)
+	_pan.global_position = Vector3(stove_x - 0.45, 1.22, stove_z + 0.25)
 	_anim_t = 0.0
 	# the chef's move matches the tool: tossing a pan, stirring a pot, chopping on the board
 	set_pose("Use_Item" if tool[0].begins_with("pan") or tool[0] == "cuttingboard" else "Interact")
@@ -233,7 +235,10 @@ func _cook(delta: float) -> void:
 	game.add_dirt(0.016 * batch.size())
 	carry(game.make_plate(order.dish))
 	state = "to_pass"
-	walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
+	if wing:
+		walk([Vector3(stove_x, 0, Extras.HATCH_Z)])     # through the hatch; a runner takes it to the pass
+	else:
+		walk([Vector3(game.pass_x[slots[0]], 0, game.PASS_Z - 1.45)])
 
 
 ## Little motions on the stove: a pan is tossed now and then, a pot gently bubbles and turns,
@@ -280,7 +285,7 @@ func _stop_cooking() -> void:
 
 
 func _start_fire() -> void:
-	fire = game.make_fire(Vector3(stove_x - 0.45, 1.3, game.STOVE_Z + 0.25))
+	fire = game.make_fire(Vector3(stove_x - 0.45, 1.3, stove_z + 0.25))
 	_fire_left = 9.0
 	day_stats.fires += 1
 	if steam:
@@ -438,7 +443,7 @@ func _waiter_arrived() -> void:
 				return
 			face_toward(p.leader().global_position)
 			state = "taking_order"
-			_timer = maxf(1.0 - 0.1 * (level - 1), 0.5)
+			_timer = maxf(1.0 - 0.1 * (level - 1), 0.5) * game.extras.order_time_mult()
 			set_pose("Interact")
 			game.sfx_near("notepad", global_position)
 		"to_clean":
@@ -500,7 +505,7 @@ func _helper_tick(delta: float) -> void:
 			_timer -= delta
 			if _timer <= 0.0 and path.is_empty():
 				_timer = randf_range(6.0, 9.0)
-				var busy: Array = game.chefs.filter(func(c): return c.state == "cooking")
+				var busy: Array = game.chefs.filter(func(c): return c.state == "cooking" and not c.wing)
 				if not busy.is_empty():
 					var c = busy.pick_random()
 					# just behind the chef (towards the pass), never in another cook's place
@@ -580,6 +585,8 @@ func xp_to_next() -> int:
 
 
 func add_xp(amount: int) -> void:
+	if game.extras.staff_xp_bonus():
+		amount *= 2     # Staff Break Room: double XP 30% of the time (+30% on average)
 	xp += amount
 	var leveled := false
 	while level < max_level() and xp >= LEVEL_XP[level]:
@@ -603,6 +610,8 @@ func _apply_level() -> void:
 	var lvl_speed := 1.0 + (0.06 * (level - 1) if role != "chef" else 0.0)
 	if role == "waiter" and waiter_specialty(data) == "runner":
 		lvl_speed *= 1.25
+	if role == "waiter":
+		lvl_speed *= game.extras.waiter_speed_mult()
 	speed = base_speed * float(stats.walk_speed_mult) * lvl_speed
 
 

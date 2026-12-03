@@ -4,16 +4,24 @@ extends RefCounted
 ## around any furniture layout. Half-metre cells, A* paths with diagonal moves.
 
 const CELL := 0.5
-const ORIGIN := Vector2(-40.0, -3.8)       # world x, z of cell (0, 0)
-const SIZE := Vector2i(106, 29)            # covers x -40..13, z -3.8..10.7
+const ORIGIN := Vector2(-40.0, -3.8)       # the main grid: world x, z of cell (0, 0)
+const SIZE := Vector2i(148, 29)            # covers x -40..34 (room, terrace, front path, east plot), z -3.8..10.7
 const Z_MAX := 10.1
 
 var astar := AStarGrid2D.new()
 var _blocked := {}                         # Vector2i -> true for furniture cells
+var origin := ORIGIN
+var grid_size := SIZE
+## Extra walkable rectangles (x, z): the front path, Sidewalk Cafe and East Wing on the main
+## grid; for the rooftop, basement and other separate floors (only_rects) they are the floor.
+var rects: Array = []
+var only_rects := false
 
 
-func _init() -> void:
-	astar.region = Rect2i(Vector2i.ZERO, SIZE)
+func _init(o := ORIGIN, s := SIZE) -> void:
+	origin = o
+	grid_size = s
+	astar.region = Rect2i(Vector2i.ZERO, grid_size)
 	astar.cell_size = Vector2(1, 1)
 	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	astar.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -22,15 +30,15 @@ func _init() -> void:
 
 
 func to_cell(p: Vector3) -> Vector2i:
-	return Vector2i(int(floor((p.x - ORIGIN.x) / CELL)), int(floor((p.z - ORIGIN.y) / CELL)))
+	return Vector2i(int(floor((p.x - origin.x) / CELL)), int(floor((p.z - origin.y) / CELL)))
 
 
 func to_world(c: Vector2i) -> Vector3:
-	return Vector3(ORIGIN.x + (c.x + 0.5) * CELL, 0.0, ORIGIN.y + (c.y + 0.5) * CELL)
+	return Vector3(origin.x + (c.x + 0.5) * CELL, 0.0, origin.y + (c.y + 0.5) * CELL)
 
 
 func in_grid(c: Vector2i) -> bool:
-	return c.x >= 0 and c.y >= 0 and c.x < SIZE.x and c.y < SIZE.y
+	return c.x >= 0 and c.y >= 0 and c.x < grid_size.x and c.y < grid_size.y
 
 
 ## Cells of a footprint rectangle centred at pos.
@@ -48,8 +56,8 @@ func rect_cells(pos: Vector3, size: Vector2) -> Array:
 ## and the cells covered by furniture.
 func rebuild(min_x: float, terrace: bool, furniture: Array) -> void:
 	_blocked.clear()
-	for x in SIZE.x:
-		for y in SIZE.y:
+	for x in grid_size.x:
+		for y in grid_size.y:
 			var c := Vector2i(x, y)
 			astar.set_point_solid(c, not _inside(to_world(c), min_x, terrace))
 	for f in furniture:
@@ -60,7 +68,12 @@ func rebuild(min_x: float, terrace: bool, furniture: Array) -> void:
 
 
 func _inside(p: Vector3, min_x: float, terrace: bool) -> bool:
-	if p.z < ORIGIN.y + 0.1 or p.z > Z_MAX:
+	for r in rects:
+		if r.has_point(Vector2(p.x, p.z)):
+			return true
+	if only_rects:
+		return false
+	if p.z < origin.y + 0.1 or p.z > Z_MAX:
 		return false
 	if p.x > min_x + 0.35 and p.x < 11.65:
 		return true
