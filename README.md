@@ -430,6 +430,8 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 - **Loyalty Cards**: 7% more guests, and returning guests (already in the Guestbook) tip 8% more.
 - **Valet Parking** (needs the Car Park): 5% more VIPs, and VIPs lose patience 16% slower.
 - **Food Truck**: parked out front; sells your dishes around town and sends money at closing.
+  A cream-and-red retro van: glowing roof sign, striped awning over an open hatch with burgers,
+  drinks and a cook inside, chrome trim, headlights, a warm underglow and a menu board beside it.
 - **Gift Shop**: 1 party in 5 buys an $8 souvenir on the way out.
 - **Seasonal Decorations**: +5 ambience; lanterns and bunting change with the season.
 - **Dessert Display Case**: about 1 party in 3 buys a cake to take home ($6-10 a pair, more with the Bakery).
@@ -448,6 +450,8 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
 Bought in any order once the level is reached (Upgrades > New areas & buildings). Rent is 1% of
 the price a day; the Second Restaurant has none.
 - **Sidewalk Cafe** (level 3): open-air tables on the plot next door, along the front path.
+  A wooden deck (or the floor style you pick for it) with lantern-post railings, flower planters
+  with trailing vines, string lights, a hanging coffee-cup sign, a chalkboard menu and potted palms.
 - **Car Park** (level 5): behind the restaurant: 8% more guests, unlocks Valet Parking.
 - **Bakery Room** (level 7): a baker out back: sweets cook 30% faster and cakes sell for more.
 - **Kitchen Wing** (level 9): a back kitchen with 4 more stoves. Wing chefs pass their plates

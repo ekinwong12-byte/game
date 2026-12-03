@@ -221,11 +221,7 @@ func build(id: String) -> void:
 	game.style_area = id
 	match id:
 		"sidewalk_cafe":
-			game.style_floor(root, CAFE)   # the dining floor carried outside
-			_slab(root, Vector3(CAFE.get_center().x, -0.06, CAFE.end.y + 0.15), Vector3(CAFE.size.x, 0.08, 0.3), Color("8f8577"))   # kerb
-			_fence_line(root, Vector3(CAFE.position.x, 0, CAFE.end.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
-			_fence_line(root, Vector3(CAFE.end.x, 0, CAFE.position.y), Vector3(CAFE.end.x, 0, CAFE.end.y))
-			_sign(root, tr("Sidewalk Cafe"), Vector3(CAFE.position.x + 0.4, 2.2, CAFE.end.y - 0.3), Color("fff1c9"))
+			_cafe(root)
 			_hide_props(CAFE.grow(1.0))
 		"east_wing":
 			var r := EAST_WING
@@ -821,6 +817,128 @@ func _bulb_string(root: Node3D, a: Vector3, b: Vector3) -> void:
 		bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(bulb)
 		bulb.position = a.lerp(b, float(i) / maxf(n, 1)) - Vector3(0, sin(PI * float(i) / maxf(n, 1)) * 0.25, 0)
+
+
+static func _glow_mat(c: Color, energy := 2.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = energy
+	return m
+
+
+## The Sidewalk Cafe: a wooden deck (unless a floor style was chosen for it) with a step edge,
+## wooden railings whose posts carry glowing lanterns, flower planters with trailing vines,
+## string lights between tall corner posts, a hanging round sign with a coffee cup, a chalkboard
+## menu and potted palms.
+func _cafe(root: Node3D) -> void:
+	var r := CAFE
+	var wood := Sarawak._col(Color("7a4a26"))
+	var dark := Sarawak._col(Color("4a2a16"))
+	if game.area_styles.get("sidewalk_cafe", {}).has("floors"):
+		game.style_floor(root, r)
+	else:
+		var deck := Sarawak._mesh(root, Sarawak._box(r.size.x, 0.2, r.size.y), Sarawak._tex_mat("planks.png", Vector3(6, 3, 1)),
+			Vector3(r.get_center().x, -0.1, r.get_center().y))
+		deck.material_override = Sarawak._tex_mat("planks.png", Vector3(6, 3, 1))
+	# the step down to the pavement
+	Sarawak._mesh(root, Sarawak._box(r.size.x + 0.2, 0.12, 0.35), dark, Vector3(r.get_center().x, -0.06, r.end.y + 0.15))
+	Sarawak._mesh(root, Sarawak._box(0.35, 0.12, r.size.y), dark, Vector3(r.end.x + 0.15, -0.06, r.get_center().y))
+	var lantern := _glow_mat(Color("ffd890"), 1.8)
+	var posts: Array = []
+	# railing along the front and the right side: posts every ~1.9 m with lantern caps, two rails
+	for side in [[Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y)], [Vector3(r.end.x, 0, r.position.y + 0.6), Vector3(r.end.x, 0, r.end.y)]]:
+		var a: Vector3 = side[0]
+		var b: Vector3 = side[1]
+		var n := int(a.distance_to(b) / 1.9)
+		for k in n + 1:
+			var p := a.lerp(b, float(k) / n)
+			posts.append(p)
+			Sarawak._mesh(root, Sarawak._box(0.16, 1.05, 0.16), wood, p + Vector3(0, 0.52, 0))
+			Sarawak._mesh(root, Sarawak._box(0.24, 0.05, 0.24), dark, p + Vector3(0, 1.07, 0))
+			Sarawak._mesh(root, Sarawak._box(0.16, 0.2, 0.16), lantern, p + Vector3(0, 1.2, 0))
+			Sarawak._mesh(root, Sarawak._cyl(0.02, 0.14, 0.1, 4), dark, p + Vector3(0, 1.35, 0), Vector3(0, PI / 4, 0))
+		var along_x := absf(b.x - a.x) > absf(b.z - a.z)
+		var len := a.distance_to(b)
+		for ry in [0.45, 0.85]:
+			Sarawak._mesh(root, Sarawak._box(len if along_x else 0.07, 0.07, 0.07 if along_x else len), wood, (a + b) * 0.5 + Vector3(0, ry, 0))
+		for k in int(len / 0.25):   # balusters
+			var p := a.lerp(b, (k + 0.5) / int(len / 0.25))
+			Sarawak._mesh(root, Sarawak._box(0.04, 0.4, 0.04), wood, p + Vector3(0, 0.65, 0))
+	# flower planters with trailing vines, against the front railing (outside it)
+	var flower_cols := [Color("f06aa0"), Color("ff9ac8"), Color("e84a7a"), Color("fff0f6")]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	for px in [r.position.x + 1.6, r.position.x + 5.4, r.end.x - 2.0]:
+		var pl := Node3D.new()
+		root.add_child(pl)
+		pl.position = Vector3(px, 0, r.end.y + 0.45)
+		Sarawak._mesh(pl, Sarawak._box(1.5, 0.5, 0.5), wood, Vector3(0, 0.25, 0))
+		Sarawak._mesh(pl, Sarawak._box(1.56, 0.06, 0.56), dark, Vector3(0, 0.5, 0))
+		for k in 9:
+			Sarawak._mesh(pl, Sarawak._ball(0.17, 8), Sarawak._col(Color("3f8a3a")), Vector3(-0.6 + k * 0.15, 0.6, rng.randf_range(-0.12, 0.12)))
+			Sarawak._mesh(pl, Sarawak._ball(0.07, 6), Sarawak._col(flower_cols[k % 4]), Vector3(-0.6 + k * 0.15, 0.74, rng.randf_range(-0.15, 0.15)))
+		for k in 4:   # vines hanging over the front
+			Sarawak._mesh(pl, Sarawak._box(0.05, rng.randf_range(0.3, 0.5), 0.05), Sarawak._col(Color("4a9a3a")), Vector3(-0.6 + k * 0.4, 0.3, 0.27))
+	# tall corner posts with string lights zig-zagging over the deck
+	var corners := [Vector3(r.position.x + 0.2, 0, r.end.y - 0.2), Vector3(r.end.x - 0.2, 0, r.end.y - 0.2),
+		Vector3(r.end.x - 0.2, 0, r.position.y + 0.6), Vector3(r.position.x + 0.2, 0, r.position.y + 0.6), Vector3(r.get_center().x, 0, r.end.y - 0.2), Vector3(r.get_center().x, 0, r.position.y + 0.6)]
+	for c in corners:
+		Sarawak._mesh(root, Sarawak._box(0.14, 2.9, 0.14), dark, c + Vector3(0, 1.45, 0))
+	var top := Vector3(0, 2.8, 0)
+	for pair in [[0, 5], [5, 4], [4, 2], [2, 1], [3, 4], [0, 3]]:
+		_bulb_string(root, corners[pair[0]] + top, corners[pair[1]] + top)
+	# the hanging sign: a round wooden board with a coffee cup, on an arm from the front-left post
+	var arm_at: Vector3 = corners[0] + Vector3(0, 2.5, 0)
+	Sarawak._mesh(root, Sarawak._box(1.1, 0.07, 0.07), dark, arm_at + Vector3(-0.5, 0, 0))
+	var sign_n := Node3D.new()
+	root.add_child(sign_n)
+	sign_n.position = arm_at + Vector3(-0.75, -0.75, 0.05)
+	sign_n.rotation.x = -0.35
+	Sarawak._mesh(sign_n, Sarawak._cyl(0.72, 0.72, 0.08, 24), Sarawak._col(Color("5a3420")), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	Sarawak._mesh(sign_n, Sarawak._cyl(0.78, 0.78, 0.06, 24), Sarawak._col(Color("e8c070")), Vector3(0, 0, -0.02), Vector3(PI / 2, 0, 0))
+	var cream := Sarawak._col(Color("fff1dc"))
+	Sarawak._mesh(sign_n, Sarawak._box(0.32, 0.22, 0.04), cream, Vector3(0, 0.34, 0.06))   # the cup
+	Sarawak._mesh(sign_n, Sarawak._box(0.44, 0.03, 0.04), cream, Vector3(0, 0.21, 0.06))
+	Sarawak._mesh(sign_n, Sarawak._cyl(0.07, 0.07, 0.04, 10), cream, Vector3(0.2, 0.36, 0.06), Vector3(PI / 2, 0, 0))
+	for k in 2:
+		Sarawak._mesh(sign_n, Sarawak._box(0.03, 0.14, 0.04), cream, Vector3(-0.06 + k * 0.12, 0.55, 0.06), Vector3(0, 0, 0.3 - k * 0.6))
+	var name_l := Label3D.new()
+	name_l.text = tr("Sidewalk Cafe").replace(" ", "\n")
+	name_l.font_size = 40
+	name_l.pixel_size = 0.0068
+	name_l.line_spacing = -8
+	name_l.modulate = Color("fff1dc")
+	name_l.outline_size = 8
+	name_l.outline_modulate = Color("3a1e10")
+	name_l.position = Vector3(0, -0.15, 0.07)
+	sign_n.add_child(name_l)
+	for sx in [-0.4, 0.4]:
+		Sarawak._mesh(root, Sarawak._box(0.02, 0.2, 0.02), dark, arm_at + Vector3(-0.75 + sx, -0.1, 0.05))
+	# a chalkboard A-frame by the front-right corner
+	var cb := Node3D.new()
+	root.add_child(cb)
+	cb.position = Vector3(r.end.x - 1.0, 0, r.end.y - 0.6)
+	cb.rotation.y = -0.3
+	Sarawak._mesh(cb, Sarawak._box(0.8, 1.15, 0.06), Sarawak._col(Color("6a4024")), Vector3(0, 0.6, 0), Vector3(-0.15, 0, 0))
+	Sarawak._mesh(cb, Sarawak._box(0.66, 0.98, 0.02), Sarawak._col(Color("25282a")), Vector3(0, 0.62, 0.05), Vector3(-0.15, 0, 0))
+	var chalk := Label3D.new()
+	chalk.text = tr("Menu") + "\n~ ~ ~\n~ ~ ~\n~ ~"
+	chalk.font_size = 30
+	chalk.pixel_size = 0.0065
+	chalk.modulate = Color("f4f1e8")
+	chalk.position = Vector3(0, 0.66, 0.07)
+	chalk.rotation.x = -0.15
+	cb.add_child(chalk)
+	# potted palms at the back corners
+	for c in [corners[2], corners[3]]:
+		var pot := Node3D.new()
+		root.add_child(pot)
+		pot.position = c + Vector3(0.45 if c.x < r.get_center().x else -0.45, 0, 0.3)
+		Sarawak._mesh(pot, Sarawak._cyl(0.32, 0.24, 0.55, 12), Sarawak._col(Color("f4f1ea")), Vector3(0, 0.27, 0))
+		Sarawak.banana(pot, Vector3(0, 0.45, 0))
+		pot.scale = Vector3.ONE * 0.55
 
 
 ## A Sarawak hawker stall, facing the court (+z): a carved-motif counter laid with its food, a
