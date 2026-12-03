@@ -458,7 +458,9 @@ the price a day; the Second Restaurant has none.
   themselves (no waiters or kitchen needed). Big groups come twice as often.
   The three stalls (Laksa, Satay, Kolo Mee) are Sarawak-style: attap roofs with crossed gable
   horns and a hornbill on top, painted signs with the dish, striped awnings, carved-motif
-  counters laid with their food (Satay's grill smokes), lanterns, banners and hibiscus pots.
+  counters with a sloped display ledge out front so the food shows: big bowls of laksa with
+  prawns and egg, a glowing satay grill full of skewers, plates of kolo mee with char siu. Pots
+  steam and the grill smokes; lanterns, banners and hibiscus pots finish them.
 - **Private Dining Rooms** (level 12): two rooms upstairs with banquet tables, only for VIPs and
   booked parties; they pay double but lose patience 20% faster. The rooms are warmly lit and
   can be furnished in Build (any table placed there is VIP/booking only); the banquet tables can

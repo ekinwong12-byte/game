@@ -849,17 +849,17 @@ func _stall(root: Node3D, at: Vector3, title: String, col: Color, dish := "") ->
 	for x in [-w * 0.5, w * 0.5]:
 		Sarawak._mesh(s, Sarawak._cyl(0.09, 0.1, 2.9, 8), bamboo, Vector3(x, 1.45, 0.55))
 		Sarawak._mesh(s, Sarawak._cyl(0.09, 0.1, 2.9, 8), bamboo, Vector3(x, 1.45, -1.25))
-		var lan := Sarawak._mesh(s, Sarawak._box(0.26, 0.34, 0.26), Sarawak._col(Color("ffd890")), Vector3(x, 2.05, 0.75))
+		var lan := Sarawak._mesh(s, Sarawak._box(0.26, 0.34, 0.26), Sarawak._col(Color("ffd890")), Vector3(x, 2.3, 0.75))
 		var glow := StandardMaterial3D.new()
 		glow.albedo_color = Color("ffe3a0")
 		glow.emission_enabled = true
 		glow.emission = Color("ffb84a")
 		glow.emission_energy_multiplier = 1.6
 		lan.material_override = glow
-		Sarawak._mesh(s, Sarawak._box(0.32, 0.05, 0.32), dark, Vector3(x, 2.25, 0.75))
-		Sarawak._mesh(s, Sarawak._box(0.32, 0.05, 0.32), dark, Vector3(x, 1.86, 0.75))
+		Sarawak._mesh(s, Sarawak._box(0.32, 0.05, 0.32), dark, Vector3(x, 2.5, 0.75))
+		Sarawak._mesh(s, Sarawak._box(0.32, 0.05, 0.32), dark, Vector3(x, 2.11, 0.75))
 	# the sign: a painted board in the stall's colour, the dish in a round frame, the name
-	var board := Sarawak._mesh(s, Sarawak._box(w - 0.3, 0.72, 0.08), Sarawak._col(col), Vector3(0, 2.85, 0.78), Vector3(-0.45, 0, 0))
+	var board := Sarawak._mesh(s, Sarawak._box(w - 0.3, 0.72, 0.08), Sarawak._col(col), Vector3(0, 3.15, 0.62), Vector3(-0.45, 0, 0))
 	Sarawak._mesh(board, Sarawak._box(w - 0.15, 0.08, 0.1), Sarawak._col(Color("f4d27a")), Vector3(0, 0.38, 0))
 	Sarawak._mesh(board, Sarawak._box(w - 0.15, 0.08, 0.1), Sarawak._col(Color("f4d27a")), Vector3(0, -0.38, 0))
 	Sarawak._mesh(board, Sarawak._cyl(0.4, 0.4, 0.06, 20), Sarawak._col(Color("fff3d6")), Vector3(-1.45, 0, 0.05), Vector3(PI / 2, 0, 0))
@@ -888,10 +888,10 @@ func _stall(root: Node3D, at: Vector3, title: String, col: Color, dish := "") ->
 	var n_str := 11
 	for k in n_str:
 		var sx := -w * 0.5 + (k + 0.5) * w / n_str
-		Sarawak._mesh(s, Sarawak._box(w / n_str, 0.05, 0.4), Sarawak._col(col if k % 2 == 0 else Color("fff3d6"), false),
-			Vector3(sx, 2.2, 0.72), Vector3(0.6, 0, 0))
+		Sarawak._mesh(s, Sarawak._box(w / n_str, 0.05, 0.32), Sarawak._col(col if k % 2 == 0 else Color("fff3d6"), false),
+			Vector3(sx, 2.55, 0.62), Vector3(0.6, 0, 0))
 		Sarawak._mesh(s, Sarawak._cyl(0.0, w / n_str * 0.5, 0.14, 3), Sarawak._col(col if k % 2 == 0 else Color("fff3d6"), false),
-			Vector3(sx, 2.0, 0.88), Vector3(PI, 0, 0))
+			Vector3(sx, 2.36, 0.78), Vector3(PI, 0, 0))
 	# attap roof (a gable facing the court) with the crossed horns of a longhouse roof
 	var roof := Node3D.new()
 	s.add_child(roof)
@@ -918,49 +918,95 @@ func _stall(root: Node3D, at: Vector3, title: String, col: Color, dish := "") ->
 ## What a stall shows on its counter: laksa pots and bowls, a smoking satay grill, kolo mee
 ## noodles and char siu; and a hawker cook behind it.
 func _stall_food(s: Node3D, dish: String, col: Color) -> void:
-	var white := Sarawak._col(Color("f3efe6"))
+	var white := Sarawak._col(Color("f6f2ea"))
 	var steel := Sarawak._col(Color("b8bcc2"), true, 0.3)
 	var top := 1.15
+	# a sloped display ledge out front, tilted toward the street so the food can be seen
+	var shelf := Node3D.new()
+	s.add_child(shelf)
+	shelf.position = Vector3(0, top + 0.02, 0.62)
+	shelf.rotation.x = 0.3
+	Sarawak._mesh(shelf, Sarawak._box(3.8, 0.06, 0.62), Sarawak._col(Color("3a2414")), Vector3(0, -0.03, 0))
+	Sarawak._mesh(shelf, Sarawak._box(3.8, 0.1, 0.05), Sarawak._col(Color("f4d27a")), Vector3(0, 0.02, 0.3))
+	var xs := [-1.35, -0.45, 0.45, 1.35]
 	match dish:
 		"sarawak_laksa":
-			Sarawak._mesh(s, Sarawak._cyl(0.36, 0.32, 0.5, 14), steel, Vector3(1.2, top + 0.25, -0.05))
-			Sarawak._mesh(s, Sarawak._cyl(0.33, 0.33, 0.02, 14), Sarawak._col(Color("c8501e")), Vector3(1.2, top + 0.49, -0.05))
-			for k in 4:
-				Sarawak._mesh(s, Sarawak._box(0.32, 0.06, 0.26), Sarawak._col([Color("e9d9a6"), Color("7fb04a"), Color("f2a7a0"), Color("f4e07a")][k]),
-					Vector3(-1.2 + k * 0.42, top + 0.03, 0.2))
+			for k in 4:   # big bowls of laksa: orange soup, noodles, prawns, egg, coriander
+				var b := Node3D.new()
+				shelf.add_child(b)
+				b.position = Vector3(xs[k], 0, 0)
+				Sarawak._mesh(b, Sarawak._cyl(0.26, 0.17, 0.16, 16), white, Vector3(0, 0.08, 0))
+				Sarawak._mesh(b, Sarawak._cyl(0.23, 0.23, 0.02, 16), Sarawak._col(Color("e0601e")), Vector3(0, 0.15, 0))
+				Sarawak._mesh(b, Sarawak._cyl(0.12, 0.12, 0.03, 10), Sarawak._col(Color("f2e2a8")), Vector3(-0.04, 0.16, 0.03))
+				for pr in 3:
+					var a := pr * TAU / 3.0 + k
+					Sarawak._mesh(b, Sarawak._ball(0.055, 8), Sarawak._col(Color("ff8a6a")), Vector3(cos(a) * 0.13, 0.17, sin(a) * 0.13), Vector3.ZERO, Vector3(1.5, 0.7, 0.9))
+				Sarawak._mesh(b, Sarawak._ball(0.06, 8), Sarawak._col(Color("fff8e8")), Vector3(0.08, 0.17, -0.06), Vector3.ZERO, Vector3(1, 0.5, 1))
+				Sarawak._mesh(b, Sarawak._ball(0.035, 6), Sarawak._col(Color("f4c020")), Vector3(0.08, 0.19, -0.06))
+				Sarawak._mesh(b, Sarawak._ball(0.04, 6), Sarawak._col(Color("3f9a3a")), Vector3(-0.1, 0.17, -0.1), Vector3.ZERO, Vector3(1.4, 0.4, 1))
+			Sarawak._mesh(s, Sarawak._cyl(0.36, 0.32, 0.5, 14), steel, Vector3(1.3, top + 0.25, -0.15))   # the soup pot
+			Sarawak._mesh(s, Sarawak._cyl(0.33, 0.33, 0.02, 14), Sarawak._col(Color("c8501e")), Vector3(1.3, top + 0.49, -0.15))
+			_steam(s, Vector3(1.3, top + 0.55, -0.15), 0.25)
 		"satay":
-			Sarawak._mesh(s, Sarawak._box(1.6, 0.18, 0.4), Sarawak._col(Color("2a2420")), Vector3(0.3, top + 0.09, 0.05))
-			Sarawak._mesh(s, Sarawak._box(1.5, 0.02, 0.32), Sarawak._col(Color("ff7a2a")), Vector3(0.3, top + 0.185, 0.05))
-			for k in 12:
-				Sarawak._mesh(s, Sarawak._box(0.05, 0.05, 0.5), Sarawak._col(Color("8a4a20")), Vector3(-0.4 + k * 0.12, top + 0.22, 0.08))
-			var smoke := CPUParticles3D.new()
-			smoke.amount = 10
-			smoke.lifetime = 1.4
-			smoke.mesh = Sarawak._ball(0.07, 6)
-			var sm := StandardMaterial3D.new()
-			sm.albedo_color = Color(0.92, 0.92, 0.92, 0.45)
-			sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			smoke.material_override = sm
-			smoke.direction = Vector3.UP
-			smoke.spread = 15
-			smoke.initial_velocity_min = 0.4
-			smoke.initial_velocity_max = 0.7
-			smoke.gravity = Vector3.ZERO
-			smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-			smoke.emission_box_extents = Vector3(0.7, 0.02, 0.15)
-			smoke.scale_amount_min = 0.6
-			smoke.scale_amount_max = 1.4
-			smoke.position = Vector3(0.3, top + 0.25, 0.05)
-			s.add_child(smoke)
-			Sarawak._mesh(s, Sarawak._cyl(0.16, 0.12, 0.08, 10), Sarawak._col(Color("b8662a")), Vector3(-1.3, top + 0.04, 0.15))   # peanut sauce
+			# the charcoal grill along the ledge, loaded with skewers, glowing and smoking
+			Sarawak._mesh(shelf, Sarawak._box(2.6, 0.16, 0.5), Sarawak._col(Color("2a2420")), Vector3(-0.4, 0.08, 0))
+			var coal := StandardMaterial3D.new()
+			coal.albedo_color = Color("ff7a2a")
+			coal.emission_enabled = true
+			coal.emission = Color("ff5a10")
+			coal.emission_energy_multiplier = 1.4
+			Sarawak._mesh(shelf, Sarawak._box(2.5, 0.02, 0.42), coal, Vector3(-0.4, 0.165, 0))
+			for k in 14:
+				var sk := Sarawak._mesh(shelf, Sarawak._box(0.03, 0.03, 0.62), Sarawak._col(Color("d9b98a")), Vector3(-1.55 + k * 0.165, 0.2, 0.02))
+				for j in 4:
+					Sarawak._mesh(sk, Sarawak._box(0.09, 0.08, 0.09), Sarawak._col(Color("8a3c14") if j % 2 == 0 else Color("a5501e")), Vector3(0, 0.02, -0.2 + j * 0.11))
+			for k in 2:   # bowls of peanut sauce with cucumber and onion
+				var b := Node3D.new()
+				shelf.add_child(b)
+				b.position = Vector3(1.25 + k * 0.0, 0, -0.15 + k * 0.3)
+				Sarawak._mesh(b, Sarawak._cyl(0.18, 0.12, 0.1, 12), white, Vector3(0, 0.05, 0))
+				Sarawak._mesh(b, Sarawak._cyl(0.16, 0.16, 0.02, 12), Sarawak._col(Color("b8662a")), Vector3(0, 0.1, 0))
+			Sarawak._mesh(shelf, Sarawak._box(0.12, 0.06, 0.12), Sarawak._col(Color("7cc25a")), Vector3(1.6, 0.05, 0.1))
+			_steam(s, Vector3(-0.4, top + 0.45, 0.62), 0.9)
 		_:
-			for k in 3:
-				Sarawak._mesh(s, Sarawak._cyl(0.2, 0.15, 0.1, 12), white, Vector3(-1.1 + k * 0.55, top + 0.05, 0.15))
-				Sarawak._mesh(s, Sarawak._cyl(0.17, 0.17, 0.02, 12), Sarawak._col(Color("f0d070")), Vector3(-1.1 + k * 0.55, top + 0.1, 0.15))
-			Sarawak._mesh(s, Sarawak._box(0.6, 0.12, 0.35), Sarawak._col(Color("b8402a")), Vector3(1.1, top + 0.06, 0.05))   # char siu
+			for k in 4:   # plates of kolo mee: springy noodles, red char siu slices, minced pork, greens
+				var b := Node3D.new()
+				shelf.add_child(b)
+				b.position = Vector3(xs[k], 0, 0)
+				Sarawak._mesh(b, Sarawak._cyl(0.27, 0.22, 0.06, 16), white, Vector3(0, 0.03, 0))
+				Sarawak._mesh(b, Sarawak._ball(0.19, 12), Sarawak._col(Color("f2d27a")), Vector3(0, 0.08, 0), Vector3.ZERO, Vector3(1, 0.4, 1))
+				for c in 3:
+					Sarawak._mesh(b, Sarawak._box(0.14, 0.025, 0.06), Sarawak._col(Color("c8323a")), Vector3(-0.05 + c * 0.06, 0.15, -0.06 + c * 0.04), Vector3(0, 0.5 * c, 0))
+				Sarawak._mesh(b, Sarawak._ball(0.05, 8), Sarawak._col(Color("8a5a3a")), Vector3(0.1, 0.13, 0.08), Vector3.ZERO, Vector3(1.4, 0.6, 1))
+				Sarawak._mesh(b, Sarawak._box(0.16, 0.02, 0.06), Sarawak._col(Color("3f9a3a")), Vector3(-0.1, 0.14, 0.1), Vector3(0, 0.8, 0))
+			Sarawak._mesh(s, Sarawak._box(0.7, 0.14, 0.4), Sarawak._col(Color("b8402a")), Vector3(1.1, top + 0.07, -0.2))   # a slab of char siu
+			for h in 3:   # char siu hanging in the window
+				Sarawak._mesh(s, Sarawak._box(0.1, 0.45, 0.08), Sarawak._col(Color("a8322a")), Vector3(-1.2 + h * 0.25, 1.8, -0.4))
 	for k in 3:   # bowls stacked at the end of the counter
-		Sarawak._mesh(s, Sarawak._cyl(0.15, 0.1, 0.08, 10), white, Vector3(-1.75, top + 0.04 + k * 0.07, -0.2))
+		Sarawak._mesh(s, Sarawak._cyl(0.15, 0.1, 0.08, 10), white, Vector3(-1.75, top + 0.04 + k * 0.07, -0.25))
 	game.extras._person("hawker_" + dish, "chefs", s.global_position + Vector3(0, 0, -0.75), 0.0)
+
+
+func _steam(s: Node3D, at: Vector3, width: float) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 10
+	p.lifetime = 1.4
+	p.mesh = Sarawak._ball(0.07, 6)
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.95, 0.95, 0.95, 0.4)
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	p.material_override = sm
+	p.direction = Vector3.UP
+	p.spread = 15
+	p.initial_velocity_min = 0.35
+	p.initial_velocity_max = 0.6
+	p.gravity = Vector3.ZERO
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(width, 0.02, 0.12)
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.4
+	p.position = at
+	s.add_child(p)
 
 
 func _sign(root: Node3D, text: String, at: Vector3, col: Color) -> void:
