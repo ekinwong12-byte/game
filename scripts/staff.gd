@@ -47,6 +47,10 @@ const PERKS := {"fast": "Quick hands: cooks 12% faster", "careful": "Careful: ne
 const LEVEL_XP := [0, 10, 25, 50, 100, 170, 260, 380]   # total XP needed for levels 1-8
 const MAX_LEVEL := 5           # without the Staff Academy (Prestige upgrade): up to 8
 const EXTRA_PLATES := [Vector3(0.35, 1.25, 0.4), Vector3(-0.35, 1.25, 0.4)]
+## Serving Trolley: plate spots on its top shelf (2 x 2) and one on the bottom shelf.
+const TROLLEY_PLATES := [Vector3(-0.17, 0.9, 0.7), Vector3(0.17, 0.9, 0.7), Vector3(-0.17, 0.9, 1.04),
+	Vector3(0.17, 0.9, 1.04), Vector3(0, 0.47, 0.87)]
+var _trolley: Node3D
 
 ## Waitstaff specialties (from the character's role):
 const SPEC_NAMES := {"runner": "Runner: walks 25% faster", "host": "Host: the queue waits 20% longer",
@@ -99,6 +103,9 @@ func specialty() -> String:
 
 func _process(delta: float) -> void:
 	tick_move(delta)
+	# the trolley goes back to its corner once the trip is over
+	if _trolley and _trolley.visible and not state in ["delivering", "returning"]:
+		_trolley.visible = false
 	match role:
 		"chef": _chef_tick(delta)
 		"waiter": _waiter_tick(delta)
@@ -398,15 +405,19 @@ func _waiter_arrived() -> void:
 		"to_pickup":
 			var items: Array = task.items
 			var first: Dictionary = items[0]
+			var cart := items.size() > 2 and has_trolley()
+			_show_trolley(cart)
 			carry(game.take_from_pass(first))
 			for i in range(1, items.size()):
 				var n: Node3D = game.take_from_pass(items[i])
 				if n.get_parent():
 					n.get_parent().remove_child(n)
 				add_child(n)
-				n.position = EXTRA_PLATES[mini(i - 1, EXTRA_PLATES.size() - 1)]
+				n.position = TROLLEY_PLATES[mini(i, TROLLEY_PLATES.size() - 1)] if cart \
+					else EXTRA_PLATES[mini(i - 1, EXTRA_PLATES.size() - 1)]
 				n.rotation = Vector3.ZERO
 				_extra.append(n)
+			_on_trolley()
 			var c = first.customer
 			# mishap: a slippery plate (less often for experienced waiters); the dish is made again
 			if _alive(c) and randf() < game.drop_chance() * (1.0 - 0.15 * (level - 1)):
@@ -414,6 +425,7 @@ func _waiter_arrived() -> void:
 				task.items = items.slice(1)
 				if not _extra.is_empty():
 					carry(_take_second())
+					_on_trolley()
 				_next_delivery()
 				return
 			_next_delivery()
@@ -436,6 +448,7 @@ func _waiter_arrived() -> void:
 			task.items = task.items.slice(1)
 			if not _extra.is_empty():
 				carry(_take_second())
+				_on_trolley()
 			_next_delivery()
 		"to_order":
 			var p = task.party
@@ -476,11 +489,58 @@ func _take_second() -> Node3D:
 	return n if is_instance_valid(n) else null
 
 
-## Plates carried in one trip: two, three with Serving Trays; a food runner always takes three.
+## Plates carried in one trip: two, three with Serving Trays; a food runner always takes three;
+## five with the Serving Trolley.
 func plate_capacity() -> int:
+	if has_trolley():
+		return 5
 	if role == "runner" or (game and "serving_trays" in game.upgrades):
 		return 3
 	return 2
+
+
+func has_trolley() -> bool:
+	return game != null and role in ["waiter", "runner"] and "serving_trolley" in game.upgrades
+
+
+## The plate in hand rides on the trolley too while it's out (both hands on the handle).
+func _on_trolley() -> void:
+	if _trolley and _trolley.visible and carried:
+		carried.position = TROLLEY_PLATES[0]
+
+
+func _show_trolley(on: bool) -> void:
+	if not on:
+		if _trolley:
+			_trolley.visible = false
+		return
+	if _trolley == null:
+		_trolley = _make_trolley()
+		add_child(_trolley)
+	_trolley.visible = true
+	_trolley.scale = Vector3.ONE * 0.6
+	create_tween().tween_property(_trolley, "scale", Vector3.ONE, 0.15)
+
+
+## A small steel serving trolley with two shelves, a push handle and four wheels (in front of the waiter).
+static func _make_trolley() -> Node3D:
+	var root := Node3D.new()
+	var steel: StandardMaterial3D = Sarawak._col(Color("c3c9cc"), true, 0.35).duplicate()
+	steel.metallic = 0.7
+	var wood := Sarawak._col(Color("8a5a36"))
+	var dark := Sarawak._col(Color("2b2b2b"))
+	Sarawak._mesh(root, Sarawak._box(0.62, 0.04, 0.8), wood, Vector3(0, 0.88, 0.87))
+	Sarawak._mesh(root, Sarawak._box(0.62, 0.04, 0.8), wood, Vector3(0, 0.45, 0.87))
+	for x in [-0.29, 0.29]:
+		for z in [0.5, 1.24]:
+			Sarawak._mesh(root, Sarawak._cyl(0.02, 0.02, 0.8, 6), steel, Vector3(x, 0.5, z))
+			Sarawak._mesh(root, Sarawak._cyl(0.05, 0.05, 0.03, 10), dark, Vector3(x, 0.06, z), Vector3(0, 0, PI / 2))
+		# the push handle rises at the waiter's end
+		Sarawak._mesh(root, Sarawak._cyl(0.02, 0.02, 0.18, 6), steel, Vector3(x, 0.98, 0.5))
+	Sarawak._mesh(root, Sarawak._cyl(0.025, 0.025, 0.62, 6), steel, Vector3(0, 1.07, 0.5), Vector3(0, 0, PI / 2))
+	for mi in root.get_children():
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
 
 
 ## Walks to the next guest on this trip, or home when the hands are empty.
@@ -492,6 +552,7 @@ func _next_delivery() -> void:
 			extra.queue_free()
 		if not _extra.is_empty():
 			carry(_take_second())
+			_on_trolley()
 	if task.get("items", []).is_empty():
 		var left := drop()
 		if left:

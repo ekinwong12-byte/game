@@ -545,6 +545,24 @@ def _(p):
     p.steam(50, 36, 3, 14)
 
 
+@icon('serving_trolley', 'income')
+def _(p):
+    p.shadow(10, 90)
+    # a two-shelf trolley with a push handle and wheels, loaded with plates
+    p.L([(80, 30), (80, 72)], c('9aa0a6'), 2.4)
+    p.L([(20, 50), (20, 72)], c('9aa0a6'), 2.4)
+    p.L([(72, 30), (90, 30)], c('9aa0a6'), 3.0)
+    p.R(12, 48, 84, 54, c('a8703f'), r=2)
+    p.R(12, 68, 84, 73, c('a8703f'), r=2)
+    for x in (22, 74):
+        p.E(x - 6, 76, x + 6, 88, c('3a3a3a'), ow=OW * 0.6)
+    for x, food in ((28, c('d9433a')), (48, c('6fd36a')), (68, c('ffd27a'))):
+        p.plate(x, 46, 18)
+        p.E(x - 5, 40, x + 5, 46, food, ow=OW * 0.5)
+    p.plate(48, 66, 18)
+    p.E(43, 60, 53, 66, c('e09a3a'), ow=OW * 0.5)
+
+
 @icon('card_machine', 'income')
 def _(p):
     p.shadow(20, 80)
@@ -815,6 +833,23 @@ def _(p):
         p.P([(x - 10, 58), (x + 10, 58), (x + 7, 84), (x - 7, 84)], c('c86a3a'))
         p.R(x - 12, 56, x + 12, 62, c('a0582e'), r=1.5)
     p.E(64, 38, 70, 44, c('ff4f5a'), ow=OW * 0.5)
+
+
+@icon('pass_shelf', 'kitchen')
+def _(p):
+    p.shadow(10, 90)
+    # the pass counter with a steel shelf above it, plates on both levels
+    p.R(8, 70, 92, 80, c('b8bcc2'), r=2)
+    for x in (14, 50, 86):
+        p.L([(x, 40), (x, 70)], c('8a9096'), 2.0)
+    p.R(8, 36, 92, 42, c('d0d4da'), r=2)
+    for x, food in ((26, c('d9433a')), (50, c('6fd36a')), (74, c('ffd27a'))):
+        p.plate(x, 34, 18)
+        p.E(x - 5, 28, x + 5, 34, food, ow=OW * 0.5)
+    for x, food in ((32, c('e09a3a')), (68, c('b0623a'))):
+        p.plate(x, 68, 18)
+        p.E(x - 5, 62, x + 5, 68, food, ow=OW * 0.5)
+    p.plus(86, 16, 8)
 
 
 @icon('heat_lamps', 'kitchen')

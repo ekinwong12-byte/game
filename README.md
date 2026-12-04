@@ -80,7 +80,8 @@ skeletal walk and idle cycles every frame.
 
 - **Outdoor tables close in rain, storms and snow:** guests are only seated indoors, and a
   "Closed" sign hangs over each open-air table (Sidewalk Cafe, Hawker Court, Rooftop and the
-  garden terrace). A message says so at the start of the day.
+  garden terrace). A message says so at the start of the day. Fewer guests come to match the
+  smaller dining room (closed tables don't draw in customers).
 - The end-of-day summary shows **tomorrow's forecast**. In winter and autumn the Dish of
   the Day leans toward hot dishes, and in spring and summer toward lighter ones.
 - **Neighborhood:** a street with traffic, a sidewalk with lamps and benches, houses,
@@ -275,6 +276,9 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   over the stoves), **Fire Sprinklers** (pan fires go out by themselves after ~2 s, dish saved).
 - **Plates cool down:** a plate left on the pass for 12 s loses a star ("Cold!"); **Heat Lamps**
   over the pass make that 36 s.
+- **Plate Shelf** (Upgrades > Kitchen, level 4, $900): a steel shelf with a brass edge over the
+  pass, with room for six more finished dishes. Chefs fill the counter first and use the shelf
+  when it gets busy, so "Pass full!" happens much less.
 - **Hire from three candidates:** Hire Chef / Hire Server shows three people with their
   specialty, level (1-3), wage and price; more experienced ones cost more.
 - **Kitchen staff** (Upgrades > Kitchen staff, with daily wages): a Kitchen Porter washes up at the
@@ -311,6 +315,9 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   more time to take orders and clear up. Helps with "Pass full!" and "Waiters busy!".
 - **Serving Trays** (Upgrades > Service & income, level 5): waiters carry three plates per trip
   instead of two.
+- **Serving Trolley** (Upgrades > Service & income, level 8, $1600, after Serving Trays): waiters
+  and food runners wheel out up to five plates at once on a two-shelf trolley, which they push
+  back to the kitchen after the trip.
 
 ## Reviews and stars
 

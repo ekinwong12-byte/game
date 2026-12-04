@@ -105,6 +105,9 @@ var _last_groceries := 0
 var pass_items: Array = []
 ## The pass grows with the restaurant: 6 plate spots, 4 more with each wing (see _pass_layout).
 var pass_x: Array = [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
+var pass_shelf_from := 6         # plate spots from this index on are up on the Plate Shelf
+const SHELF_X := [-2.5, -1.5, -0.5, 0.5, 1.5, 2.5]
+const SHELF_Y := 1.62
 var pass_used: Array = [false, false, false, false, false, false]
 var queue: Array = []
 var today := {}
@@ -1647,7 +1650,11 @@ func _parties_present() -> int:
 
 func _spawn_interval() -> float:
 	var base := lerpf(17.0, 6.5, clampf((rating - 1.0) / 3.5, 0.0, 1.0)) * pow(0.82, marketing_level)
-	base *= 6.0 / (4.0 + tables.size())
+	# more tables, more guests (closed outdoor tables on a wet day don't count)
+	var open_tables := tables.size()
+	if outdoor_closed():
+		open_tables -= tables.filter(outdoor_table).size()
+	base *= 6.0 / (4.0 + open_tables)
 	base /= 1.0 + 0.02 * mini(ambience(), 40)
 	if "awning" in upgrades:
 		base *= 0.87
@@ -2465,6 +2472,10 @@ func _pass_layout() -> Array:
 		pass_x.append(-3.5 - k)
 	if "kitchen_wing" in expansions:
 		pass_x.append_array([9.9, 8.9])   # the wing cooks' end of the pass, just inside their door
+	# Plate Shelf: a second, upper row of plate spots over the middle of the pass
+	pass_shelf_from = pass_x.size()
+	if "pass_shelf" in upgrades:
+		pass_x.append_array(SHELF_X)
 	while pass_used.size() < pass_x.size():
 		pass_used.append(false)
 	return tables_x
@@ -2476,13 +2487,18 @@ func pass_full() -> bool:
 	return chefs.any(func(c): return c.state == "cooking" and c.cook_left <= 0.0 and c.fire == null)
 
 
+## How far a chef reaches to put a plate down; the Plate Shelf only fills once the counter is busy.
+func _pass_cost(i: int, near_x: float) -> float:
+	return absf(pass_x[i] - near_x) + (6.0 if i >= pass_shelf_from else 0.0)
+
+
 ## Reserves the free plate spot nearest to `near_x` (the chef's stove), or -1 if the pass is full.
 func reserve_pass_slot(near_x := 0.0) -> int:
 	var best := -1
 	for i in pass_x.size():
 		if pass_x[i] > 8.0 and not nav.is_walkable(Vector3(pass_x[i], 0, PASS_Z + 1.3)):
 			continue   # a waiter couldn't get there
-		if i < pass_used.size() and not pass_used[i] and (best < 0 or absf(pass_x[i] - near_x) < absf(pass_x[best] - near_x)):
+		if i < pass_used.size() and not pass_used[i] and (best < 0 or _pass_cost(i, near_x) < _pass_cost(best, near_x)):
 			best = i
 	if best >= 0:
 		pass_used[best] = true
@@ -2519,9 +2535,37 @@ func _cool_pass_plates() -> void:
 			popup_text(it.node.global_position + Vector3(0, 0.6, 0), tr("Cold!"), Color("9fd3ff"), 0.5)
 
 
+## A steel shelf over the middle of the pass, on four thin legs, for six more plates.
+func _make_pass_shelf() -> Node3D:
+	var root := Node3D.new()
+	add_child(root)
+	var steel: StandardMaterial3D = Sarawak._col(Color("7d868c"), true, 0.35).duplicate()
+	steel.metallic = 0.6
+	var brass: StandardMaterial3D = Sarawak._col(Color("d9a441"), true, 0.3).duplicate()
+	brass.metallic = 0.5
+	var x0: float = SHELF_X.min() - 0.55
+	var x1: float = SHELF_X.max() + 0.55
+	var mid := (x0 + x1) * 0.5
+	Sarawak._mesh(root, Sarawak._box(x1 - x0, 0.05, 0.5), steel, Vector3(mid, SHELF_Y - 0.03, PASS_Z - 0.05))
+	Sarawak._mesh(root, Sarawak._box(x1 - x0, 0.08, 0.05), brass, Vector3(mid, SHELF_Y - 0.01, PASS_Z + 0.21))
+	for x in [x0 + 0.05, mid, x1 - 0.05]:
+		for z in [PASS_Z - 0.27, PASS_Z + 0.17]:
+			Sarawak._mesh(root, Sarawak._cyl(0.025, 0.025, SHELF_Y - 1.0, 6), steel, Vector3(x, (SHELF_Y + 1.0) * 0.5 - 0.03, z))
+	for mi in root.get_children():
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return root
+
+
+## Where a plate sits for a pass slot: on the counter, or up on the Plate Shelf.
+func pass_spot(slot: int) -> Vector3:
+	if slot >= pass_shelf_from and "pass_shelf" in upgrades:
+		return Vector3(pass_x[slot], SHELF_Y, PASS_Z - 0.05)
+	return Vector3(pass_x[slot], 1.0, PASS_Z)
+
+
 func put_on_pass(plate: Node3D, order: Dictionary) -> void:
 	add_child(plate)
-	plate.position = Vector3(pass_x[order.slot], 1.0, PASS_Z)
+	plate.position = pass_spot(order.slot)
 	pass_items.append({"node": plate, "customer": order.customer, "slot": order.slot, "claimed": false,
 		"quality": order.get("quality", 2), "since": _time, "flair": order.get("flair", false)})
 	sfx_near("pass_ding", plate.global_position)
@@ -3223,6 +3267,9 @@ func _build_upgrade(id: String) -> void:
 				hood.scale = Vector3(0.9, 0.55, 0.8)
 				hood.position = Vector3(stove_pos(i), 1.05, STOVE_Z - 0.95)
 				nodes.append(hood)
+		"pass_shelf":
+			_pass_layout()
+			nodes = [_make_pass_shelf()]
 		"heat_lamps":
 			# a warm lamp bar over the pass
 			var x0: float = pass_x.min() - 0.6
@@ -3435,9 +3482,9 @@ func buy_expansion(index: int) -> void:
 		else:
 			_rebuild_room()
 		_refresh_layout()
-		for u in ["fairy_lights", "planters"]:
+		for u in ["fairy_lights", "planters", "heat_lamps", "pass_shelf"]:
 			if u in upgrades:
-				_build_upgrade(u)
+				_build_upgrade(u)   # (the pass is longer now)
 		add_xp(100)
 		if e.id == "franchise":
 			_update_floors_button()
@@ -3473,7 +3520,7 @@ func _open_area(id: String) -> void:
 		extras.build(id)
 	if id in ["kitchen_wing", "bakery"]:
 		_rebuild_room()   # knock a doorway through the kitchen's back wall
-		for u in ["prep", "walk_in_fridge", "heat_lamps"]:
+		for u in ["prep", "walk_in_fridge", "heat_lamps", "pass_shelf"]:
 			if u in upgrades:
 				_build_upgrade(u)
 	if id == "private_rooms":

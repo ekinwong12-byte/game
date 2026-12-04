@@ -221,6 +221,7 @@ const UPGRADES := {
 	"stage": {"name": "Live Music Stage", "cat": "Dining room", "desc": "a pianist plays from 17:00: +4 ambience and +8% tips in the evening ($30/day)", "cost": 1800, "level": 7, "ambience": 0},
 	# service & income
 	"serving_trays": {"name": "Serving Trays", "cat": "Service & income", "desc": "waiters carry three plates at once instead of two", "cost": 750, "level": 5, "ambience": 0},
+	"serving_trolley": {"name": "Serving Trolley", "cat": "Service & income", "desc": "waiters and food runners wheel out up to five plates at once", "cost": 1600, "level": 8, "ambience": 0, "needs_up": "serving_trays"},
 	"card_machine": {"name": "Card Machine", "cat": "Service & income", "desc": "guests pay at once instead of waiting for the bill, +6% tips", "cost": 300, "level": 2, "ambience": 0},
 	"qr_menus": {"name": "QR Menus", "cat": "Service & income", "desc": "guests order from their phones when no waiter is free", "cost": 350, "level": 2, "ambience": 0},
 	"bar_counter": {"name": "Bar Counter", "cat": "Service & income", "desc": "guests in the queue buy $4 drinks and wait 20% longer", "cost": 700, "level": 4, "ambience": 1},
@@ -239,6 +240,7 @@ const UPGRADES := {
 	"prep": {"name": "Prep Station", "cat": "Kitchen", "desc": "cooking 12% faster", "cost": 560, "level": 4, "ambience": 0},
 	"generator": {"name": "Backup Generator", "cat": "Kitchen", "desc": "the kitchen keeps cooking in a power cut", "cost": 800, "level": 5, "ambience": 0},
 	"herb_garden": {"name": "Herb Garden", "cat": "Kitchen", "desc": "grow your own: groceries cost 15% less", "cost": 1100, "level": 6, "ambience": 1},
+	"pass_shelf": {"name": "Plate Shelf", "cat": "Kitchen", "desc": "a steel shelf over the pass: room for six more finished dishes", "cost": 900, "level": 4, "ambience": 0},
 	"heat_lamps": {"name": "Heat Lamps", "cat": "Kitchen", "desc": "plates stay hot on the pass 3x longer", "cost": 500, "level": 3, "ambience": 0},
 	"sprinkler": {"name": "Fire Sprinklers", "cat": "Kitchen", "desc": "pan fires go out by themselves", "cost": 600, "level": 4, "ambience": 0},
 	"extractor_hood": {"name": "Extractor Hoods", "cat": "Kitchen", "desc": "60% fewer pan fires, 30% less mess", "cost": 700, "level": 4, "ambience": 0},
