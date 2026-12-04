@@ -7,6 +7,8 @@ extends Node
 var game
 var _layout_panel: PanelContainer
 var _pick := ""
+var _hire_panel: PanelContainer     # the open Hire window (only one at a time)
+var _hire_role := ""
 
 
 func setup(g) -> void:
@@ -26,12 +28,20 @@ func _candidate_level() -> int:
 
 
 func show_candidates(role: String, base_cost: int) -> void:
+	# tapping Hire again doesn't stack another window: the same one stays (or the other role's
+	# window is swapped for this one)
+	if is_instance_valid(_hire_panel) and not _hire_panel.is_queued_for_deletion():
+		if _hire_role == role and _hire_panel.visible:
+			return
+		_hire_panel.queue_free()
+	_hire_role = role
 	var chef := role == "chef"
 	var pool: Array = game.factory.entries("chefs" if chef else "waitstaff")
 	var taken: Array = game._staff_ids(game.chefs + game.waiters + game.helpers)
 	pool = pool.filter(func(e): return not e.get("id", "") in taken)
 	pool.shuffle()
 	var p: PanelContainer = game.ui._panel(tr("HIRE A CHEF") if chef else tr("HIRE A SERVER"))
+	_hire_panel = p
 	var vb: VBoxContainer = p.get_child(0)
 	var hint: Label = game._label(tr("Pick one: more experienced staff cook or walk faster but cost more and earn more."), 14, game.UI_MUTED)
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

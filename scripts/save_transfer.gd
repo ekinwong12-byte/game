@@ -109,8 +109,14 @@ func _on_text(text: String) -> void:
 
 
 # ------------------------------------------------------------------- save code
+var _code_panel: PanelContainer
+
+
 func show_code() -> void:
+	if is_instance_valid(_code_panel) and _code_panel.visible and not _code_panel.is_queued_for_deletion():
+		return     # (already open: don't stack another)
 	var p: PanelContainer = game.ui._panel(tr("SAVE CODE"))
+	_code_panel = p
 	var vb: VBoxContainer = p.get_child(0)
 	var info: Label = game._label(tr("Copy this code and paste it on your other device (Settings > Save file > Save code). To load a code, paste it here instead."), 14, Color(0.85, 0.8, 0.72))
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
