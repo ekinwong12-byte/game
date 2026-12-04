@@ -233,6 +233,7 @@ func _ready() -> void:
 		loaded = _load_game()
 	if not loaded and slot == 1 and _branch_name() != "":
 		restaurant_name = _branch_name()
+	var gift := 0 if demo or "--new" in args else _take_sent_money()
 	_rebuild_room()
 	if not loaded:
 		_start_layout()
@@ -284,10 +285,17 @@ func _ready() -> void:
 	var skip_title: bool = demo or "--new" in args or Engine.has_meta("skip_title")
 	if Engine.has_meta("skip_title"):
 		Engine.remove_meta("skip_title")
-	visuals.fade_in(1.4 if not skip_title else 0.8)
+	if Engine.has_meta("travelling"):
+		Engine.remove_meta("travelling")   # (the travel screen covers the switch and fades itself)
+		visuals.fade_in(0.01)
+	else:
+		visuals.fade_in(1.4 if not skip_title else 0.8)
 	if not skip_title:
 		ui.show_title(loaded)
 	show_toast((tr("Welcome back to %s! Day %d, %s") % [shown_name(), day, clock_text()]) if loaded else tr("Day 1 - %s is open!") % shown_name())
+	if gift > 0:
+		_save_game()   # (so the money is kept even if the game closes straight away)
+		show_toast(tr("$%d arrived from %s.") % [gift, other_restaurant_name()], 4.0)
 	if _restored_backup:
 		show_toast(tr("Your save was damaged, so the game loaded the backup from just before."), 4.0)
 
@@ -3514,10 +3522,63 @@ func switch_restaurant() -> void:
 		build.close()
 	_save_game()
 	var to := 1 - slot
+	var going_to := other_restaurant_name()
 	_write_slot(to, tr("%s 2") % restaurant_name if to == 1 and not FileAccess.file_exists("user://bistro_save_2.json") else "")
 	Engine.set_meta("skip_title", true)
 	get_tree().paused = false
-	visuals.transition(func(): get_tree().reload_current_scene())
+	RestaurantTravel.go(get_tree(), going_to, to == 1)
+
+
+## Money sent between the restaurants waits in user://restaurant.cfg until that restaurant is
+## next opened (so it can even be sent to a second restaurant that hasn't been started yet).
+func _sent_key(to_slot: int) -> String:
+	return "sent_to_%d" % to_slot
+
+
+func sent_money(to_slot: int) -> int:
+	var cfg := ConfigFile.new()
+	if cfg.load(SLOT_PATH) != OK:
+		return 0
+	return int(cfg.get_value("game", _sent_key(to_slot), 0))
+
+
+func _take_sent_money() -> int:
+	var n := sent_money(slot)
+	if n <= 0:
+		return 0
+	var cfg := ConfigFile.new()
+	cfg.load(SLOT_PATH)
+	cfg.set_value("game", _sent_key(slot), 0)
+	cfg.save(SLOT_PATH)
+	money += n
+	return n
+
+
+## The other restaurant's money: its save plus anything sent and not yet collected.
+func other_restaurant_money() -> int:
+	var path := "user://bistro_save_2.json" if slot == 0 else SAVE_PATH
+	var m := 150 if slot == 0 else 0
+	if FileAccess.file_exists(path):
+		var data = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(data) == TYPE_DICTIONARY:
+			m = int(data.get("money", m))
+	return m + sent_money(1 - slot)
+
+
+func send_money(amount: int) -> bool:
+	if amount <= 0 or amount > money or not has_second_restaurant():
+		return false
+	money -= amount
+	var cfg := ConfigFile.new()
+	cfg.load(SLOT_PATH)
+	cfg.set_value("game", "slot", slot)
+	cfg.set_value("game", _sent_key(1 - slot), sent_money(1 - slot) + amount)
+	cfg.save(SLOT_PATH)
+	_save_game()
+	_refresh_hud()
+	sfx("register")
+	show_toast(tr("Sent $%d to %s.") % [amount, other_restaurant_name()])
+	return true
 
 
 ## Saves from before the floors were spread out (and the hawker court moved next door).

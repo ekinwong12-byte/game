@@ -452,11 +452,94 @@ func _choice_row(parent: Container, text: String, options: Array, selected: int,
 ## let you tap). Dims everything behind it; "Cancel" or tapping outside closes it.
 ## The Restaurants button: go to the other restaurant (each keeps its own money, staff and building).
 func restaurants_dialog() -> void:
-	var where: String = tr("You are in your second restaurant.") if game.slot == 1 else tr("You are in your main restaurant.")
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.55)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	dim.process_mode = Node.PROCESS_MODE_ALWAYS
+	game.hud.add_child(dim)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(center)
+	var p := PanelContainer.new()
+	var sb: StyleBoxFlat = game._style(Color(0.12, 0.08, 0.06, 0.98), 18, Color("e0a84a"))
+	sb.set_content_margin_all(22)
+	p.add_theme_stylebox_override("panel", sb)
+	p.custom_minimum_size = Vector2(560, 0)
+	center.add_child(p)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	p.add_child(vb)
+	vb.add_child(game._label(tr("Restaurants"), 24, Color("ffd34d")))
+	var here_name: String = game.shown_name()
+	var there_name: String = game.other_restaurant_name()
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
+	vb.add_child(cards)
+	var there_money_l: Label
+	for i in 2:
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", game._style(Color(0.22, 0.16, 0.12) if i == 0 else Color(0.17, 0.13, 0.1), 12,
+			Color("e0a84a") if i == 0 else Color(0.4, 0.32, 0.25)))
+		cards.add_child(card)
+		var cv := VBoxContainer.new()
+		card.add_child(cv)
+		cv.add_child(game._label(tr("You are here") if i == 0 else (tr("Main restaurant") if game.slot == 1 else tr("Second restaurant")), 13, Color(0.86, 0.8, 0.72)))
+		cv.add_child(game._label(here_name if i == 0 else there_name, 19, Color("fff3df")))
+		var ml: Label = game._label("$%d" % (game.money if i == 0 else game.other_restaurant_money()), 18, Color("7be07f"))
+		cv.add_child(ml)
+		if i == 1:
+			there_money_l = ml
 	var fresh: bool = game.slot == 0 and not FileAccess.file_exists("user://bistro_save_2.json")
-	var note: String = tr("It starts from scratch: day 1, level 1 and starting money. This restaurant is saved and kept just as it is.") if fresh \
-		else tr("Each restaurant keeps its own money, staff, menu and building. This one is saved and waits for you.")
-	confirm(game.hud, "%s\n\n%s\n%s" % [where, tr("Go to %s?") % game.other_restaurant_name(), note], tr("Go"), game.switch_restaurant)
+	var note: Label = game._label(tr("It starts from scratch: day 1, level 1 and starting money. This restaurant is saved and kept just as it is.") if fresh \
+		else tr("Each restaurant keeps its own money, staff, menu and building. This one is saved and waits for you."), 13, Color(0.86, 0.8, 0.72))
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	note.custom_minimum_size = Vector2(500, 0)
+	vb.add_child(note)
+	# send money: it arrives when the other restaurant is next opened
+	vb.add_child(game._label(tr("Send money to %s") % there_name, 16, Color("fff3df")))
+	var amounts := HBoxContainer.new()
+	amounts.add_theme_constant_override("separation", 8)
+	vb.add_child(amounts)
+	var here_money_l: Label = cards.get_child(0).get_child(0).get_child(2)
+	var buttons: Array = []
+	var refresh := func():
+		here_money_l.text = "$%d" % game.money
+		there_money_l.text = "$%d" % game.other_restaurant_money()
+		for b in buttons:
+			b[0].disabled = game.money < b[1].call() or b[1].call() <= 0
+	for a in [[tr("$%d") % 1000, func(): return 1000], [tr("$%d") % 10000, func(): return 10000], [tr("$%d") % 100000, func(): return 100000],
+			[tr("Half"), func(): return int(game.money / 2)]]:
+		var b: Button = game._button(a[0], Vector2(118, 44))
+		b.pressed.connect(func():
+			game.send_money(a[1].call())
+			refresh.call())
+		amounts.add_child(b)
+		buttons.append([b, a[1]])
+	refresh.call()
+	var arrive: Label = game._label(tr("The money arrives when you next open %s.") % there_name, 12, Color(0.86, 0.8, 0.72, 0.8))
+	vb.add_child(arrive)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	vb.add_child(row)
+	var no: Button = game._button(tr("Close"), Vector2(150, 48))
+	no.add_theme_stylebox_override("normal", game._style(Color("c0392b"), 12, Color("ff9b8a")))
+	no.pressed.connect(dim.queue_free)
+	row.add_child(no)
+	var go: Button = game._button(tr("Go to %s") % there_name, Vector2(260, 48))
+	go.add_theme_stylebox_override("normal", game._style(Color("5d9b25"), 12, Color("b8e986")))
+	go.pressed.connect(func():
+		dim.queue_free()
+		game.switch_restaurant())
+	row.add_child(go)
+	Visuals.pop_in(p)
+	dim.gui_input.connect(func(e):
+		if (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed):
+			if not p.get_global_rect().has_point(e.position):
+				dim.queue_free())
 
 
 func confirm(layer: Node, question: String, ok_text: String, on_ok: Callable) -> void:

@@ -483,8 +483,12 @@ the price a day; the Second Restaurant has none.
   aircraft lights.
 - **Second Restaurant** (level 16): a real second restaurant you run yourself. It starts from
   scratch (day 1, level 1, starting money, an empty room) and has its own save; your main
-  restaurant is saved and kept exactly as it was. The Restaurants button (top right) switches
-  between the two, and the game reopens the one you played last.
+  restaurant is saved and kept exactly as it was. The Restaurants button (top right) opens a
+  window showing both restaurants and their money. From there you can switch, and you can send
+  money either way ($1000, $10000, $100000 or half): it arrives when you next open the other
+  restaurant (you can even give the new one starting money before you open it). Switching shows a
+  travel screen (a little van drives under the restaurant's name) that fades in, stays up while
+  the other restaurant loads, then fades out.
 
 The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the restaurant, and
 the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit them. The
