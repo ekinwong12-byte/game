@@ -73,11 +73,14 @@ skeletal walk and idle cycles every frame.
 | --- | --- |
 | Sunny | +15% guests |
 | Cloudy | normal day |
-| Rain | -15% guests, but they're more patient and tip a little more |
-| Thunderstorm | -30% guests, patient guests, +10% tips |
+| Rain | -25% guests, outdoor tables closed; guests are more patient and tip a little more |
+| Thunderstorm | -40% guests, outdoor tables closed, patient guests, +10% tips |
 | Fog | -10% guests |
-| Snow | -20% guests, patient guests, +15% tips |
+| Snow | -30% guests, outdoor tables closed, patient guests, +15% tips |
 
+- **Outdoor tables close in rain, storms and snow:** guests are only seated indoors, and a
+  "Closed" sign hangs over each open-air table (Sidewalk Cafe, Hawker Court, Rooftop and the
+  garden terrace). A message says so at the start of the day.
 - The end-of-day summary shows **tomorrow's forecast**. In winter and autumn the Dish of
   the Day leans toward hot dishes, and in spring and summer toward lighter ones.
 - **Neighborhood:** a street with traffic, a sidewalk with lamps and benches, houses,
@@ -508,7 +511,7 @@ The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the resta
 the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit them. The
 rooftop, private rooms and wine bar are separate floors: guests and waiters take the stairs inside
 the door, and the **Floors** button (top right) moves the camera between them. Build mode works in
-every area with room for tables. Open-air areas are wet in the rain (guests lose patience faster).
+every area with room for tables. Open-air areas close in rain, storms and snow (see Weather).
 The Bakery and Kitchen Wing join the kitchen through doorways at the two ends of the stove line,
 so no stove blocks them. Wing cooks carry plates out through their door to their own end of the
 pass, and the wash-up (sink and porter) moves into the wing; the baker brings trays of cakes in.

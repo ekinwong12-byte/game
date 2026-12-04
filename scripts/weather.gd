@@ -16,10 +16,10 @@ const CHANCES := {
 const EFFECTS := {
 	"Sunny": {"guests": 1.15, "patience": 1.0, "tips": 1.0, "clouds": 0.0, "text": "more guests out and about"},
 	"Cloudy": {"guests": 1.0, "patience": 1.0, "tips": 1.0, "clouds": 0.5, "text": "a quiet, ordinary day"},
-	"Rain": {"guests": 0.85, "patience": 0.85, "tips": 1.05, "clouds": 0.75, "text": "fewer guests, but they're glad to be inside"},
-	"Storm": {"guests": 0.7, "patience": 0.8, "tips": 1.1, "clouds": 0.95, "text": "few guests, cozy tippers"},
+	"Rain": {"guests": 0.75, "patience": 0.85, "tips": 1.05, "clouds": 0.75, "text": "fewer guests, outdoor tables closed"},
+	"Storm": {"guests": 0.6, "patience": 0.8, "tips": 1.1, "clouds": 0.95, "text": "few guests, outdoor tables closed"},
 	"Fog": {"guests": 0.9, "patience": 0.95, "tips": 1.0, "clouds": 0.6, "text": "a hushed, misty day"},
-	"Snow": {"guests": 0.8, "patience": 0.85, "tips": 1.15, "clouds": 0.7, "text": "cozy guests tip more"},
+	"Snow": {"guests": 0.7, "patience": 0.85, "tips": 1.15, "clouds": 0.7, "text": "fewer guests, outdoor tables closed, cozy tippers"},
 }
 
 var game
@@ -82,6 +82,10 @@ func begin_day(saved_weather := "", saved_tomorrow := "") -> void:
 	weather = saved_weather if EFFECTS.has(saved_weather) else (tomorrow if game.day > 1 and EFFECTS.has(tomorrow) else roll(game.day))
 	tomorrow = saved_tomorrow if EFFECTS.has(saved_tomorrow) else roll(game.day + 1)
 	game.neighborhood.set_season(season())
+	if game.tables != null:
+		game.update_outdoor_closed()
+		if game.outdoor_closed() and game.tables.any(game.outdoor_table):
+			game.show_toast.call_deferred(tr("%s today: the outdoor tables are closed") % tr(weather), 3.5)
 
 
 func effect(key: String) -> float:

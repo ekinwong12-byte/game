@@ -929,6 +929,55 @@ func _refresh_layout() -> void:
 		tables.append(t)
 	_rebuild_table_vases()
 	_update_awning_style()
+	update_outdoor_closed()
+
+
+## Rain, storms and snow close the open-air tables: the Sidewalk Cafe, the Hawker Court, the
+## Rooftop and the garden terrace. Guests are only seated indoors, and a "Closed" sign hangs over
+## each outdoor table until the weather clears.
+func outdoor_closed() -> bool:
+	return weather != null and weather.weather in ["Rain", "Storm", "Snow"]
+
+
+func outdoor_table(t: Dictionary) -> bool:
+	var c: Vector3 = t.center
+	if zones.roofed(c):
+		return false
+	var z: String = zones.zone_of(c)
+	if z == "rooftop":
+		return true
+	if z != "main":
+		return false
+	var v := Vector2(c.x, c.z)
+	return Zones.CAFE.has_point(v) or Zones.HAWKER.has_point(v) or c.x < min_x - 0.3
+
+
+var _closed_signs: Array = []
+
+
+func update_outdoor_closed() -> void:
+	for s in _closed_signs:
+		if is_instance_valid(s):
+			s.queue_free()
+	_closed_signs.clear()
+	if not outdoor_closed():
+		return
+	for t in tables:
+		if not outdoor_table(t):
+			continue
+		var l := Label3D.new()
+		l.text = tr("Closed")
+		l.font_size = 96
+		l.pixel_size = 0.006
+		l.outline_size = 22
+		l.modulate = Color("ffffff")
+		l.outline_modulate = Color("c0392b")
+		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		l.no_depth_test = true
+		l.render_priority = 2
+		add_child(l)
+		l.position = t.center + Vector3(0, 4.1, 0)   # (above a parasol)
+		_closed_signs.append(l)
 
 
 func _world_seats(r: Dictionary) -> Array:
@@ -1652,8 +1701,9 @@ func spawn_party(n: int, vip: bool, forced: Array = []) -> Party:
 ## and booked parties (who get them first).
 func _free_table(n: int, p = null) -> Dictionary:
 	var vip_like: bool = p != null and (p.vip or p.tag == "booking")
+	var closed := outdoor_closed()
 	var fits := tables.filter(func(t): return t.party == null and t.dirty.is_empty() and t.seats.size() >= n and not t.get("booked", false) \
-		and (vip_like or zones.zone_of(t.center) != "private_rooms"))
+		and (vip_like or zones.zone_of(t.center) != "private_rooms") and not (closed and outdoor_table(t)))
 	if fits.is_empty():
 		return {}
 	if vip_like:

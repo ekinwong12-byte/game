@@ -1105,6 +1105,11 @@ ZH = {
     "waits at the pass and only carries plates to the tables, three at a time ($25/day)": "在出菜台等候，只负责把菜送到餐桌，一次三盘（$25/天）",
     "another food runner for a busy pass ($25/day)": "再请一位传菜员，应付繁忙的出菜台（$25/天）",
     "open a Seaside Cafe on the beach with its own seafood menu and run it from scratch (your recipes, wall & floor finishes and best chef come along); switch with the Restaurants button": "在海滩开一家海边咖啡馆，有自己的海鲜菜单，从零开始经营（你的菜谱、墙面和地板以及最好的厨师会一起过去）；用餐厅按钮切换",
+    "Closed": "暂停营业",
+    "%s today: the outdoor tables are closed": "今天%s：户外座位暂停开放",
+    "fewer guests, outdoor tables closed": "客人较少，户外座位暂停开放",
+    "few guests, outdoor tables closed": "客人很少，户外座位暂停开放",
+    "fewer guests, outdoor tables closed, cozy tippers": "客人较少，户外座位暂停开放，客人小费更大方",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",
