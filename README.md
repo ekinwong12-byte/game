@@ -303,6 +303,11 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
 - **Tips:** guests tip more for good dishes and experienced waiters; each waiter's card shows
   their tips today.
 - **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
+- **Food Runner** (Upgrades > Kitchen staff, level 5, $25/day; a Second Food Runner at level 9):
+  waits at the pass and only carries plates to the tables, three at a time, so the waiters have
+  more time to take orders and clear up. Helps with "Pass full!" and "Waiters busy!".
+- **Serving Trays** (Upgrades > Service & income, level 5): waiters carry three plates per trip
+  instead of two.
 
 ## Reviews and stars
 
@@ -489,6 +494,15 @@ the price a day; the Second Restaurant has none.
   restaurant (you can even give the new one starting money before you open it). Switching shows a
   travel screen (a little van drives under the restaurant's name) that fades in, stays up while
   the other restaurant loads, then fades out.
+  - **The Seaside Cafe:** the second restaurant is by the beach. Behind it, where the longhouse
+    stands at the main restaurant, there are sand, umbrellas, loungers, a lifeguard tower, a
+    wooden pier, sailboats, a lighthouse, circling seagulls and waves washing up the shore (pan
+    the camera up to see it). It has its own seafood menu: Fish & Chips (its first dish),
+    Coconut Smoothie, Clam Chowder, Mango Sorbet, Grilled Prawn Skewers, Grilled Squid, Lobster
+    Roll and Seafood Platter. These dishes are only on its menu.
+  - **Carried over when it opens:** the main restaurant's recipes (every dish on its menu), the
+    wall and floor finishes it bought, and its best chef, who helps open the cafe at the same
+    level and with the same perks. Money, tables, other staff and upgrades start from scratch.
 
 The Sidewalk Cafe, East Wing and Hawker Court are on the plots east of the restaurant, and
 the Car Park, Bakery and Kitchen Wing behind it; the map and camera grow to fit them. The
@@ -618,7 +632,9 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/dining.gd`: the dining room and service upgrades (rank, bookings, takeaway, delivery, bar, live music)
-- `scripts/staff.gd`: chef and waiter behaviour
+- `scripts/staff.gd`: chef, waiter, food runner and busser behaviour
+- `scripts/seaside.gd`: the Seaside Cafe's beach (sand, sea, pier, umbrellas, boats, gulls, lighthouse); `shaders/sea.gdshader` draws the water
+- `tools/make_seaside_food.py`: draws the Seaside Cafe's dish pictures (`assets/seaside/food`)
 - `scripts/zones.gd`: the extra areas (Sidewalk Cafe, East Wing, Rooftop, Private Dining, Wine Bar, Hawker Court): their buildings, walk grids and routes between floors
 - `scripts/extras.gd`: the second batch of upgrades (queue benches to the Michelin challenge) and the back-lot buildings (Car Park, Bakery, Kitchen Wing, Second Restaurant)
 - `scripts/decor.gd`: builders for the exterior upgrades (awning and sign, planters, lounge, fairy lights, table flowers)

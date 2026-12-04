@@ -534,6 +534,17 @@ def _(p):
 
 
 # ------------------------------------------------------------ service & income
+@icon('serving_trays', 'income')
+def _(p):
+    p.shadow(12, 88)
+    p.E(14, 58, 86, 74, c('c8a060'))
+    p.E(18, 58, 82, 70, c('e0bc78'), ow=OW * 0.6)
+    for x, y, food in ((34, 58, c('d9433a')), (66, 58, c('6fd36a')), (50, 46, c('ffd27a'))):
+        p.plate(x, y, 26)
+        p.E(x - 7, y - 6, x + 7, y + 1, food, ow=OW * 0.5)
+    p.steam(50, 36, 3, 14)
+
+
 @icon('card_machine', 'income')
 def _(p):
     p.shadow(20, 80)
@@ -937,6 +948,27 @@ def _(p):
     p.E(13, 36, 33, 50, c('d0d4da'))
     p.shine(17, 40, 23, 45, 160)
     p.star(82, 24, 7)
+
+
+@icon('food_runner', 'staff')
+def _(p):
+    p.shadow(12, 88)
+    p.L([(10, 58), (22, 58)], c('ffffff'), 2.2)
+    p.L([(6, 68), (20, 68)], c('ffffff'), 2.2)
+    p.person(46, 86, 1.15, shirt=c('e07a2a'), hat='cap')
+    for i, (x, y) in enumerate(((66, 52), (82, 44), (72, 36))):
+        p.plate(x, y, 20)
+        p.E(x - 5, y - 4, x + 5, y + 1, (c('d9433a'), c('6fd36a'), c('ffd27a'))[i], ow=OW * 0.5)
+
+
+@icon('food_runner2', 'staff')
+def _(p):
+    p.shadow(8, 92)
+    p.person(32, 84, 0.95, shirt=c('e07a2a'), hat='cap')
+    p.person(66, 84, 0.95, shirt=c('d9a62a'), hat='cap')
+    p.plate(48, 50, 16)
+    p.plate(84, 50, 16)
+    p.plus(84, 22, 9)
 
 
 # ------------------------------------------------------------------- prestige

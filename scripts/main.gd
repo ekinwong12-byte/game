@@ -96,6 +96,7 @@ var stock := {}                       # pantry portions per ingredient group (se
 var market := {}                      # today's price per portion, per group
 var kitchen_dirt := 0.0               # 0 = spotless .. 1 = filthy (slows chefs, costs a star)
 var bussers: Array = []
+var runners: Array = []         # food runners (Upgrades > Kitchen staff): pass to tables only
 var _sfx_ms := {}
 var _pass_wait := {}                  # plate node -> time it has waited on the pass
 var groceries_today := 0              # paid for rush restocks today (shown in the summary)
@@ -197,6 +198,9 @@ func _init() -> void:
 	DISHES = BASE_DISHES.duplicate(true)
 	for id in Catalog.THEMED_DISHES:
 		DISHES[id] = Catalog.THEMED_DISHES[id].duplicate()
+	for id in Catalog.SEASIDE_DISHES:
+		DISHES[id] = Catalog.SEASIDE_DISHES[id].duplicate()
+		DISHES[id]["seaside"] = true
 
 
 func _ready() -> void:
@@ -222,6 +226,10 @@ func _ready() -> void:
 	perf = PerfTuner.new()
 	add_child(perf)
 	perf.setup(self)
+	if not demo and not "--new" in args:
+		slot = _read_slot()
+	elif "--seaside" in args:
+		slot = 1     # (tests: a fresh Seaside Cafe)
 	neighborhood = Neighborhood.new()
 	add_child(neighborhood)
 	neighborhood.build(self)
@@ -229,10 +237,12 @@ func _ready() -> void:
 	roll_market()
 	var loaded := false
 	if not demo and not "--new" in args:
-		slot = _read_slot()
 		loaded = _load_game()
-	if not loaded and slot == 1 and _branch_name() != "":
-		restaurant_name = _branch_name()
+	if not loaded and slot == 1:
+		if _branch_name() != "":
+			restaurant_name = _branch_name()
+		unlocked.assign(["fish_chips"])    # the Seaside Cafe opens with its own dish
+		_carry_over_progress()
 	var gift := 0 if demo or "--new" in args else _take_sent_money()
 	_rebuild_room()
 	if not loaded:
@@ -242,7 +252,12 @@ func _ready() -> void:
 	_refresh_layout()
 	_update_floors_button()
 	if not loaded:
-		hire_chef()
+		hire_chef(str(_carried_chef.get("id", "")))
+		if not _carried_chef.is_empty() and not chefs.is_empty():
+			chefs[0].set_progress(int(_carried_chef.get("xp", 0)))
+			for pk in _carried_chef.get("perks", []):
+				if pk in Staff.PERKS and not pk in chefs[0].perks:
+					chefs[0].perks.append(pk)
 		hire_waiter()
 	if demo:
 		money = 400
@@ -293,6 +308,9 @@ func _ready() -> void:
 	if not skip_title:
 		ui.show_title(loaded)
 	show_toast((tr("Welcome back to %s! Day %d, %s") % [shown_name(), day, clock_text()]) if loaded else tr("Day 1 - %s is open!") % shown_name())
+	if _carry_note != "":
+		event_banner(_carry_note)
+		_save_game()
 	if gift > 0:
 		_save_game()   # (so the money is kept even if the game closes straight away)
 		show_toast(tr("$%d arrived from %s.") % [gift, other_restaurant_name()], 4.0)
@@ -412,7 +430,7 @@ func all_actors() -> Array:
 	var fr := Engine.get_process_frames()
 	if fr != _actors_frame:
 		_actors_frame = fr
-		_actors = customers + chefs + waiters + bussers + helpers
+		_actors = customers + chefs + waiters + bussers + runners + helpers
 	return _actors
 
 
@@ -433,8 +451,9 @@ func _reset_today() -> void:
 func _pick_special() -> String:
 	if weather == null:
 		return unlocked.pick_random()
-	var likes: Array = {"Winter": ["stew", "ham", "dinner", "ramen", "tea"], "Autumn": ["stew", "dinner", "ham", "pasta"],
-		"Spring": ["veggie", "mash", "burger", "croissant", "sushi"], "Summer": ["veggie", "burger", "pizza", "crepe"]}[weather.season()]
+	var likes: Array = {"Winter": ["stew", "ham", "dinner", "ramen", "tea", "clam_chowder"], "Autumn": ["stew", "dinner", "ham", "pasta", "grilled_squid"],
+		"Spring": ["veggie", "mash", "burger", "croissant", "sushi", "fish_chips", "lobster_roll"],
+		"Summer": ["veggie", "burger", "pizza", "crepe", "coconut_smoothie", "mango_sorbet", "prawn_skewers"]}[weather.season()]
 	var pool: Array = unlocked.filter(func(d): return d in likes)
 	return (pool if not pool.is_empty() and randf() < 0.75 else unlocked).pick_random()
 
@@ -1398,6 +1417,19 @@ func _hire_busser(home_pos := Vector3(4.6, 0, PASS_Z + 1.3)) -> void:
 	add_child(b)
 	b.begin(self, "busser", home_pos, entry)
 	bussers.append(b)
+
+
+## Food runners wait at the pass and only take plates to the tables (three at a time).
+func _hire_runner(home_pos: Vector3) -> void:
+	var pool := factory.entries("waitstaff").filter(func(e): return e.get("subcategory", "") == "runner")
+	var used := _staff_ids(waiters + bussers + runners)
+	var fresh := pool.filter(func(e): return not e.get("id", "") in used)
+	var entry: Dictionary = (fresh if not fresh.is_empty() else pool).pick_random() if not pool.is_empty() \
+		else factory.pick_entry("waitstaff", false, used)
+	var r := Staff.new()
+	add_child(r)
+	r.begin(self, "runner", home_pos, entry)
+	runners.append(r)
 
 
 func hire_waiter(model_id := "") -> bool:
@@ -2446,7 +2478,7 @@ func put_on_pass(plate: Node3D, order: Dictionary) -> void:
 ## The plates a free waiter should take: dishes for guests who left are cleared away; the most
 ## urgent plate goes first (in this waiter's part of the room when it's a close call), plus a
 ## second plate going to the same or a nearby table.
-func claim_pass_items(waiter) -> Array:
+func claim_pass_items(waiter, max_n := 2) -> Array:
 	for it in pass_items.duplicate():
 		if not it.claimed and not (is_instance_valid(it.customer) and it.customer.state == "waiting_food"):
 			it.node.queue_free()
@@ -2465,11 +2497,13 @@ func claim_pass_items(waiter) -> Array:
 		return []
 	best.claimed = true
 	var out := [best]
+	var reach := 5.0 if max_n <= 2 else 9.0
 	for it in pass_items:
-		if not it.claimed and it.customer.global_position.distance_to(best.customer.global_position) < 5.0:
+		if out.size() >= max_n:
+			break
+		if not it.claimed and it.customer.global_position.distance_to(best.customer.global_position) < reach:
 			it.claimed = true
 			out.append(it)
-			break
 	return out
 
 
@@ -2630,7 +2664,7 @@ func _achievement_met(id: String) -> bool:
 		"vip_host": return vips_total >= 10
 		"critics_choice": return stats.critic_raves >= 1
 		"speedy": return stats.fast_parties >= 25
-		"menu_master": return unlocked.size() >= DISHES.size()
+		"menu_master": return unlocked.size() >= menu_size()
 		"level10": return level >= 10
 		"level20": return level >= 20
 		"guestbook_half": return guestbook.size() >= 38
@@ -2753,12 +2787,14 @@ func wages() -> int:
 	for id in HELPER_WAGES:
 		if id in upgrades:
 			total += HELPER_WAGES[id]
+	total += RUNNER_WAGE * runners.size()
 	total += dining.wages() + extras.wages()
 	return int(total)
 
 
 ## Kitchen staff hired from Upgrades > Kitchen staff, and what they earn a day.
 const HELPER_WAGES := {"kitchen_porter": 15, "prep_cook": 20, "sous_chef": 30}
+const RUNNER_WAGE := 25          # each Food Runner, a day
 var helpers: Array = []
 var kitchen_panels: KitchenPanels
 
@@ -3041,6 +3077,8 @@ func upgrade_unlocked(id: String) -> bool:
 		return false
 	if u.has("needs_rank") and station_level("restaurant_rank") < int(u.needs_rank):
 		return false
+	if u.has("needs_up") and not u.needs_up in upgrades:
+		return false
 	return true
 
 
@@ -3117,6 +3155,12 @@ func _build_upgrade(id: String) -> void:
 		"busser2":
 			if bussers.size() < 2:
 				_hire_busser(Vector3(-4.6, 0, PASS_Z + 1.3))
+		"food_runner":
+			if runners.is_empty():
+				_hire_runner(Vector3(-1.6, 0, PASS_Z + 1.3))
+		"food_runner2":
+			if runners.size() < 2:
+				_hire_runner(Vector3(1.6, 0, PASS_Z + 1.3))
 		"wok", "steamer", "charcoal_grill", "stone_oven", "cold_prep":
 			nodes = _build_station(id)
 		"extractor_hood":
@@ -3418,14 +3462,67 @@ func _rebuild_camera_home() -> void:
 	# far enough to reach every area that's built: the east plots, the hawker court, the back lot
 	var east_x := 61.0 if "hawker" in expansions else (38.0 if east else 12.0)
 	var back := extras and (extras.has_exp("car_park") or extras.has_exp("kitchen_wing") or extras.has_exp("bakery"))
-	camera.pan_limit = Vector2(maxf(22.0, east_x - cx + 2.0), 18.0 if back else 12.0)
+	camera.pan_limit = Vector2(maxf(22.0, east_x - cx + 2.0), 22.0 if seaside() else (18.0 if back else 12.0))
 	if zones:
 		zones.current = "main"
 
 
+## Opening the Seaside Cafe: some of the main restaurant's progress comes along. Its recipes
+## (dishes it has on the menu), the wall and floor finishes it bought, and its best chef, who
+## helps open the cafe at the same level. Money, tables, staff and upgrades start from scratch.
+var _carried_chef := {}
+var _carry_note := ""
+
+
+func _carry_over_progress() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	var recipes := 0
+	for d in data.get("unlocked", []):
+		if dish_available(str(d)) and not str(d) in unlocked:
+			unlocked.append(str(d))
+			recipes += 1
+	var finishes := 0
+	var os_ = data.get("owned_surfaces", {})
+	if os_ is Dictionary:
+		for k in ["walls", "floors"]:
+			for s in os_.get(k, []):
+				if str(s) in Catalog.WALLS and not str(s) in owned_surfaces[k]:
+					owned_surfaces[k].append(str(s))
+					finishes += 1
+	var best := {}
+	for c in data.get("chefs", []):
+		if c is Dictionary and (best.is_empty() or int(c.get("xp", 0)) > int(best.get("xp", 0))):
+			best = c
+	if int(best.get("xp", 0)) > 0:
+		_carried_chef = best
+	var from := str(data.get("name", "Bistro Tycoon"))
+	from = tr("Bistro Tycoon") if from == "Bistro Tycoon" else from
+	_carry_note = tr("From %s: %d recipes, %d wall & floor finishes%s") % [from, recipes, finishes,
+		tr(" and your best chef") if not _carried_chef.is_empty() else ""]
+
+
+## The second restaurant is the Seaside Cafe, by the beach, with its own seafood menu.
+func seaside() -> bool:
+	return slot == 1
+
+
+## Seaside dishes are only on the Seaside Cafe's menu.
+func dish_available(d: String) -> bool:
+	return DISHES.has(d) and (seaside() or not DISHES[d].get("seaside", false))
+
+
+## How many dishes this restaurant can have on its menu.
+func menu_size() -> int:
+	return DISHES.keys().filter(dish_available).size()
+
+
 func buy_dish(d: String) -> void:
 	var info: Dictionary = DISHES[d]
-	if d in unlocked or money < info.unlock:
+	if d in unlocked or money < info.unlock or not dish_available(d):
 		return
 	var st: String = info.get("style", "")
 	if st != "" and style_points().get(st, 0) < int(info.needs):
@@ -3523,7 +3620,7 @@ func switch_restaurant() -> void:
 	_save_game()
 	var to := 1 - slot
 	var going_to := other_restaurant_name()
-	_write_slot(to, tr("%s 2") % restaurant_name if to == 1 and not FileAccess.file_exists("user://bistro_save_2.json") else "")
+	_write_slot(to, tr("Seaside Cafe") if to == 1 and not FileAccess.file_exists("user://bistro_save_2.json") else "")
 	Engine.set_meta("skip_title", true)
 	get_tree().paused = false
 	RestaurantTravel.go(get_tree(), going_to, to == 1)
@@ -3685,10 +3782,10 @@ func _load_game() -> bool:
 		return false  # after bankruptcy: keep progression, build a fresh restaurant
 	unlocked.clear()
 	for d in data.get("unlocked", ["burger"]):
-		if DISHES.has(d):
+		if dish_available(d):
 			unlocked.append(d)
 	if unlocked.is_empty():
-		unlocked.append("burger")
+		unlocked.append("fish_chips" if seaside() else "burger")
 	cook_level = int(data.get("cook_level", 0))
 	var saved_stock = data.get("stock", null)
 	fill_pantry()
@@ -3869,7 +3966,7 @@ func _shop_defs() -> Array:
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
 		{"id": "restock", "title": tr("Restock"), "desc": tr("pantry %d%%") % int(100.0 * stock_total() / maxf(stock_capacity(), 1)),
 			"cost": rush_restock_cost(), "max": stock_total() >= stock_capacity()},
-		{"id": "menu", "title": tr("Menu"), "desc": tr("%d of %d dishes") % [unlocked.size(), DISHES.size()], "cost": 0, "max": false},
+		{"id": "menu", "title": tr("Menu"), "desc": tr("%d of %d dishes") % [unlocked.size(), menu_size()], "cost": 0, "max": false},
 		{"id": "upgrades", "title": tr("Upgrades"), "desc": tr("expand & improve"), "cost": 0, "max": false},
 		{"id": "ads", "title": tr("Marketing"), "desc": tr("more guests"),
 			"cost": int(90 * pow(2.0, marketing_level)), "max": marketing_level >= 5},
@@ -3958,7 +4055,7 @@ func _autopilot(delta: float) -> void:
 			return
 	for d in DISHES:
 		var info: Dictionary = DISHES[d]
-		if not d in unlocked and money > info.unlock + reserve and (info.get("style", "") == "" or style_points()[info.style] >= int(info.needs)):
+		if not d in unlocked and dish_available(d) and money > info.unlock + reserve and (info.get("style", "") == "" or style_points()[info.style] >= int(info.needs)):
 			buy_dish(d)
 			return
 	for i in Catalog.EXPANSIONS.size():
@@ -4645,7 +4742,7 @@ var _status_icons := {}
 
 ## Small icons over the waiters' heads: carrying a plate, taking an order, cleaning a table.
 func _draw_staff_status() -> void:
-	for w in waiters + bussers + chefs:
+	for w in waiters + runners + bussers + chefs:
 		var icon := ""
 		if w.role == "chef":
 			if w.perk_pending():

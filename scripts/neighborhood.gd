@@ -23,6 +23,7 @@ var _season_props := {"Spring": [], "Summer": [], "Autumn": [], "Winter": []}
 var _flowers: Array = []
 var _sale_signs: Array = []
 var _parasols: Array = []
+var beach: SeasideScenery           # the Seaside Cafe's beach and sea (second restaurant only)
 const PARASOLS := {"italian": ["italian"], "japanese": ["japanese"], "french": ["french"],
 	"oldstyle": ["old_style"], "sarawak": ["sarawak"], "bistro": ["bistro", "rainbow"]}
 const PLOTS := {"west_wing": -16.0, "grand_hall": -24.0, "terrace": -33.0}
@@ -41,7 +42,10 @@ func build(g) -> void:
 	_alley()
 	_trees_everywhere()
 	_seasonal_props()
-	Sarawak.build(self)
+	var by_sea: bool = game.seaside()
+	Sarawak.build(self, not by_sea)
+	if by_sea:
+		beach = SeasideScenery.create(self)
 	set_parasol_theme("bistro")
 
 
@@ -311,7 +315,7 @@ func set_season(season: String) -> void:
 func set_plots(min_x: float, owned: Array) -> void:
 	var west: float = -38.6 if "terrace" in owned else min_x - 0.6
 	for n in get_children():
-		if not n is Node3D or n in _sale_signs:
+		if not n is Node3D or n in _sale_signs or n == beach:
 			continue
 		var p: Vector3 = n.position
 		var inside := p.x > west - 1.2 and p.x < 12.5 and p.z > -11.0 and p.z < 10.6

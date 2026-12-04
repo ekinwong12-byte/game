@@ -26,6 +26,8 @@ const DISH_KIND := {
 	"sarawak_chicken_curry": "stew", "ikan_masak_kuning": "stew", "lemang": "grill", "pulut_panggang": "grill",
 	"bak_chang": "stew", "pansoh_roast_chicken": "grill", "kek_lapis": "bake", "caramel_pudding": "cold",
 	"pandan_coconut_kuih": "bake",
+	"fish_chips": "grill", "coconut_smoothie": "cold", "clam_chowder": "noodle", "mango_sorbet": "cold",
+	"prawn_skewers": "grill", "grilled_squid": "grill", "lobster_roll": "raw", "seafood_platter": "raw",
 }
 
 ## kind -> [model on the stove, steams]

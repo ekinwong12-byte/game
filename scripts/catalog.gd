@@ -220,6 +220,7 @@ const UPGRADES := {
 	"dessert_case": {"name": "Dessert Display Case", "cat": "Dining room", "desc": "some parties buy a cake to take home", "cost": 650, "level": 3, "ambience": 1},
 	"stage": {"name": "Live Music Stage", "cat": "Dining room", "desc": "a pianist plays from 17:00: +4 ambience and +8% tips in the evening ($30/day)", "cost": 1800, "level": 7, "ambience": 0},
 	# service & income
+	"serving_trays": {"name": "Serving Trays", "cat": "Service & income", "desc": "waiters carry three plates at once instead of two", "cost": 750, "level": 5, "ambience": 0},
 	"card_machine": {"name": "Card Machine", "cat": "Service & income", "desc": "guests pay at once instead of waiting for the bill, +6% tips", "cost": 300, "level": 2, "ambience": 0},
 	"qr_menus": {"name": "QR Menus", "cat": "Service & income", "desc": "guests order from their phones when no waiter is free", "cost": 350, "level": 2, "ambience": 0},
 	"bar_counter": {"name": "Bar Counter", "cat": "Service & income", "desc": "guests in the queue buy $4 drinks and wait 20% longer", "cost": 700, "level": 4, "ambience": 1},
@@ -247,6 +248,8 @@ const UPGRADES := {
 	"prep_cook": {"name": "Prep Cook", "cat": "Kitchen staff", "desc": "prepares ingredients: every dish 10% faster ($20/day)", "cost": 500, "level": 4, "ambience": 0},
 	"sous_chef": {"name": "Sous Chef", "cat": "Kitchen staff", "desc": "helps the busiest chef: everyone cooks 15% faster ($30/day)", "cost": 900, "level": 6, "ambience": 0},
 	"break_room": {"name": "Staff Break Room", "cat": "Kitchen staff", "desc": "rested staff learn faster: +30% XP", "cost": 800, "level": 5, "ambience": 0},
+	"food_runner": {"name": "Food Runner", "cat": "Kitchen staff", "desc": "waits at the pass and only carries plates to the tables, three at a time ($25/day)", "cost": 1000, "level": 5, "ambience": 0},
+	"food_runner2": {"name": "Second Food Runner", "cat": "Kitchen staff", "desc": "another food runner for a busy pass ($25/day)", "cost": 1800, "level": 9, "ambience": 0, "needs_up": "food_runner"},
 	"head_waiter": {"name": "Head Waiter", "cat": "Kitchen staff", "desc": "runs the floor: waiters move 12% faster and take orders quicker ($35/day)", "cost": 1400, "level": 7, "ambience": 0},
 	"busser2": {"name": "Second Busser", "cat": "Kitchen", "desc": "another busser for busy dining rooms", "cost": 900, "level": 8, "ambience": 0},
 	"copper_cookware": {"name": "Copper Cookware", "cat": "Prestige", "desc": "every dish 2+ stars, cooking 10% faster", "cost": 4000, "level": 10, "ambience": 0},
@@ -272,7 +275,7 @@ const EXPANSIONS := [
 	{"id": "private_rooms", "name": "Private Dining Rooms", "desc": "two rooms upstairs for VIPs and bookings: they pay double", "cost": 12000, "level": 12, "free": true},
 	{"id": "basement", "name": "Basement Wine Bar", "desc": "guests go down for a nightcap after dinner (needs the Wine Cellar)", "cost": 14000, "level": 13, "free": true, "needs_upgrade": "wine_cellar"},
 	{"id": "rooftop", "name": "Rooftop Dining", "desc": "tables on the roof: +15% tips at sunset", "cost": 20000, "level": 14, "free": true},
-	{"id": "franchise", "name": "Second Restaurant", "desc": "open a second restaurant across town and run it from scratch; switch between them with the Restaurants button", "cost": 50000, "level": 16, "free": true},
+	{"id": "franchise", "name": "Second Restaurant", "desc": "open a Seaside Cafe on the beach with its own seafood menu and run it from scratch (your recipes, wall & floor finishes and best chef come along); switch with the Restaurants button", "cost": 50000, "level": 16, "free": true},
 ]
 
 ## Themed dishes need style points (decorate in that style) before you can add them.
@@ -314,6 +317,19 @@ const THEMED_DISHES := {
 	"kek_lapis": {"name": "Kek Lapis Sarawak", "style": "sarawak", "needs": 15, "price": 16, "cook": 4.0, "unlock": 360, "icon": "kek_lapis"},
 	"caramel_pudding": {"name": "Caramel Pudding", "style": "sarawak", "needs": 15, "price": 11, "cook": 3.0, "unlock": 180, "icon": "caramel_pudding"},
 	"pandan_coconut_kuih": {"name": "Pandan Coconut Kuih", "style": "sarawak", "needs": 15, "price": 10, "cook": 2.5, "unlock": 150, "icon": "pandan_coconut_kuih"},
+}
+
+## The Seaside Cafe's own dishes (the second restaurant, by the beach): only on its menu.
+## Pictures: assets/seaside/food (tools/make_seaside_food.py).
+const SEASIDE_DISHES := {
+	"fish_chips": {"name": "Fish & Chips", "price": 13, "cook": 4.0, "unlock": 0, "icon": "seaside/food/fish_chips"},
+	"coconut_smoothie": {"name": "Coconut Smoothie", "price": 8, "cook": 2.0, "unlock": 70, "icon": "seaside/food/coconut_smoothie"},
+	"clam_chowder": {"name": "Clam Chowder", "price": 13, "cook": 3.5, "unlock": 100, "icon": "seaside/food/clam_chowder"},
+	"mango_sorbet": {"name": "Mango Sorbet", "price": 9, "cook": 2.5, "unlock": 110, "icon": "seaside/food/mango_sorbet"},
+	"prawn_skewers": {"name": "Grilled Prawn Skewers", "price": 17, "cook": 4.0, "unlock": 160, "icon": "seaside/food/prawn_skewers"},
+	"grilled_squid": {"name": "Grilled Squid", "price": 19, "cook": 4.5, "unlock": 220, "icon": "seaside/food/grilled_squid"},
+	"lobster_roll": {"name": "Lobster Roll", "price": 24, "cook": 5.0, "unlock": 300, "icon": "seaside/food/lobster_roll"},
+	"seafood_platter": {"name": "Seafood Platter", "price": 36, "cook": 7.5, "unlock": 520, "icon": "seaside/food/seafood_platter"},
 }
 
 const ACHIEVEMENTS := [

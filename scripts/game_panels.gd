@@ -147,6 +147,10 @@ func refresh() -> void:
 func _refresh_menu() -> void:
 	_clear(menu_list)
 	var pts: Dictionary = game.style_points()
+	if game.seaside():
+		_section(menu_list, tr("Seaside dishes"))
+		for d in Catalog.SEASIDE_DISHES:
+			_dish_row(d, pts)
 	_section(menu_list, tr("Classic dishes"))
 	for d in game.BASE_DISHES:
 		_dish_row(d, pts)
@@ -267,7 +271,7 @@ func _refresh_upgrades() -> void:
 			var label: String = (tr("Level %d") % u.level) if game.level < u.level else "$%d" % u.cost
 			var unlocked_ok: bool = game.upgrade_unlocked(id)
 			if game.level >= u.level and not unlocked_ok:
-				label = tr("Needs %s") % (tr("Car Park") if u.has("needs_exp") else tr("Grand Restaurant"))
+				label = tr("Needs %s") % (tr("Car Park") if u.has("needs_exp") else tr(Catalog.UPGRADES[u.needs_up].name) if u.has("needs_up") else tr("Grand Restaurant"))
 			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level and unlocked_ok, game.buy_upgrade.bind(id), int(u.cost), _upgrade_picture(id))
 
 

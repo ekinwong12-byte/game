@@ -17,8 +17,9 @@ const DIR := "res://assets/sarawak/"
 static var _mats := {}
 
 
-static func build(nb: Node3D) -> void:
-	longhouse(nb, Vector3(2, 0, -25.5), 44.0)
+static func build(nb: Node3D, with_longhouse := true) -> void:
+	if with_longhouse:
+		longhouse(nb, Vector3(2, 0, -25.5), 44.0)   # (the Seaside Cafe has the beach there instead)
 	for p in [Vector3(-16, 0, -7), Vector3(-29, 0, 4), Vector3(13, 0, -15), Vector3(31, 0, -9), Vector3(-40, 0, 6),
 			Vector3(42, 0, 8), Vector3(-8, 0, 24.5), Vector3(16, 0, 24.5), Vector3(29, 0, 2.5), Vector3(-14, 0, -15.5)]:
 		palm(nb, p)

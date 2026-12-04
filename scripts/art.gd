@@ -308,6 +308,8 @@ static func _tex(path: String) -> Texture2D:
 
 
 static func dish_texture(icon: String) -> Texture2D:
+	if "/" in icon:
+		return _tex("res://assets/" + icon + ".png")   # (the Seaside Cafe's dishes)
 	return _tex(SARAWAK_FOOD + icon + ".png")
 
 

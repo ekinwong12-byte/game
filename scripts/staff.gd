@@ -5,7 +5,7 @@ extends Actor
 ## guests and clear tables after a party leaves; when there is nothing to do they tidy up in their
 ## part of the dining room. A busser only clears tables and helps keep the kitchen clean.
 
-var role := "chef"        # chef, waiter or busser
+var role := "chef"        # chef, waiter, runner (food runner: only carries plates) or busser
 var state := "idle"       # chef: idle, cooking, to_pass, returning, wiping
                           # waiter: idle, returning, to_order, taking_order, to_pickup, delivering,
                           #         to_clean, cleaning, to_tidy, tidying
@@ -25,7 +25,7 @@ var fire: Node3D                # a pan fire on this chef's stove (tap it to put
 var _fire_left := 0.0
 var _uses_steam := true
 var _chop_t := 0.0
-var _second: Node3D             # waiter: a second plate in the other hand
+var _extra: Array = []          # waiter / runner: more plates in the other hand and on the arm
 var tips_today := 0             # waiter: tips from the guests they served today
 var xp := 0
 var level := 1
@@ -46,7 +46,7 @@ const PERKS := {"fast": "Quick hands: cooks 12% faster", "careful": "Careful: ne
 
 const LEVEL_XP := [0, 10, 25, 50, 100, 170, 260, 380]   # total XP needed for levels 1-8
 const MAX_LEVEL := 5           # without the Staff Academy (Prestige upgrade): up to 8
-const SECOND_PLATE := Vector3(0.35, 1.25, 0.4)
+const EXTRA_PLATES := [Vector3(0.35, 1.25, 0.4), Vector3(-0.35, 1.25, 0.4)]
 
 ## Waitstaff specialties (from the character's role):
 const SPEC_NAMES := {"runner": "Runner: walks 25% faster", "host": "Host: the queue waits 20% longer",
@@ -73,7 +73,7 @@ func begin(g, r: String, home_pos: Vector3, entry: Dictionary) -> void:
 	_apply_level()
 	position = home
 	arrived.connect(_on_arrived)
-	rotation.y = PI if role == "chef" else 0.0
+	rotation.y = PI if role in ["chef", "runner"] else 0.0
 	if role == "helper":
 		rotation.y = PI if helper_kind == "kitchen_porter" else 0.0
 		set_pose("Use_Item" if helper_kind == "prep_cook" else "Interact")
@@ -102,6 +102,7 @@ func _process(delta: float) -> void:
 	match role:
 		"chef": _chef_tick(delta)
 		"waiter": _waiter_tick(delta)
+		"runner": _runner_tick(delta)
 		"busser": _busser_tick(delta)
 		"helper": _helper_tick(delta)
 
@@ -312,7 +313,7 @@ func put_out_fire(tapped: bool) -> void:
 func _on_arrived() -> void:
 	match role:
 		"chef": _chef_arrived()
-		"waiter": _waiter_arrived()
+		"waiter", "runner": _waiter_arrived()
 		"busser": _busser_arrived()
 
 
@@ -360,7 +361,7 @@ func _waiter_tick(delta: float) -> void:
 	if not state in ["idle", "returning", "to_tidy"]:
 		return
 	# 1. plates waiting on the pass (two at once if they go the same way)
-	var items: Array = game.claim_pass_items(self)
+	var items: Array = game.claim_pass_items(self, plate_capacity())
 	if not items.is_empty():
 		task = {"items": items}
 		state = "to_pickup"
@@ -398,19 +399,20 @@ func _waiter_arrived() -> void:
 			var items: Array = task.items
 			var first: Dictionary = items[0]
 			carry(game.take_from_pass(first))
-			if items.size() > 1:
-				_second = game.take_from_pass(items[1])
-				if _second.get_parent():
-					_second.get_parent().remove_child(_second)
-				add_child(_second)
-				_second.position = SECOND_PLATE
-				_second.rotation = Vector3.ZERO
+			for i in range(1, items.size()):
+				var n: Node3D = game.take_from_pass(items[i])
+				if n.get_parent():
+					n.get_parent().remove_child(n)
+				add_child(n)
+				n.position = EXTRA_PLATES[mini(i - 1, EXTRA_PLATES.size() - 1)]
+				n.rotation = Vector3.ZERO
+				_extra.append(n)
 			var c = first.customer
 			# mishap: a slippery plate (less often for experienced waiters); the dish is made again
 			if _alive(c) and randf() < game.drop_chance() * (1.0 - 0.15 * (level - 1)):
 				game.plate_dropped(self, drop(), {"customer": c, "dish": c.dish})
 				task.items = items.slice(1)
-				if _second:
+				if not _extra.is_empty():
 					carry(_take_second())
 				_next_delivery()
 				return
@@ -432,7 +434,7 @@ func _waiter_arrived() -> void:
 			elif plate:
 				plate.queue_free()
 			task.items = task.items.slice(1)
-			if _second:
+			if not _extra.is_empty():
 				carry(_take_second())
 			_next_delivery()
 		"to_order":
@@ -458,7 +460,7 @@ func _waiter_arrived() -> void:
 		"returning":
 			state = "idle"
 			_idle_t = 0.0
-			rotation.y = 0.0
+			rotation.y = PI if role == "runner" else 0.0
 
 
 func _alive(c) -> bool:
@@ -466,11 +468,19 @@ func _alive(c) -> bool:
 
 
 func _take_second() -> Node3D:
-	var n := _second
-	_second = null
-	if n and n.get_parent() == self:
+	if _extra.is_empty():
+		return null
+	var n: Node3D = _extra.pop_front()
+	if is_instance_valid(n) and n.get_parent() == self:
 		remove_child(n)
-	return n
+	return n if is_instance_valid(n) else null
+
+
+## Plates carried in one trip: two, three with Serving Trays; a food runner always takes three.
+func plate_capacity() -> int:
+	if role == "runner" or (game and "serving_trays" in game.upgrades):
+		return 3
+	return 2
 
 
 ## Walks to the next guest on this trip, or home when the hands are empty.
@@ -480,7 +490,7 @@ func _next_delivery() -> void:
 		var extra := drop()
 		if extra:
 			extra.queue_free()
-		if _second:
+		if not _extra.is_empty():
 			carry(_take_second())
 	if task.get("items", []).is_empty():
 		var left := drop()
@@ -491,6 +501,20 @@ func _next_delivery() -> void:
 		return
 	state = "delivering"
 	walk(game.route(position, task.items[0].customer.seat.stand_waiter))
+
+
+# -------------------------------------------------------------- food runner
+## A food runner waits at the pass and only carries plates (three at a time) to the tables, so
+## the waiters have more time for orders and clearing up.
+func _runner_tick(_delta: float) -> void:
+	if not state in ["idle", "returning"]:
+		return
+	var items: Array = game.claim_pass_items(self, plate_capacity())
+	if items.is_empty():
+		return
+	task = {"items": items}
+	state = "to_pickup"
+	walk(game.route(position, Vector3(game.pass_x[items[0].slot], 0, game.PASS_Z + 1.3)))
 
 
 # -------------------------------------------------------------- kitchen helpers
@@ -567,6 +591,7 @@ func role_title() -> String:
 	match role:
 		"chef": return tr("Chef")
 		"busser": return tr("Busser")
+		"runner": return tr("Food Runner")
 		"helper": return tr(Catalog.UPGRADES[helper_kind].name)
 	return tr("Server")
 
