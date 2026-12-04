@@ -1734,7 +1734,9 @@ func party_at_door(p: Party) -> void:
 			_reflow_queue()
 		return
 	var t := _free_table(p.size(), p)
-	if not t.is_empty() and queue.is_empty():
+	# seat them if a table is free and nobody waiting in line could use it (a 2-top
+	# shouldn't sit empty just because a party of 6 is waiting for a big table)
+	if not t.is_empty() and (queue.is_empty() or not queue.any(func(q): return q.size() <= t.seats.size())):
 		_seat_party(p, t)
 	elif (queue.size() >= 1 or t.is_empty()) and randf() < 0.6 and dining.try_takeaway(p):
 		pass
@@ -4821,7 +4823,9 @@ func _draw_staff_status() -> void:
 		var c := spot.get_center()
 		# a soft round bubble behind the icon, with a little tail, so it reads at a glance
 		overlay.draw_circle(c + Vector2(0, 2), sz * 0.56, Color(0, 0, 0, 0.25))
-		overlay.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, sz * 0.4), c + Vector2(5, sz * 0.4), c + Vector2(0, sz * 0.62)]), Color("fff8ea"))
+		# (a raw triangle: draw_colored_polygon's triangulator rejects it at some zooms)
+		overlay.draw_primitive(PackedVector2Array([c + Vector2(-5, sz * 0.4), c + Vector2(5, sz * 0.4), c + Vector2(0, sz * 0.62)]),
+			PackedColorArray([Color("fff8ea")]), PackedVector2Array())
 		overlay.draw_circle(c, sz * 0.54, Color("fff8ea"))
 		overlay.draw_texture_rect(tex, Rect2(c.x - sz * 0.4, c.y - sz * 0.4, sz * 0.8, sz * 0.8), false)
 
