@@ -382,3 +382,41 @@ static func beach(s: Node3D) -> void:
 	decal(s, "starfish.png", Vector2(0.2, 0.2), Vector3(1.0, 0.44, 1.18), Vector3(-0.9, 0, 0.5))
 	palm_pot(s, Vector3(-2.6, 0, -0.6), 0.85)
 	FoodHall.pot_plant(s, Vector3(-2.5, 0, 0.9), Color("e8a060"), "hibiscus", 0.6)
+
+
+# ------------------------------------------------------------------ 4. Seashell Gift Shop
+## The Seaside Cafe's gift shop: a small thatched kiosk on the lawn behind the front path, with
+## shelves of shells, starfish, snow globes and sea-glass jars, and a counter of postcards.
+static func gift(s: Node3D) -> void:
+	var white := Color("fbf6ec")
+	deck(s, 2.6, 1.9)
+	for x in [-1.1, 1.1]:
+		for z in [0.65, -0.85]:
+			post(s, x, z, 2.3, Color("d8b07a"))
+	FoodHall.box(s, Vector3(2.2, 2.0, 0.08), FoodHall.tex("planks.png", Vector3(2, 2, 1), false, Color(0.82, 0.93, 0.98)), Vector3(0, 1.15, -0.85))
+	var cols := [Color("f7a8c8"), Color("fff1c9"), Color("8fd0e8"), Color("ffb070"), Color("b8e8c8")]
+	for y in [1.2, 1.65]:
+		FoodHall.box(s, Vector3(1.9, 0.04, 0.24), Color("e8c89a"), Vector3(0, y, -0.7))
+	for k in 5:   # shells and starfish on the top shelf
+		FoodHall.ball(s, 0.08, cols[k], Vector3(-0.76 + k * 0.38, 1.73, -0.7), Vector3(1.2, 0.6, 1), 8)
+	for k in 4:   # snow globes and sea-glass jars below
+		var p := Vector3(-0.66 + k * 0.44, 1.22, -0.7)
+		if k % 2 == 0:
+			FoodHall.box(s, Vector3(0.12, 0.05, 0.12), Color("7a4a26"), p + Vector3(0, 0.025, 0))
+			FoodHall.ball(s, 0.08, FoodHall.glass(), p + Vector3(0, 0.12, 0), Vector3.ONE, 10)
+		else:
+			FoodHall.jars(s, p.x, 1.22, 2, [Color("8fd0e8"), Color("b8e8c8")], 0.14)
+	decal(s, "starfish.png", Vector2(0.4, 0.4), Vector3(-0.7, 0.9, -0.8))
+	decal(s, "shell.png", Vector2(0.36, 0.36), Vector3(0.7, 0.9, -0.8))
+	# the counter: a wave front, a white top with postcards and a basket of shells
+	FoodHall.box(s, Vector3(2.0, 0.88, 0.5), white, Vector3(0, 0.6, 0.3))
+	FoodHall.quad(s, Vector2(1.96, 0.8), tex("wave_panel.png", Vector3(1.5, 1, 1)), Vector3(0, 0.6, 0.555))
+	FoodHall.box(s, Vector3(2.1, 0.06, 0.6), Color("f4ece0"), Vector3(0, 1.07, 0.3))
+	for k in 4:
+		FoodHall.box(s, Vector3(0.16, 0.01, 0.11), cols[k], Vector3(-0.8 + k * 0.2, 1.105, 0.32), Vector3(0, 0.15 * (k - 1.5), 0))
+	FoodHall.cyl(s, 0.18, 0.14, 0.14, Color("c8a060"), Vector3(0.6, 1.17, 0.3), 10)
+	for k in 4:
+		FoodHall.ball(s, 0.05, cols[k], Vector3(0.52 + (k % 2) * 0.14, 1.26, 0.25 + (k / 2) * 0.1), Vector3(1.2, 0.6, 1), 6)
+	FoodHall._lifebuoy_at(s, Vector3(1.0, 1.6, 0.68))
+	thatch_roof(s, 2.9, 2.2, 0.75, 2.3, -0.1)
+	bulbs(s, Vector3(-1.1, 2.15, 0.7), Vector3(1.1, 2.15, 0.7), 6)

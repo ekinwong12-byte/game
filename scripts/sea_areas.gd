@@ -332,24 +332,26 @@ static func pier(zones, root: Node3D, f: Dictionary) -> void:
 
 
 ## The Seaside Cafe's welcome arch on the street: driftwood posts wrapped in rope, a surfboard
-## across the top with the greeting, shells, and bright pennants strung either side.
+## across the top with the greeting, shells, and bright pennants strung between the posts. It is
+## kept compact so it frames the path down to the Beach Deck without hanging over it.
 static func beach_arch(nb: Node3D, pos: Vector3) -> void:
 	var root := FoodHall.node(nb, pos)
 	var drift := Color("cdbfa6")
+	var px := 1.75
 	for sx in [-1.0, 1.0]:
-		FoodHall.cyl(root, 0.2, 0.24, 4.2, drift, Vector3(sx * 2.1, 2.1, 0), 8)
+		FoodHall.cyl(root, 0.17, 0.21, 3.7, drift, Vector3(sx * px, 1.85, 0), 8)
 		for k in 6:
-			FoodHall.cyl(root, 0.245, 0.245, 0.06, Color("d8c08a"), Vector3(sx * 2.1, 0.8 + k * 0.12, 0), 8)
-		FoodHall._lifebuoy_at(root, Vector3(sx * 2.1, 2.6, 0.27))
-	var board := FoodHall.node(root, Vector3(0, 4.35, 0.2), Vector3(deg_to_rad(-55), 0, 0))
-	FoodHall.ball(board, 0.5, Color("2fa0c8"), Vector3.ZERO, Vector3(5.2, 1.05, 0.12), 20)
-	FoodHall.ball(board, 0.5, Color("ffcf3a"), Vector3(0, 0, 0.012), Vector3(5.0, 0.12, 0.1), 12)
-	for x in [-2.0, 2.0]:
-		FoodHall.ball(board, 0.12, Color("f6c8b8"), Vector3(x, 0, 0.06), Vector3(1, 1, 0.4), 8)
+			FoodHall.cyl(root, 0.215, 0.215, 0.06, Color("d8c08a"), Vector3(sx * px, 0.8 + k * 0.12, 0), 8)
+		FoodHall._lifebuoy_at(root, Vector3(sx * px, 2.4, 0.24))
+	var board := FoodHall.node(root, Vector3(0, 3.8, 0.2), Vector3(deg_to_rad(-55), 0, 0))
+	FoodHall.ball(board, 0.5, Color("2fa0c8"), Vector3.ZERO, Vector3(4.1, 0.85, 0.11), 20)
+	FoodHall.ball(board, 0.5, Color("ffcf3a"), Vector3(0, 0, 0.012), Vector3(3.95, 0.1, 0.09), 12)
+	for x in [-1.6, 1.6]:
+		FoodHall.ball(board, 0.1, Color("f6c8b8"), Vector3(x, 0, 0.06), Vector3(1, 1, 0.4), 8)
 	var sign := Label3D.new()
 	sign.text = TranslationServer.translate("Welcome to the Beach!")
 	sign.font_size = 80
-	sign.pixel_size = 0.0045
+	sign.pixel_size = 0.0034
 	sign.modulate = Color("fffaf0")
 	sign.outline_modulate = Color("0e3a52")
 	sign.outline_size = 16
@@ -357,11 +359,10 @@ static func beach_arch(nb: Node3D, pos: Vector3) -> void:
 	board.add_child(sign)
 	FoodHall.bake(root)
 	var cols := [Color("e8453c"), Color("3a88d0"), Color("ffcf3a"), Color("2fa07a")]
-	for side in [[Vector3(-2.1, 3.9, 0.2), Vector3(-6.5, 3.2, 0.6)], [Vector3(2.1, 3.9, 0.2), Vector3(6.0, 3.2, 0.6)]]:
-		var a: Vector3 = side[0]
-		var b: Vector3 = side[1]
-		var n := int(a.distance_to(b) / 0.45)
-		for i in n + 1:
-			var t := float(i) / n
-			var p := a.lerp(b, t) + Vector3(0, -sin(t * PI) * 0.5, 0)
-			Sarawak._mesh(root, Sarawak._flag_mesh(), Sarawak._col(cols[i % 4], false), p, Vector3(0, atan2(b.x - a.x, b.z - a.z) + PI / 2.0, 0))
+	var a := Vector3(-px, 3.2, 0.25)
+	var b := Vector3(px, 3.2, 0.25)
+	var n := int(a.distance_to(b) / 0.42)
+	for i in n + 1:
+		var t := float(i) / n
+		var p := a.lerp(b, t) + Vector3(0, -sin(t * PI) * 0.35, 0)
+		Sarawak._mesh(root, Sarawak._flag_mesh(), Sarawak._col(cols[i % 4], false), p, Vector3(0, PI, 0))

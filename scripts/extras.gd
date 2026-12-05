@@ -379,10 +379,18 @@ func build(id: String) -> void:
 		"food_truck":
 			_food_truck(root)
 		"gift_shop":
-			var shelf: Node3D = Decor._furniture(game, "shelf_B_small_decorated", Vector3.ZERO, PI, 1.0)
-			shelf.reparent(root, false)
-			shelf.position = Vector3(21.9, 0, 6.9)
-			_sign(root, tr("Gift Shop"), Vector3(21.9, 2.2, 6.9), Color("fff1c9"))
+			if game.seaside():
+				# the Seaside Cafe's front yard is the path down to the Beach Deck: its gift shop
+				# is a little thatched kiosk on the quiet lawn behind the front path instead
+				var kiosk := FoodHall.node(root, Vector3(16.4, 0, -0.9))
+				BeachStalls.gift(kiosk)
+				FoodHall.bake(kiosk)
+				_sign(root, tr(game.up_info("gift_shop").name), Vector3(16.4, 3.5, -0.4), Color("fff1c9"))
+			else:
+				var shelf: Node3D = Decor._furniture(game, "shelf_B_small_decorated", Vector3.ZERO, PI, 1.0)
+				shelf.reparent(root, false)
+				shelf.position = Vector3(21.9, 0, 6.9)
+				_sign(root, tr("Gift Shop"), Vector3(21.9, 2.2, 6.9), Color("fff1c9"))
 		"break_room":
 			var couch: Node3D = Decor._furniture(game, "couch_pillows", Vector3.ZERO, 0.0, 1.0)
 			couch.reparent(root, false)
@@ -580,6 +588,10 @@ func _food_truck(root: Node3D) -> void:
 	var t := Node3D.new()
 	root.add_child(t)
 	t.position = Vector3(31.5, 0, 13.1)
+	if game.seaside():
+		# the Beach Food Truck parks on the seafront past the Beach Parking instead of on the
+		# street in front of the Beach Deck
+		t.position = Vector3(43.5, 0, -13.6)
 	var red := Sarawak._col(Color("c8322c"), true, 0.4)
 	var cream := Sarawak._col(Color("f4e6cc"), true, 0.45)
 	var chrome := Sarawak._col(Color("d8dde2"), true, 0.15)
@@ -642,7 +654,7 @@ func _food_truck(root: Node3D) -> void:
 	lamp.emission_energy_multiplier = 2.2
 	for k in 3:
 		Sarawak._mesh(t, Sarawak._ball(0.06, 8), lamp, Vector3(hx - 0.9 + k * 0.9, 2.16, W * 0.5 + 0.1))
-	_person("food_truck_cook", "chefs", t.position + Vector3(hx, 0.25, 0.5), 0.0)
+	_person("food_truck_cook", "chefs", t.position + t.basis * Vector3(hx, 0.25, 0.5), t.rotation.y)
 	_people["food_truck_cook"].scale = Vector3.ONE * 0.8   # (fits under the roof, hat and all)
 	# painted burger and drink on the side, under the hatch
 	var bz := W * 0.5 + 0.015

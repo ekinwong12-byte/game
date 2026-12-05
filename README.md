@@ -131,6 +131,14 @@ hints, and New Game.
 - **Expansions** (Upgrades panel): the **West Wing** (level 4) and **Grand Hall** (level 8)
   push the west wall out by 8 m each, adding dining space, stoves and server spots; the
   **Garden Terrace** (level 12) opens an outdoor deck through a side door.
+- **Menu & Upgrades panels:** both are tabbed grids of small cards, so there is little to
+  scroll. The Upgrades panel has a tab per group (Beach at the Seaside Cafe, Expand, Dining,
+  Service, Kitchen, Prestige); the Menu has **On the menu** and **New dishes**. In each tab what
+  you can buy now comes first (outlined in green, cheapest first), then what unlocks later
+  (with the level or room it needs), and things you already own fold into a compact strip at
+  the bottom. Tap a card to read its full description in the strip under the grid. A green
+  count on each tab, and on the Upgrades button in the dock, shows how many things you can
+  afford right now.
 - **Achievements & reviews:** 24 achievements with cash rewards, and review scores for
   Food, Service, Ambience and Style.
 - **Debt:** ending a day below $0 starts a warning. **Three days in a row** and the bank
@@ -565,8 +573,10 @@ the price a day; the Second Restaurant has none.
     expansion of its own: the **Pier Restaurant** (level 15, $25000), tables out at the end of the
     pier with bobbing boats, lanterns and a bell (+20% tips there, closed in the rain). The Beach
     Deck, Boathouse Lounge, Sea View Suites and Sunset Roof Deck are built as a driftwood deck, a
-    boathouse and rooms looking out over the bay, and a "Welcome to the Beach!" surfboard arch
-    stands at the entrance.
+    boathouse and rooms looking out over the bay, and a compact "Welcome to the Beach!" surfboard
+    arch frames the path down to the Beach Deck. To keep that front yard clear, the Seashell
+    Gift Shop is a little thatched kiosk on the lawn behind the front path, and the Beach Food
+    Truck parks on the seafront past the Beach Parking.
   - **Boardwalk Food Hall:** six hand-built 3D stalls on a plank boardwalk, each with its own
     roof, painted sign, chalkboard menu, lamps, plants, props and cook: **Sarawak** (dark carved wood, an
     attap roof, a hornbill and rattan lamps; laksa and kolo mee), **Japanese** (a tiled roof,
