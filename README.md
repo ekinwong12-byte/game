@@ -535,7 +535,40 @@ the price a day; the Second Restaurant has none.
       closing, twice as much on windy days, nothing in a storm.
     - **Sunset Happy Hour** (level 3, $900): from 17:30 to 19:30 a sunset rush brings 40% more
       guests and +15% tips (not in the rain); tiki torches light the promenade.
-    - The cart and bar takings and the surf rentals are listed on the day's summary.
+    - **Shade Umbrellas** (level 3, $700): big umbrellas over the open-air tables; guests out
+      there lose patience 25% slower, rain or shine.
+    - **Lifeguard on Duty** (level 5, $1000): a lifeguard with a flag and rescue board by the
+      tower; 10% more guests on busy beach days.
+    - **Sandcastle Contest** (level 7, $1200): castles, bunting and a judges' table on the sand;
+      15% more guests on sunny days and in a heatwave.
+    - **VIP Cabanas** (level 9, $2600): three shaded cabanas rented by the day (paid at closing,
+      more on busy beach days), and VIPs come 50% more often.
+    - The cart and bar takings, the surf rentals and the cabana rentals are listed on the day's summary.
+  - **Its own beach expansions and upgrade names:** the Seaside Cafe keeps the same progression
+    as the main restaurant (same levels, same effects, same save data), but every expansion and
+    upgrade is re-themed for the beach, with its own name, description, price and picture:
+    Ocean View Room, Sunset Hall, Dune Terrace, Beach Deck, Beach Parking, Gelato Parlour,
+    Seafood Prep Kitchen, Boathouse Lounge, **Boardwalk Food Hall**, Sea View Suites, Sea Cave
+    Bar and Sunset Roof Deck; upgrades such as Seashell Centrepieces, Steel-Drum Jukebox,
+    Smoothie Counter, Cocktail Cabana, Fishing Boat Deal and Captain's Table. It also has an
+    expansion of its own: the **Pier Restaurant** (level 15, $25000), tables out at the end of the
+    pier with bobbing boats, lanterns and a bell (+20% tips there, closed in the rain). The Beach
+    Deck, Boathouse Lounge, Sea View Suites and Sunset Roof Deck are built as a driftwood deck, a
+    boathouse and rooms looking out over the bay, and a "Welcome to the Beach!" surfboard arch
+    stands at the entrance.
+  - **Boardwalk Food Hall:** six hand-built 3D stalls on a plank boardwalk, each with its own
+    roof, painted sign, chalkboard menu, lamps, plants, props and cook: **Sarawak** (dark carved wood, an
+    attap roof, a hornbill and rattan lamps; laksa and kolo mee), **Japanese** (a tiled roof,
+    noren curtains, paper lanterns, a sushi case and ramen), **Italian** (stone walls, a
+    terracotta roof with ivy, a wood-fired pizza oven and wine), **French** (a zinc roof, a
+    striped awning with gold trim, a pastry case, baguettes and lavender), **Dessert & Drinks**
+    (pastel pink, scallop tiles, globe lamps, cakes, juice dispensers and coffee) and **Grill &
+    House Specials** (black iron and dark wood, pendant lamps, a smoking grill and barrels).
+    Each stall is merged into a few meshes, so the hall stays fast on the GL Compatibility
+    renderer. The art is painted by
+    `tools/make_food_hall_art.py` into `assets/foodhall`.
+  - **Its own HUD icons:** the Seaside Cafe uses a full-colour icon set (`assets/ui/icons_r2`, cut
+    from the concept sheet by `tools/cut_r2_icons.py`); the main restaurant keeps its own icons.
   - **Carried over when it opens:** the main restaurant's recipes (every dish on its menu), the
     wall and floor finishes it bought, and its best chef, who helps open the cafe at the same
     level and with the same perks. Money, tables, other staff and upgrades start from scratch.
@@ -669,7 +702,9 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/nav_grid.gd`: pathfinding around furniture
 - `scripts/game_panels.gd`: Menu, Upgrades and Achievements (with the weekly challenges)
 - `scripts/photo_studio.gd`: photo mode, saving photos and the Album
-- `scripts/beach_biz.gd`: the Seaside Cafe's beach upgrades (ice-cream cart, beach bar, surf rental, sunset happy hour)
+- `scripts/beach_biz.gd`: the Seaside Cafe's beach upgrades (ice-cream cart, beach bar, surf rental, sunset happy hour, shade umbrellas, lifeguard, sandcastle contest, VIP cabanas)
+- `scripts/food_hall.gd`: the Seaside Cafe's Boardwalk Food Hall (six 3D stalls, merged into a few meshes for speed)
+- `scripts/sea_areas.gd`: the Seaside Cafe's beach versions of the extra areas (Beach Deck, Boathouse, bay views, the Pier Restaurant, the entrance arch)
 - `scripts/challenges.gd`: weekly challenges
 - `scripts/review_card.gd`: the newspaper-style card for critic reviews and finished challenges
 - `scripts/chibi.gd` and `scripts/chibi_kit.gd`: build the chibi character models

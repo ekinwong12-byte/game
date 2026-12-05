@@ -1342,6 +1342,231 @@ def _(p):
     p.E(22, 12, 34, 24, c('ffd23f'), ow=OW * 0.7)
 
 
+# ------------------------------------------------- the Seaside Cafe's own beach icons
+def _sea(p, y):
+    _ground(p, y, c('5fc4e8'))
+    p.A(10, y + 4, 40, y + 18, 180, 360, c('ffffff'), 2.0)
+    p.A(56, y + 6, 88, y + 20, 180, 360, c('ffffff'), 2.0)
+
+
+def _umbrella(p, x, y, r, col):
+    p.L([(x, y), (x, y + r * 1.9)], c('f4f4f4'), 2.0)
+    for k in range(6):
+        a0, a1 = 180 + k * 30, 180 + (k + 1) * 30
+        p.d.pieslice((u(x - r), u(y - r * 0.6), u(x + r), u(y + r * 0.6)), a0, a1, fill=col if k % 2 == 0 else c('fbf6ea'))
+    p.A(x - r, y - r * 0.6, x + r, y + r * 0.6, 180, 360, OUT, OW)
+    p.L([(x - r, y), (x + r, y)], OUT, OW)
+
+
+def _palm(p, x, y, h=30):
+    p.L([(x, y), (x + 4, y - h)], c('8a5a35'), 3.2)
+    for a in (200, 240, 290, 330, 20):
+        p.leaf(x + 4, y - h, 14, a, c('3f9a3a'))
+
+
+@icon('shade_umbrellas', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(14, 86)
+    _umbrella(p, 50, 34, 34, c('e8453c'))
+    p.E(30, 62, 70, 70, c('fbf6ea'))
+    p.L([(50, 70), (50, 84)], OUT, 2.4)
+    p.L([(40, 84), (60, 84)], OUT, 2.4)
+
+
+@icon('lifeguard', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(16, 84)
+    for x0, x1 in ((28, 22), (72, 78)):
+        p.L([(x0, 46), (x1, 84)], c('fbf6ea'), 3.0)
+    p.R(22, 26, 78, 48, c('e8453c'), r=2)
+    p.R(30, 30, 70, 40, c('2a3a4a'), r=1, ow=OW * 0.7)
+    p.P([(18, 28), (50, 12), (82, 28)], c('fbf6ea'))
+    p.L([(80, 26), (80, 6)], c('f4f4f4'), 1.6)
+    p.P([(80, 6), (94, 10), (80, 14)], c('ffcf3a'), ow=OW * 0.6)
+    p.E(36, 56, 64, 84, c('ff6a3a'))
+    p.E(43, 63, 57, 77, c('f1dca8'), ow=OW * 0.7)
+
+
+@icon('sandcastle_contest', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(14, 86)
+    sand = c('e6c98e')
+    p.R(20, 52, 80, 82, sand, r=2)
+    for x in (20, 44, 68):
+        p.R(x, 38, x + 12, 56, sand, r=1)
+        for k in range(3):
+            p.R(x + k * 4.5, 34, x + k * 4.5 + 3, 38, sand, r=0.5, ow=OW * 0.6)
+    p.R(42, 62, 58, 82, c('b8955a'), r=6)
+    p.L([(50, 34), (50, 16)], OUT, 1.6)
+    p.P([(50, 16), (64, 20), (50, 25)], c('e8453c'), ow=OW * 0.7)
+    p.star(82, 22, 9)
+
+
+@icon('vip_cabanas', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(10, 90)
+    for x in (18, 82):
+        p.L([(x, 34), (x, 84)], c('fbf6ea'), 3.0)
+    p.P([(10, 36), (50, 12), (90, 36)], c('fbf6ea'))
+    p.R(10, 34, 90, 40, c('2fa0a0'), r=1)
+    p.P([(20, 40), (34, 40), (26, 82), (20, 82)], c('ffffff', 200), ow=OW * 0.6)
+    p.P([(80, 40), (66, 40), (74, 82), (80, 82)], c('ffffff', 200), ow=OW * 0.6)
+    p.R(30, 64, 70, 76, c('2fa0a0'), r=3)
+    p.R(30, 58, 70, 66, c('fbf6ea'), r=3)
+    p.star(50, 26, 7)
+
+
+@icon('sea_west_wing', 'area')
+def _(p):
+    _sea(p, 72)
+    p.shadow(10, 90, y=72)
+    p.R(12, 30, 88, 72, c('f4e2c4'), r=1)
+    p.R(12, 24, 88, 32, c('2fa0c8'), r=1)
+    for x in (18, 46, 74):
+        p.R(x, 38, x + 10, 64, c('9fd8ff'), r=1, ow=OW * 0.7)
+    p.plus(80, 18, 9)
+
+
+@icon('sea_grand_hall', 'area')
+def _(p):
+    p.E(30, 14, 70, 54, c('ffb040'), ow=0)
+    _sea(p, 72)
+    p.R(8, 40, 92, 72, c('f4e2c4'), r=1)
+    p.P([(4, 42), (50, 24), (96, 42)], c('e8803a'))
+    for x in (16, 34, 60, 78):
+        p.R(x, 48, x + 8, 66, c('ffe6a8'), r=1, ow=OW * 0.7)
+
+
+@icon('sea_terrace', 'area')
+def _(p):
+    _ground(p, 66, c('f1dca8'))
+    p.E(6, 58, 44, 76, c('e6c98e'), ow=0)
+    p.E(52, 60, 94, 78, c('e6c98e'), ow=0)
+    p.L([(3, 66), (97, 66)], OUT, 1.2)
+    _palm(p, 16, 70, 34)
+    _umbrella(p, 60, 30, 24, c('3a88d0'))
+    p.table(60, 76, 28)
+
+
+@icon('sea_sidewalk_cafe', 'area')
+def _(p):
+    _ground(p, 60, c('d8c4a0'))
+    for k in range(5):
+        p.L([(3, 64 + k * 7), (97, 64 + k * 7)], c('b89a70'), 1.2)
+    _umbrella(p, 40, 28, 26, c('e8453c'))
+    p.table(40, 72, 26)
+    p.E(70, 14, 88, 86, c('2fa0c8'))
+    p.L([(79, 18), (79, 82)], c('ffffff'), 1.6)
+
+
+@icon('sea_car_park', 'area')
+def _(p):
+    _ground(p, 64, c('8a8f99'))
+    _palm(p, 78, 66, 40)
+    p.car(40, 62, c('ffcf3a'), 1.1)
+    p.E(28, 20, 50, 30, c('2fa0c8'), ow=OW * 0.7)
+
+
+@icon('sea_bakery', 'area')
+def _(p):
+    p.shadow(34, 66)
+    p.P([(36, 50), (64, 50), (50, 88)], c('d9a25a'))
+    for k in range(3):
+        p.L([(40 + k * 7, 52), (52 + k * 3, 80)], c('b8803a'), 1.2)
+    p.E(32, 34, 68, 56, c('ff9ec0'))
+    p.E(36, 18, 64, 42, c('fff1c9'))
+    p.E(40, 8, 60, 26, c('8a5a35'))
+    p.E(47, 4, 55, 12, c('e8453c'), ow=OW * 0.6)
+
+
+@icon('sea_kitchen_wing', 'area')
+def _(p):
+    p.shadow(12, 88)
+    p.E(10, 52, 90, 80, c('fbf6ea'))
+    p.P([(22, 64), (40, 52), (66, 58), (78, 50), (78, 76), (66, 68), (40, 76)], c('7fb8d8'))
+    p.E(30, 60, 36, 66, OUT, ow=0)
+    for x in (48, 56, 64):
+        p.A(x - 4, 56, x + 4, 72, 270, 90, c('5a8aa8'), 1.4)
+    p.steam(50, 34, 3, 14)
+
+
+@icon('sea_east_wing', 'area')
+def _(p):
+    _sea(p, 74)
+    p.shadow(10, 90, y=74)
+    p.building(16, 40, 76, 74, wall=c('c8a070'), roof=c('2f6a9a'), windows=2)
+    for k in range(3):
+        p.L([(80 + k * 4, 24), (84 + k * 4, 70)], c('8a5a35'), 2.0)
+    p.E(20, 18, 38, 36, c('ff6a3a'))
+    p.E(25, 23, 33, 31, c('c8e8f0'), ow=OW * 0.6)
+
+
+@icon('sea_hawker', 'area')
+def _(p):
+    _ground(p, 70, c('c8a070'))
+    for k in range(4):
+        p.L([(3, 74 + k * 6), (97, 74 + k * 6)], c('a8845a'), 1.0)
+    cols = (c('8a4a2a'), c('2a3a6a'), c('c8503a'), c('f06a8a'))
+    for k, col in enumerate(cols):
+        x = 6 + k * 22.5
+        p.R(x, 40, x + 20, 70, c('f4e2c4'), r=1)
+        p.P([(x - 2, 42), (x + 10, 28), (x + 22, 42)], col)
+        p.R(x + 3, 54, x + 17, 62, c('9fd8ff'), r=1, ow=OW * 0.6)
+
+
+@icon('sea_private_rooms', 'area')
+def _(p):
+    p.R(14, 14, 86, 60, c('9fd8ff'), r=2)
+    _ground(p, 60, c('c8a070'))
+    p.R(14, 38, 86, 60, c('3a88d0'), r=0, ow=0)
+    p.A(20, 40, 44, 50, 180, 360, c('ffffff'), 1.6)
+    p.E(58, 20, 74, 36, c('ffcf3a'), ow=0)
+    p.L([(14, 14), (86, 14), (86, 60), (14, 60), (14, 14)], OUT, 2.4)
+    p.L([(50, 14), (50, 60)], OUT, 2.0)
+    p.table(50, 80, 40, cloth=c('fff6e6'))
+
+
+@icon('sea_basement', 'area')
+def _(p):
+    p.R(3, 3, 97, 97, c('5a6a78'), r=20, ow=0)
+    p.E(14, 20, 86, 110, c('1e2a34'))
+    _ground(p, 78, c('2a6a8a'))
+    p.R(42, 50, 50, 70, c('fbf6ea'), r=1)
+    p.E(43, 42, 49, 50, c('ffcf3a'), ow=OW * 0.5)
+    p.P([(58, 52), (74, 52), (66, 62)], c('ff8ac0'), ow=OW * 0.7)
+    p.L([(66, 62), (66, 72)], OUT, 1.6)
+    p.L([(60, 72), (72, 72)], OUT, 1.6)
+
+
+@icon('sea_rooftop', 'area')
+def _(p):
+    p.E(48, 22, 92, 66, c('ffb040'), ow=0)
+    _sea(p, 66)
+    p.R(6, 52, 70, 92, c('f4e2c4'), r=1)
+    p.R(4, 46, 72, 54, c('2fa0a0'), r=1)
+    _palm(p, 22, 46, 26)
+    p.table(48, 44, 22)
+
+
+@icon('pier', 'area')
+def _(p):
+    _sea(p, 50)
+    p.shadow(8, 92, y=76)
+    p.P([(34, 92), (44, 58), (56, 58), (66, 92)], c('c8a070'))
+    p.R(12, 44, 88, 60, c('c8a070'), r=1)
+    for x in (16, 30, 70, 84):
+        p.L([(x, 60), (x, 70)], c('6b4428'), 2.4)
+    p.R(70, 14, 82, 44, c('fbf6ea'), r=1)
+    p.R(70, 22, 82, 28, c('e8453c'), r=0, ow=OW * 0.6)
+    p.R(70, 34, 82, 40, c('e8453c'), r=0, ow=OW * 0.6)
+    p.P([(68, 14), (76, 6), (84, 14)], c('e8453c'))
+    p.table(36, 44, 22)
+
+
 def main():
     want = sys.argv[1:]
     os.makedirs(OUT_DIR, exist_ok=True)

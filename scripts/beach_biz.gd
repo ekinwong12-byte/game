@@ -5,9 +5,13 @@ extends Node
 ##   Beach Bar        - a thatched bar on the sand selling drinks, busiest at sunset
 ##   Surfboard Rental - a surf hut and surfers in the waves; pays out at closing, best when windy
 ##   Sunset Happy Hour - 17:30-19:30: a sunset rush with more guests and better tips
+##   Lifeguard on Duty - a lifeguard by the tower: 10% more guests on beach days
+##   Sandcastle Contest - sandcastles and bunting on the sand: 15% more guests when it's sunny
+##   VIP Cabanas      - three cabanas rented by the day; VIPs come 50% more often
+##   Shade Umbrellas  - (no props here) open-air guests lose patience slower: see Dining.drain_mult
 ## Income goes into the day's "Other income" (and the summary lists the beach takings).
 
-const IDS := ["ice_cream_cart", "beach_bar", "surf_rental", "sunset_happy_hour"]
+const IDS := ["ice_cream_cart", "beach_bar", "surf_rental", "sunset_happy_hour", "lifeguard", "sandcastle_contest", "vip_cabanas"]
 const SUNSET_FROM := 17.5
 const SUNSET_TO := 19.5
 ## How busy the beach is in each weather (beachgoers buying ice cream and drinks)
@@ -47,9 +51,20 @@ func is_sunset() -> bool:
 	return has("sunset_happy_hour") and h >= SUNSET_FROM and h < SUNSET_TO and not game.outdoor_closed()
 
 
-## Arrival rate: the sunset rush brings 40% more guests.
+## Arrival rate (a gap multiplier: smaller = more guests): the sunset rush brings 40% more, the
+## lifeguard 10% more on a beach day, the sandcastle contest 15% more when the sun is out.
 func spawn_mult() -> float:
-	return 1.0 / 1.4 if is_sunset() else 1.0
+	var m := 1.0 / 1.4 if is_sunset() else 1.0
+	if has("lifeguard") and crowd() >= 0.6:
+		m /= 1.1
+	if has("sandcastle_contest") and game.weather and game.weather.weather in ["Sunny", "Heatwave"]:
+		m /= 1.15
+	return m
+
+
+## VIP Cabanas: VIP parties come 50% more often.
+func vip_mult() -> float:
+	return 1.5 if has("vip_cabanas") else 1.0
 
 
 func tip_mult() -> float:
@@ -105,6 +120,12 @@ func end_of_day() -> Array:
 		lines.append([tr("Surfboard rental"), "$%d" % t])
 	if has("ice_cream_cart") or has("beach_bar"):
 		lines.append([tr("Ice cream & beach bar"), "$%d" % today_beach])
+	if has("vip_cabanas"):
+		# three cabanas rented for the day; nobody rents one in the rain
+		var c := int(round(3.0 * 55.0 * minf(crowd(), 1.5)))
+		if c > 0:
+			game.extras._earn(c)
+		lines.append([tr("Cabana rentals"), "$%d" % c])
 	return lines
 
 
@@ -127,6 +148,12 @@ func build(id: String) -> Array:
 			return [_surf_hut(b)] + _make_surfers(b)
 		"sunset_happy_hour":
 			return _torches(b)
+		"lifeguard":
+			return _lifeguard(b)
+		"sandcastle_contest":
+			return [_contest(b)]
+		"vip_cabanas":
+			return [_cabanas(b)]
 	return []
 
 
@@ -288,3 +315,78 @@ func _torches(b: Node3D) -> Array:
 		game._glows.append({"light": light, "max": 0.9})
 		out.append(r)
 	return out
+
+
+## The lifeguard: standing by the tower with a rescue float, and a red-and-yellow flag.
+func _lifeguard(b: Node3D) -> Array:
+	var r := _root(b, Vector3(6.0, 0, -22.4))
+	_m(r, Sarawak._cyl(0.03, 0.03, 2.6, 5), Color("f4f4f4"), Vector3(0.9, 1.3, -0.3))
+	_m(r, Sarawak._box(0.03, 0.5, 0.8), Color("e8453c"), Vector3(0.9, 2.35, 0.1))
+	_m(r, Sarawak._box(0.032, 0.25, 0.8), Color("ffcf3a"), Vector3(0.9, 2.22, 0.1))
+	_m(r, Sarawak._box(0.5, 0.18, 0.95), Color("e8453c"), Vector3(-0.7, 0.09, 0.2))   # rescue board on the sand
+	game.extras._person("lifeguard", "waitstaff", b.global_position + Vector3(6.0, 0, -22.0), 0.3)
+	var out: Array = [r]
+	if is_instance_valid(game.extras._people.get("lifeguard")):
+		out.append(game.extras._people["lifeguard"])
+		game.extras._people.erase("lifeguard")   # (rebuilt with the upgrade, not by Extras)
+	return out
+
+
+## The sandcastle contest: a row of castles, buckets and spades, and bunting over a judges' table.
+func _contest(b: Node3D) -> Node3D:
+	var r := _root(b, Vector3(26.0, 0, -24.6))
+	var sand := Color("e6c98e")
+	for k in 3:
+		var c := _root(r, Vector3(-2.6 + k * 2.4, 0, -0.4 + (k % 2) * 0.5), 0.3 * k)
+		_m(c, Sarawak._box(1.0, 0.35, 1.0), sand, Vector3(0, 0.17, 0))
+		for t in 2 + k:
+			var a := t * TAU / (2 + k)
+			_m(c, Sarawak._cyl(0.16, 0.2, 0.5 + 0.1 * k, 8), sand, Vector3(cos(a) * 0.38, 0.55, sin(a) * 0.38))
+		_m(c, Sarawak._cyl(0.25, 0.32, 0.8, 8), sand.darkened(0.05), Vector3(0, 0.7, 0))
+		_m(c, Sarawak._cyl(0.01, 0.01, 0.5, 4), Color("8a5a35"), Vector3(0, 1.3, 0))
+		_m(c, Sarawak._box(0.02, 0.14, 0.22), [Color("e8453c"), Color("3a88d0"), Color("2fa07a")][k], Vector3(0, 1.45, 0.11))
+		_m(c, Sarawak._cyl(0.17, 0.12, 0.28, 8), [Color("ffcf3a"), Color("ff8ac0"), Color("7fd0e8")][k], Vector3(0.8, 0.14, 0.5))
+	# judges' table with a trophy
+	_m(r, Sarawak._box(1.6, 0.06, 0.7), Color("fbf6ea"), Vector3(3.6, 0.8, 0.6))
+	for x in [-0.7, 0.7]:
+		_m(r, Sarawak._box(0.06, 0.8, 0.6), Color("c8a060"), Vector3(3.6 + x, 0.4, 0.6))
+	_m(r, Sarawak._cyl(0.12, 0.06, 0.25, 10), Color("f2c040"), Vector3(3.6, 1.0, 0.6))
+	_m(r, Sarawak._cyl(0.05, 0.12, 0.08, 10), Color("f2c040"), Vector3(3.6, 0.86, 0.6))
+	for x in [-4.0, 4.6]:
+		_m(r, Sarawak._cyl(0.05, 0.05, 2.6, 5), Color("8a5a35"), Vector3(x, 1.3, -1.0))
+	Sarawak.bunting(r, Vector3(-4.0, 2.5, -1.0), Vector3(4.6, 2.5, -1.0))
+	_sign(r, tr("Sandcastle Contest"), Vector3(0.3, 3.2, -1.0), Color("ffe6a8"))
+	return r
+
+
+## Three VIP cabanas: white posts, a peaked canvas roof, airy curtains and a daybed with cushions.
+func _cabanas(b: Node3D) -> Node3D:
+	var r := _root(b, Vector3.ZERO)
+	var curtain := StandardMaterial3D.new()
+	curtain.albedo_color = Color(1, 1, 1, 0.55)
+	curtain.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	curtain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var cols := [Color("2fa0a0"), Color("e8a23c"), Color("3a88d0")]
+	var xs := [-15.4, -11.8, 26.0]
+	for k in 3:
+		var c := _root(r, Vector3(xs[k], 0, -20.4 if k < 2 else -20.9))
+		_m(c, Sarawak._box(2.5, 0.12, 2.3), Color("c8a070"), Vector3(0, 0.06, 0))
+		for x in [-1.1, 1.1]:
+			for z in [-1.0, 1.0]:
+				_m(c, Sarawak._cyl(0.06, 0.07, 2.4, 6), Color("fbf6ea"), Vector3(x, 1.2, z))
+		_m(c, Sarawak._prism(2.5, 2.6, 0.7), Color("fbf6ea"), Vector3(0, 2.4, 0), Vector3(0, PI / 2, 0))
+		_m(c, Sarawak._box(2.62, 0.12, 0.12), cols[k], Vector3(0, 3.1, 0))
+		for x in [-1.25, 1.25]:
+			_m(c, Sarawak._box(0.05, 0.25, 2.5), cols[k], Vector3(x, 2.33, 0))   # valance
+		for side in [-1.0, 1.0]:   # curtains tied back at the sides, a sheer one at the back
+			Sarawak._mesh(c, Sarawak._box(0.03, 2.2, 0.6), curtain, Vector3(side * 1.12, 1.25, 0.7))
+		Sarawak._mesh(c, Sarawak._box(2.2, 2.2, 0.03), curtain, Vector3(0, 1.25, -1.02))
+		_m(c, Sarawak._box(1.9, 0.35, 1.4), Color("fbf6ea"), Vector3(0, 0.3, -0.1))
+		_m(c, Sarawak._box(1.92, 0.12, 1.42), cols[k], Vector3(0, 0.53, -0.1))
+		for x in [-0.55, 0.0, 0.55]:
+			_m(c, Sarawak._box(0.42, 0.3, 0.14), cols[k].lightened(0.35) if x != 0.0 else Color("fff1c9"), Vector3(x, 0.72, -0.68), Vector3(-0.3, 0, 0))
+		_m(c, Sarawak._cyl(0.2, 0.2, 0.5, 10), Color("c8a070"), Vector3(0.0, 0.25, 1.0))   # side table with drinks
+		_m(c, Sarawak._cyl(0.06, 0.04, 0.16, 8), Color("ff9a5a"), Vector3(-0.07, 0.58, 1.0))
+		_m(c, Sarawak._cyl(0.06, 0.04, 0.16, 8), Color("ffcf3a"), Vector3(0.08, 0.58, 1.04))
+	_sign(r, tr("VIP Cabanas"), Vector3(-13.6, 3.6, -20.4), Color("ffe6a8"))
+	return r

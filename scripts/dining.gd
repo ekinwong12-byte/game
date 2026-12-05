@@ -65,8 +65,10 @@ func drain_mult(c) -> float:
 		var z: String = game.zones.zone_of(c.seat.pos)
 		if z == "private_rooms":
 			m *= 1.2                             # private dining: they expect it fast
-		elif (z == "rooftop" or Zones.CAFE.has_point(Vector2(c.seat.pos.x, c.seat.pos.z)) or Zones.HAWKER.has_point(Vector2(c.seat.pos.x, c.seat.pos.z))) and c._wet_weather():
+		elif (z == "rooftop" or z == "pier" or Zones.CAFE.has_point(Vector2(c.seat.pos.x, c.seat.pos.z)) or Zones.HAWKER.has_point(Vector2(c.seat.pos.x, c.seat.pos.z))) and c._wet_weather():
 			m *= 1.3                             # open-air tables in the rain
+		if game.beach_biz and game.beach_biz.has("shade_umbrellas") and game.outdoor_table({"center": c.seat.pos}):
+			m *= 0.75                            # shade umbrellas over the open-air tables
 	return m
 
 

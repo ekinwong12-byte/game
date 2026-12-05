@@ -224,6 +224,10 @@ const UPGRADES := {
 	"beach_bar": {"name": "Beach Bar", "cat": "Beach", "seaside": true, "desc": "a thatched bar on the sand sells drinks to beachgoers, busiest at sunset", "cost": 1400, "level": 4, "ambience": 2},
 	"surf_rental": {"name": "Surfboard Rental", "cat": "Beach", "seaside": true, "desc": "a surf hut and surfers in the waves: pays out at closing, twice as much on windy days", "cost": 1800, "level": 6, "ambience": 1},
 	"sunset_happy_hour": {"name": "Sunset Happy Hour", "cat": "Beach", "seaside": true, "desc": "17:30 to 19:30 is a sunset rush: 40% more guests and +15% tips (not in the rain)", "cost": 900, "level": 3, "ambience": 1},
+	"shade_umbrellas": {"name": "Shade Umbrellas", "cat": "Beach", "seaside": true, "desc": "big umbrellas over the open-air tables: guests out there lose patience 25% slower, rain or shine", "cost": 700, "level": 3, "ambience": 1},
+	"lifeguard": {"name": "Lifeguard on Duty", "cat": "Beach", "seaside": true, "desc": "a lifeguard in the tower keeps the beach safe: 10% more guests on beach days", "cost": 1000, "level": 5, "ambience": 0},
+	"sandcastle_contest": {"name": "Sandcastle Contest", "cat": "Beach", "seaside": true, "desc": "families flock to build sandcastles: 15% more guests when the sun is out", "cost": 1200, "level": 7, "ambience": 1},
+	"vip_cabanas": {"name": "VIP Cabanas", "cat": "Beach", "seaside": true, "desc": "three shaded cabanas on the sand, rented by the day, and VIPs come 50% more often", "cost": 2600, "level": 9, "ambience": 2},
 	"serving_trays": {"name": "Serving Trays", "cat": "Service & income", "desc": "waiters carry three plates at once instead of two", "cost": 750, "level": 5, "ambience": 0},
 	"serving_trolley": {"name": "Serving Trolley", "cat": "Service & income", "desc": "waiters and food runners wheel out up to five plates at once", "cost": 1600, "level": 8, "ambience": 0, "needs_up": "serving_trays"},
 	"card_machine": {"name": "Card Machine", "cat": "Service & income", "desc": "guests pay at once instead of waiting for the bill, +6% tips", "cost": 300, "level": 2, "ambience": 0},
@@ -281,8 +285,62 @@ const EXPANSIONS := [
 	{"id": "private_rooms", "name": "Private Dining Rooms", "desc": "two rooms upstairs for VIPs and bookings: they pay double", "cost": 12000, "level": 12, "free": true},
 	{"id": "basement", "name": "Basement Wine Bar", "desc": "guests go down for a nightcap after dinner (needs the Wine Cellar)", "cost": 14000, "level": 13, "free": true, "needs_upgrade": "wine_cellar"},
 	{"id": "rooftop", "name": "Rooftop Dining", "desc": "tables on the roof: +15% tips at sunset", "cost": 20000, "level": 14, "free": true},
+	{"id": "pier", "name": "Pier Restaurant", "desc": "tables out at the end of the pier, over the waves: +20% tips there (closed in the rain)", "cost": 25000, "level": 15, "free": true, "seaside": true},
 	{"id": "franchise", "name": "Second Restaurant", "desc": "open a Seaside Cafe on the beach with its own seafood menu and run it from scratch (your recipes, wall & floor finishes and best chef come along); switch with the Restaurants button", "cost": 50000, "level": 16, "free": true},
 ]
+
+## The Seaside Cafe (Restaurant 2) has its own beach expansions: the same kinds of room, but
+## built and named for the beach (and a few priced differently). "pier" is only there.
+const SEA_EXPANSIONS := {
+	"west_wing": {"name": "Ocean View Room", "desc": "+8 m dining room with big sea windows, +2 stoves, +2 server spots", "cost": 2400},
+	"grand_hall": {"name": "Sunset Hall", "desc": "+8 m more dining room facing the sunset, +2 stoves, +2 server spots", "cost": 8000},
+	"terrace": {"name": "Dune Terrace", "desc": "an open-air terrace in the dunes through a side door (needs the Sunset Hall)", "cost": 15000},
+	"sidewalk_cafe": {"name": "Beach Deck", "desc": "a driftwood deck with umbrella tables next door (busy in good weather)", "cost": 1500},
+	"car_park": {"name": "Beach Parking", "desc": "parking for beachgoers: 8% more guests (unlocks the Beach Shuttle)", "cost": 2500},
+	"bakery": {"name": "Gelato Parlour", "desc": "a gelato maker out back: sweets cook 30% faster, desserts sell better", "cost": 5000},
+	"kitchen_wing": {"name": "Seafood Prep Kitchen", "desc": "a back kitchen for the day's catch: 4 more stoves, passing plates through a hatch", "cost": 9000},
+	"east_wing": {"name": "Boathouse Lounge", "desc": "an old boathouse next door, done up with more tables", "cost": 10000},
+	"hawker": {"name": "Boardwalk Food Hall", "desc": "six food stalls on a boardwalk past the Boathouse: big groups come", "cost": 12000},
+	"private_rooms": {"name": "Sea View Suites", "desc": "two private rooms over the waves for VIPs and bookings: they pay double", "cost": 12000},
+	"basement": {"name": "Sea Cave Bar", "desc": "guests stroll down to a candle-lit sea cave for a nightcap (needs the Beach Bar)", "cost": 14000, "needs_upgrade": "beach_bar"},
+	"rooftop": {"name": "Sunset Roof Deck", "desc": "tables on the roof over the bay: +15% tips at sunset", "cost": 20000},
+}
+
+## ...and beach versions of the upgrades: the same effects, under the Seaside Cafe's own names.
+const SEA_UPGRADES := {
+	"vases": {"name": "Seashell Centrepieces", "desc": "shells and sea glass on every table (+1 ambience)"},
+	"planters": {"name": "Tropical Planters", "desc": "palms and hibiscus along the front (+2 ambience)"},
+	"awning": {"name": "Surf Shack Sign", "desc": "your name over the door, +15% passers-by"},
+	"lounge": {"name": "Shady Waiting Deck", "desc": "the queue waits 40% longer"},
+	"host": {"name": "Beach Host", "desc": "a greeter with a lei: the queue waits 30% longer"},
+	"fairy_lights": {"name": "Lantern Strings", "desc": "glowing lantern strings for warm beach nights (+3 ambience)"},
+	"music": {"name": "Steel-Drum Jukebox", "desc": "island tunes for the dining room (+2 ambience)"},
+	"queue_benches": {"name": "Driftwood Benches", "desc": "the queue holds 5 parties"},
+	"loyalty_cards": {"name": "Beach Club Cards", "desc": "regulars come back more often and tip 8% more"},
+	"valet": {"name": "Beach Shuttle", "desc": "more VIPs, and they arrive relaxed (needs Beach Parking)"},
+	"food_truck": {"name": "Beach Food Truck", "desc": "sells your dishes along the seafront: earns money every day"},
+	"gift_shop": {"name": "Seashell Gift Shop", "desc": "some guests buy an $8 souvenir on the way out"},
+	"climate": {"name": "Sea-Breeze Fans & Heaters", "desc": "bad weather no longer wears guests down, and keeps fewer away"},
+	"kids_corner": {"name": "Sandpit Kids' Corner", "desc": "families come: they stay patient longer and add a $5 dessert each"},
+	"seasonal_decor": {"name": "Beach Festival Decorations", "desc": "decorations that change with the season (+5 ambience)"},
+	"dessert_case": {"name": "Gelato Freezer", "desc": "some parties buy a tub of gelato to take home"},
+	"stage": {"name": "Sunset Music Stage", "desc": "live music from 17:00: +4 ambience and +8% tips in the evening ($30/day)"},
+	"bar_counter": {"name": "Smoothie Counter", "desc": "guests in the queue buy $4 smoothies and wait 20% longer"},
+	"takeaway": {"name": "Beach Takeaway Hatch", "desc": "when it's full, small parties take their food to the beach instead of leaving"},
+	"catering": {"name": "Beach Party Catering", "desc": "offers to cook big orders for beach parties: accept or decline"},
+	"reservations": {"name": "Sunset Table Bookings", "desc": "parties book a table for a set time and pay 20% more if it's ready"},
+	"espresso": {"name": "Iced Coffee Machine", "desc": "every guest adds a $4 iced coffee"},
+	"charcoal_grill": {"name": "Seafood Grill", "desc": "grill & roast dishes cook 20% faster"},
+	"herb_garden": {"name": "Fishing Boat Deal", "desc": "a local boat sells you its catch: groceries cost 15% less"},
+	"copper_cookware": {"name": "Cast-Iron Seafood Pans", "desc": "every dish 2+ stars, cooking 10% faster"},
+	"wine_cellar": {"name": "Cocktail Cabana", "desc": "every guest adds a $6 cocktail"},
+	"chefs_table": {"name": "Captain's Table", "desc": "VIP parties come twice as often"},
+	"golden_service": {"name": "Five-Star Beach Service", "desc": "+20% tips from every guest"},
+	"staff_academy": {"name": "Beach Hospitality Academy", "desc": "staff can train up to level 8"},
+}
+## Upgrade groups with their own name at the Seaside Cafe.
+const SEA_CATS := {"Exterior & Service": "Beachfront & Service", "Prestige": "Beach Prestige"}
+
 
 ## Themed dishes need style points (decorate in that style) before you can add them.
 const THEMED_DISHES := {

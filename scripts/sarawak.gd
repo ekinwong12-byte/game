@@ -28,6 +28,9 @@ static func build(nb: Node3D, with_longhouse := true) -> void:
 	for p in [Vector3(-19.5, 0, 10.4), Vector3(-12.5, 0, 10.6), Vector3(27.6, 0, 9.4), Vector3(21.4, 0, 9.4),
 			Vector3(-22.3, 0, -9.5), Vector3(-4.5, 0, 10.7), Vector3(9.0, 0, 10.7)]:
 		hibiscus(nb, p)
+	if not with_longhouse:
+		SeaAreas.beach_arch(nb, Vector3(24.5, 0, 9.9))   # the Seaside Cafe: a beach welcome instead
+		return
 	hornbill_pole(nb, Vector3(-27.6, 0, -2.0))
 	welcome_arch(nb, Vector3(24.5, 0, 9.9))
 	for x in [-38.0, -28.0, -14.0, 0.0, 14.0, 32.0, 44.0]:

@@ -89,6 +89,7 @@ func _build_speed_bar() -> void:
 		b.add_theme_font_size_override("font_size", 15)
 		if label == "":
 			b.icon = game.ui_icon("pause")
+			game.untint_icon(b, "pause")
 			b.expand_icon = true
 			b.tooltip_text = tr("Pause")
 		for st in ["normal", "hover", "pressed"]:
@@ -129,6 +130,8 @@ func set_speed(i: int) -> void:
 		var fc: Color = Color("2a1d15") if on else game.UI_TEXT
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
 			b.add_theme_color_override(c, fc)
+		if k == 0:
+			game.untint_icon(b, "pause")
 	if paused_label:
 		paused_label.visible = i == 0
 		paused_label.reset_size()
@@ -400,7 +403,8 @@ func _section_head(parent: Container, icon: String, text: String) -> void:
 	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	tex.custom_minimum_size = Vector2(20, 20)
-	tex.modulate = game.UI_ACCENT
+	if not game.ui_icon_coloured(icon):
+		tex.modulate = game.UI_ACCENT
 	row.add_child(tex)
 	row.add_child(game._label(text.to_upper(), 13, game.UI_ACCENT))
 	parent.add_child(row)
@@ -780,7 +784,7 @@ func update_card() -> void:
 		if s.level < s.max_level():
 			lines.append(tr("XP %d  (%d to next level)") % [s.xp, s.xp_to_next()])
 		if s.role == "helper":
-			lines.append(tr(Catalog.UPGRADES[s.helper_kind].desc))
+			lines.append(tr(game.up_info(s.helper_kind).desc))
 		if s.role == "chef":
 			lines.append(tr("Cooks %d%% faster from experience") % int(round((1.0 - s.cook_mult()) * 100)))
 			for pk in s.perks:

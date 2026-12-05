@@ -167,10 +167,12 @@ func _fill_layout() -> void:
 			title = tr("Stove") + "\n" + (", ".join(cooks.map(func(c): return c.display_name().get_slice(" ", 0))) if not cooks.is_empty() else "-")
 			icon = game.ui_icon("cook")
 		else:
-			title = tr(Catalog.UPGRADES[it.kind].name) + "\n" + tr("Level %d") % game.station_level(it.kind)
+			title = tr(game.up_info(it.kind).name) + "\n" + tr("Level %d") % game.station_level(it.kind)
 			icon = game.panels._upgrade_picture(it.kind)
 		var b: Button = game._button(title, Vector2(120, 104))
 		b.icon = icon
+		if it.kind == "stove":
+			game.untint_icon(b, "cook")
 		b.expand_icon = false
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER

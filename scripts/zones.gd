@@ -23,6 +23,9 @@ const FLOORS := {
 		Rect2(309.3, -1.7, 5.4, 8.3), Rect2(304.2, 6.4, 1.6, 1.0), Rect2(311.2, 6.4, 1.6, 1.0)],
 		"entry": Vector3(300.7, 0, 8.1), "portal": STAIRS_MAIN, "center": Vector3(308.0, 0, 3.6), "roof": true,
 		"builds": [Rect2(302.65, -1.35, 4.7, 7.6), Rect2(309.65, -1.35, 4.7, 7.6)]},
+	# the Seaside Cafe's Pier Restaurant: a deck out over the sea, reached along the pier
+	"pier": {"name": "Pier Restaurant", "rects": [Rect2(592.0, -3.0, 18.0, 10.6), Rect2(599.8, 7.6, 2.4, 4.4)], "entry": Vector3(601.0, 0, 11.4),
+		"portal": STAIRS_MAIN, "center": Vector3(601.0, 0, 3.2), "build": Rect2(592.5, -2.6, 17.0, 9.8), "roof": false},
 	"basement": {"name": "Wine Bar", "rects": [Rect2(403.8, -1.8, 14.4, 10.3)], "entry": Vector3(404.6, 0, 7.6),
 		"portal": STAIRS_MAIN, "center": Vector3(411.0, 0, 3.4), "roof": true},
 }
@@ -183,7 +186,9 @@ func floor_ids() -> Array:
 
 
 func floor_name(id: String) -> String:
-	return tr("Restaurant") if id == "main" else tr(FLOORS[id].name)
+	if id == "main":
+		return tr("Restaurant")
+	return game.exp_name(id) if game.seaside() else tr(FLOORS[id].name)
 
 
 func next_floor() -> void:
@@ -206,7 +211,7 @@ func show_floor(id: String) -> void:
 
 # ------------------------------------------------------------------ the buildings
 func build_all() -> void:
-	for id in ["sidewalk_cafe", "east_wing", "rooftop", "private_rooms", "basement", "hawker"]:
+	for id in ["sidewalk_cafe", "east_wing", "rooftop", "private_rooms", "basement", "hawker", "pier"]:
 		if owned(id):
 			build(id)
 
@@ -221,7 +226,10 @@ func build(id: String) -> void:
 	game.style_area = id
 	match id:
 		"sidewalk_cafe":
-			_cafe(root)
+			if game.seaside():
+				SeaAreas.beach_deck(self, root, CAFE)   # the Seaside Cafe's Beach Deck
+			else:
+				_cafe(root)
 			_hide_props(CAFE.grow(1.0))
 		"east_wing":
 			var r := EAST_WING
@@ -236,7 +244,9 @@ func build(id: String) -> void:
 			_pillars(root, [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)])
 			for lx in [r.position.x + 2.8, r.end.x - 2.8]:
 				_lamp(root, Vector3(lx, 3.4, r.get_center().y))
-			_sign(root, tr("East Wing"), Vector3(EAST_WING_DOOR.get_center().x, 2.6, r.end.y + 0.2), Color("fff1c9"))
+			_sign(root, game.exp_name("east_wing"), Vector3(EAST_WING_DOOR.get_center().x, 2.6, r.end.y + 0.2), Color("fff1c9"))
+			if game.seaside():
+				SeaAreas.boathouse(self, root, r)   # oars, lifebuoys, a ship's wheel...
 			_hide_props(r.grow(1.0))
 		"rooftop":
 			_floor_backdrop(root, FLOORS.rooftop, Color("9c8b78"), "sky")
@@ -274,7 +284,7 @@ func build(id: String) -> void:
 			_lamp(root, Vector3(304.0, 2.3, 8.2), 1.2, 6.0)   # the corridor
 			_lamp(root, Vector3(311.5, 2.3, 8.2), 1.2, 6.0)
 			_stairs_hut(root, FLOORS.private_rooms.entry)
-			_sign(root, tr("Private Dining"), Vector3(307.5, 2.4, 9.4), Color("ffe6a8"))
+			_sign(root, game.exp_name("private_rooms") if game.seaside() else tr("Private Dining"), Vector3(307.5, 2.4, 9.4), Color("ffe6a8"))
 		"basement":
 			_floor_backdrop(root, FLOORS.basement, Color("5a4a3c"), "cellar")
 			var r: Rect2 = FLOORS.basement.rects[0]
@@ -285,11 +295,15 @@ func build(id: String) -> void:
 			_pillars(root, [Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y)], 0.7)
 			_wine_bar(root)
 			_stairs_hut(root, FLOORS.basement.entry)
-			_sign(root, tr("Wine Bar"), Vector3(411.0, 2.55, -1.3), Color("ffd9a0"))
+			_sign(root, game.exp_name("basement") if game.seaside() else tr("Wine Bar"), Vector3(411.0, 2.55, -1.3), Color("ffd9a0"))
+		"pier":
+			SeaAreas.pier(self, root, FLOORS.pier)
 		"hawker":
 			var r := HAWKER
 			var tiles := _slab(root, Vector3(r.get_center().x, 0.0, r.get_center().y), Vector3(r.size.x, 0.06, r.size.y), Color("bfae92"))
-			tiles.material_override = _hawker_tiles()
+			# (the Seaside Cafe's Boardwalk Food Hall stands on sun-bleached boards)
+			tiles.material_override = FoodHall.tex("planks.png", Vector3(r.size.x / 2.5, r.size.y / 2.5, 1), false, Color(1.0, 0.93, 0.82)) \
+				if game.seaside() else _hawker_tiles()
 			_fence_line(root, Vector3(r.position.x, 0, r.end.y), Vector3(r.end.x, 0, r.end.y))
 			_fence_line(root, Vector3(r.end.x, 0, r.position.y), Vector3(r.end.x, 0, r.end.y))
 			_fence_line(root, Vector3(r.position.x, 0, r.position.y), Vector3(r.end.x, 0, r.position.y))
@@ -298,12 +312,16 @@ func build(id: String) -> void:
 			var names := ["Laksa", "Satay", "Kolo Mee"]
 			var dishes := ["sarawak_laksa", "satay", "kolo_mee"]
 			var cols := [Color("c8321f"), Color("2f8a4a"), Color("e09a1c")]
-			for i in 3:
-				_stall(root, Vector3(r.position.x + 4.5 + i * 5.5, 0, r.position.y + 1.3), tr(names[i]), cols[i], dishes[i])
+			if game.seaside():
+				FoodHall.build(game, root, r)   # six themed stalls (same strip along the back)
+			else:
+				for i in 3:
+					_stall(root, Vector3(r.position.x + 4.5 + i * 5.5, 0, r.position.y + 1.3), tr(names[i]), cols[i], dishes[i])
 			for i in 5:
 				var x := r.position.x + 2.0 + i * 4.0
-				_bulb_string(root, Vector3(x, 3.0, r.position.y + 0.5), Vector3(x, 3.0, r.end.y - 0.5))
-			_sign(root, tr("Hawker Court"), Vector3(r.position.x + 0.3, 2.6, WALKWAY.get_center().y), Color("fff1c9"))
+				if not game.seaside():   # (the food hall's stalls light it themselves)
+					_bulb_string(root, Vector3(x, 3.0, r.position.y + 0.5), Vector3(x, 3.0, r.end.y - 0.5))
+			_sign(root, game.exp_name("hawker"), Vector3(r.position.x + 0.3, 2.6, WALKWAY.get_center().y), Color("fff1c9"))
 			_hide_props(r.grow(1.5))
 	game.style_area = "main"
 	_update_stairs()
@@ -473,7 +491,11 @@ func _floor_backdrop(root: Node3D, f: Dictionary, col: Color, kind: String) -> v
 	var edge := _slab(root, Vector3(r.get_center().x, -0.32, r.get_center().y), Vector3(r.size.x + 0.6, 0.1, r.size.y + 0.6), col)
 	edge.material_override = game.area_mat(game.style_area, "floors")   # the edge matches the area's floor
 	var c := r.get_center()
-	if kind in ["sky", "penthouse"]:
+	if kind in ["sky", "penthouse"] and game.seaside():
+		SeaAreas.bay_view(self, root, r, -0.05 if open_air else -0.4)   # over the bay, not the city
+		if kind == "penthouse":
+			_glass_walls(root, r.grow(0.3), 2.7)
+	elif kind in ["sky", "penthouse"]:
 		_sky_city(root, r, f.name, -0.05 if open_air else -0.4)
 		if kind == "penthouse":
 			_glass_walls(root, r.grow(0.3), 2.7)
@@ -647,10 +669,19 @@ func _sky_lounge(root: Node3D, r: Rect2) -> void:
 		root.add_child(palm)
 		palm.position = p
 		palm.scale = Vector3.ONE * 0.8
-	_sign(root, tr("Rooftop"), Vector3(r.get_center().x, 2.9, r.position.y - 0.1), Color("7fe7ff"))
+	_sign(root, game.exp_name("rooftop") if game.seaside() else tr("Rooftop"), Vector3(r.get_center().x, 2.9, r.position.y - 0.1), Color("7fe7ff"))
+
+
+var _bobbers: Array = []   # boats moored at the Pier: {"node", "y0", "phase"}
 
 
 func _process(delta: float) -> void:
+	if not _bobbers.is_empty() and current == "pier":
+		var t := Time.get_ticks_msec() / 1000.0
+		_bobbers = _bobbers.filter(func(b): return is_instance_valid(b.node))
+		for b in _bobbers:
+			b.node.position.y = b.y0 + sin(t * 1.3 + b.phase) * 0.06
+			b.node.rotation.z = sin(t * 1.1 + b.phase) * 0.04
 	if _clouds.is_empty() or not current in ["rooftop", "private_rooms"]:
 		return
 	_sky_t += delta

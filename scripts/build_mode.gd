@@ -243,7 +243,7 @@ func _area_picker(areas: Array) -> Control:
 	grid.add_theme_constant_override("v_separation", 3)
 	box.add_child(grid)
 	for a in areas:
-		var b: Button = game._button(tr(game.STYLE_AREAS[a]), Vector2(128, 24))
+		var b: Button = game._button(game.area_label(a), Vector2(128, 24))
 		b.add_theme_font_size_override("font_size", 12)
 		if a == _style_area:
 			b.add_theme_color_override("font_color", Color("ffd34d"))

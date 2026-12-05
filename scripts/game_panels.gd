@@ -157,6 +157,9 @@ func _refresh_menu() -> void:
 
 ## Upgrade and expansion pictures (rendered by tools/make_upgrade_icons.gd).
 func _upgrade_picture(id: String) -> Texture2D:
+	var sea := "res://assets/ui/upgrades/sea_%s.png" % id
+	if game.seaside() and ResourceLoader.exists(sea):
+		return load(sea)   # the Seaside Cafe's own picture for its beach version
 	var p := "res://assets/ui/upgrades/%s.png" % id
 	return load(p) if ResourceLoader.exists(p) else null
 
@@ -196,8 +199,10 @@ func _refresh_upgrades() -> void:
 	_section(upgrades_list, tr("Expand the restaurant"))
 	var areas_head := false
 	for i in Catalog.EXPANSIONS.size():
-		var e: Dictionary = Catalog.EXPANSIONS[i]
+		var e: Dictionary = game.exp_info(Catalog.EXPANSIONS[i])
 		var free: bool = e.get("free", false)
+		if e.get("seaside", false) and not game.seaside():
+			continue   # (the Pier is the Seaside Cafe's)
 		if free and not areas_head:
 			areas_head = true
 			_section(upgrades_list, tr("New areas & buildings"))
@@ -216,7 +221,7 @@ func _refresh_upgrades() -> void:
 		if game.level < e.level:
 			label = tr("Level %d") % e.level
 		elif not ok:
-			label = (tr("Needs %s") % tr(Catalog.UPGRADES[e.needs_upgrade].name)) if e.has("needs_upgrade") else tr("Locked")
+			label = (tr("Needs %s") % tr(game.up_info(e.needs_upgrade).name)) if e.has("needs_upgrade") else tr("Locked")
 		else:
 			label = "$%d" % e.cost
 		var rent_note: String = tr("   (+$%d/day rent)") % (int(e.cost * 0.01) if free else 200)
@@ -227,13 +232,13 @@ func _refresh_upgrades() -> void:
 	if game.seaside():
 		cats.insert(0, "Beach")   # the Seaside Cafe's own upgrades come first
 	for cat in cats:
-		_section(upgrades_list, tr(cat))
+		_section(upgrades_list, tr(Catalog.SEA_CATS.get(cat, cat) if game.seaside() else cat))
 		if cat == "Kitchen":
 			var lay: Button = game._button(tr("Kitchen layout: move stoves and stations"), Vector2(0, 40))
 			lay.pressed.connect(func(): game.kitchen_panels.show_layout())
 			upgrades_list.add_child(lay)
 		for id in Catalog.UPGRADES:
-			var u: Dictionary = Catalog.UPGRADES[id]
+			var u: Dictionary = game.up_info(id)
 			if u.cat != cat:
 				continue
 			if id in Kitchen.STATIONS and id in game.upgrades:
@@ -265,7 +270,7 @@ func _refresh_upgrades() -> void:
 			var label: String = (tr("Level %d") % u.level) if game.level < u.level else "$%d" % u.cost
 			var unlocked_ok: bool = game.upgrade_unlocked(id)
 			if game.level >= u.level and not unlocked_ok:
-				label = tr("Needs %s") % (tr("Car Park") if u.has("needs_exp") else tr(Catalog.UPGRADES[u.needs_up].name) if u.has("needs_up") else tr("Grand Restaurant"))
+				label = tr("Needs %s") % (game.exp_name(u.needs_exp) if u.has("needs_exp") else tr(game.up_info(u.needs_up).name) if u.has("needs_up") else tr("Grand Restaurant"))
 			_row(upgrades_list, tr(u.name), tr(u.desc), label, game.level >= u.level and unlocked_ok, game.buy_upgrade.bind(id), int(u.cost), _upgrade_picture(id))
 
 

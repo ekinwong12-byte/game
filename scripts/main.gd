@@ -958,7 +958,7 @@ func outdoor_table(t: Dictionary) -> bool:
 	if zones.roofed(c):
 		return false
 	var z: String = zones.zone_of(c)
-	if z == "rooftop":
+	if z == "rooftop" or z == "pier":
 		return true
 	if z != "main":
 		return false
@@ -1256,7 +1256,7 @@ func apply_surface(kind: String, style: String, area := "main") -> void:
 		if first and area in ["kitchen_wing", "bakery"]:
 			extras.build(area)   # the kitchen tiles give way to the chosen floor
 		sfx("coin")
-		show_toast(tr("%s: %s") % [tr(STYLE_AREAS[area]), tr(s.name)])
+		show_toast(tr("%s: %s") % [area_label(area), tr(s.name)])
 		_save_game()
 		return
 	if kind == "walls":
@@ -1690,7 +1690,7 @@ func _spawn_party() -> void:
 	if biggest >= 6 and randf() < (0.16 if "hawker" in expansions else 0.08):   # the hawker court draws big groups
 		n = randi_range(5, 6)
 	n = mini(n, maxi(biggest, 1))
-	var vip_chance := (0.24 if "chefs_table" in upgrades else 0.12) + dining.vip_bonus() + extras.vip_bonus()
+	var vip_chance := ((0.24 if "chefs_table" in upgrades else 0.12) + dining.vip_bonus() + extras.vip_bonus()) * beach_biz.vip_mult()
 	var p := spawn_party(n, n <= 2 and randf() < vip_chance and day + served_total > 3)
 	if "kids_corner" in upgrades and n >= 3 and randf() < 0.4:
 		p.tag = 'family'
@@ -2918,7 +2918,8 @@ func reviews() -> Dictionary:
 ## Rent grows with the restaurant: tables, expansions, and upkeep of 2% of the furniture's value.
 func rent() -> int:
 	var exp_rent := 0
-	for e in Catalog.EXPANSIONS:
+	for x in Catalog.EXPANSIONS:
+		var e := exp_info(x)
 		if e.id in expansions and e.id != "franchise":
 			exp_rent += int(e.cost * 0.01) if e.get("free", false) else 200
 	return 40 + 12 * tables.size() + exp_rent + upkeep()
@@ -3243,7 +3244,7 @@ func upgrade_unlocked(id: String) -> bool:
 
 
 func buy_upgrade(id: String) -> void:
-	var u: Dictionary = Catalog.UPGRADES[id]
+	var u: Dictionary = up_info(id)
 	if is_leveled(id) and id in upgrades:
 		var lv := station_level(id)
 		if lv >= STATION_MAX or money < next_level_cost(id) or level < next_level_needs(id):
@@ -3331,7 +3332,7 @@ func _build_upgrade(id: String) -> void:
 				hood.scale = Vector3(0.9, 0.55, 0.8)
 				hood.position = Vector3(stove_pos(i), 1.05, STOVE_Z - 0.95)
 				nodes.append(hood)
-		"ice_cream_cart", "beach_bar", "surf_rental", "sunset_happy_hour":
+		"ice_cream_cart", "beach_bar", "surf_rental", "sunset_happy_hour", "lifeguard", "sandcastle_contest", "vip_cabanas":
 			nodes = beach_biz.build(id)
 		"pass_shelf":
 			_pass_layout()
@@ -3529,7 +3530,7 @@ func _update_awning_style() -> void:
 
 
 func buy_expansion(index: int) -> void:
-	var e: Dictionary = Catalog.EXPANSIONS[index]
+	var e: Dictionary = exp_info(Catalog.EXPANSIONS[index])
 	if not expansion_available(index) or money < e.cost:
 		return
 	money -= e.cost
@@ -3563,14 +3564,16 @@ func buy_expansion(index: int) -> void:
 
 
 ## Expansions with room for tables (the rest are rooms out back or across town).
-const AREA_ROOMS := ["west_wing", "grand_hall", "terrace", "sidewalk_cafe", "east_wing", "hawker", "rooftop", "private_rooms"]
+const AREA_ROOMS := ["west_wing", "grand_hall", "terrace", "sidewalk_cafe", "east_wing", "hawker", "rooftop", "private_rooms", "pier"]
 
 
 ## Can this expansion be bought now (level reached, and what it needs is there)?
 func expansion_available(index: int) -> bool:
-	var e: Dictionary = Catalog.EXPANSIONS[index]
+	var e: Dictionary = exp_info(Catalog.EXPANSIONS[index])
 	if e.id in expansions or level < e.level or (e.id == "franchise" and slot == 1):
 		return false
+	if e.get("seaside", false) and not seaside():
+		return false    # the Pier: only at the Seaside Cafe
 	if e.get("free", false):
 		return not e.has("needs_upgrade") or e.needs_upgrade in upgrades
 	if e.id == "terrace":
@@ -3580,7 +3583,7 @@ func expansion_available(index: int) -> bool:
 
 ## Builds a newly bought area, and gives the private rooms their (fixed) banquet tables.
 func _open_area(id: String) -> void:
-	if id in ["sidewalk_cafe", "east_wing", "rooftop", "private_rooms", "basement", "hawker"]:
+	if id in ["sidewalk_cafe", "east_wing", "rooftop", "private_rooms", "basement", "hawker", "pier"]:
 		zones.build(id)
 	else:
 		extras.build(id)
@@ -3673,6 +3676,36 @@ func _carry_over_progress() -> void:
 ## The second restaurant is the Seaside Cafe, by the beach, with its own seafood menu.
 func seaside() -> bool:
 	return slot == 1
+
+
+## An upgrade as this restaurant shows it: the Seaside Cafe has beach versions of many of them
+## (the same effect under its own name and description).
+func up_info(id: String) -> Dictionary:
+	var u: Dictionary = Catalog.UPGRADES[id]
+	if seaside() and Catalog.SEA_UPGRADES.has(id):
+		return u.merged(Catalog.SEA_UPGRADES[id], true)
+	return u
+
+
+## An expansion as this restaurant shows it: the Seaside Cafe's are its own beach areas.
+func exp_info(e: Dictionary) -> Dictionary:
+	if seaside() and Catalog.SEA_EXPANSIONS.has(e.id):
+		return e.merged(Catalog.SEA_EXPANSIONS[e.id], true)
+	return e
+
+
+## A Walls & Floors area's name (the Seaside Cafe's areas go by their beach names).
+func area_label(a: String) -> String:
+	if seaside() and a != "main":
+		return exp_name(a)
+	return tr(STYLE_AREAS[a])
+
+
+func exp_name(id: String) -> String:
+	for e in Catalog.EXPANSIONS:
+		if e.id == id:
+			return tr(exp_info(e).name)
+	return id
 
 
 ## Seaside dishes are only on the Seaside Cafe's menu.
@@ -4226,7 +4259,7 @@ func _autopilot(delta: float) -> void:
 			buy_dish(d)
 			return
 	for i in Catalog.EXPANSIONS.size():
-		var e: Dictionary = Catalog.EXPANSIONS[i]
+		var e: Dictionary = exp_info(Catalog.EXPANSIONS[i])
 		if expansion_available(i) and money > e.cost + reserve:
 			buy_expansion(i)
 			return
@@ -4305,16 +4338,35 @@ var _icon_cache := {}
 
 
 func ui_icon(name: String) -> Texture2D:
-	if not _icon_cache.has(name):
+	var key := "%d:%s" % [slot, name]
+	if not _icon_cache.has(key):
 		var path := "res://assets/ui/icons/%s.png" % name
-		_icon_cache[name] = load(path) if ResourceLoader.exists(path) else null
-	return _icon_cache[name]
+		if ui_icon_coloured(name):
+			path = "res://assets/ui/icons_r2/%s.png" % name
+		_icon_cache[key] = load(path) if ResourceLoader.exists(path) else null
+	return _icon_cache[key]
+
+
+## The Seaside Cafe has its own full-colour icon set (assets/ui/icons_r2); those are drawn
+## untinted, while the first restaurant's white glyphs take the button's text colour.
+func ui_icon_coloured(name: String) -> bool:
+	return seaside() and ResourceLoader.exists("res://assets/ui/icons_r2/%s.png" % name)
+
+
+## Shows a full-colour icon as drawn (dimmed when the button is disabled).
+func untint_icon(b: Button, name: String) -> void:
+	if not ui_icon_coloured(name):
+		return
+	for c in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		b.add_theme_color_override(c, Color.WHITE)
+	b.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
 
 
 ## A round icon button (top-right tools); the name shows as a tooltip on computers.
 func _icon_button(icon: String, tip: String, size := 46.0) -> Button:
 	var b := _button("", Vector2(size, size))
 	b.icon = ui_icon(icon)
+	untint_icon(b, icon)
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.tooltip_text = tip
@@ -4514,6 +4566,9 @@ func _build_hud() -> void:
 		b.add_theme_color_override("icon_normal_color", UI_ACCENT)
 		b.add_theme_color_override("icon_hover_color", UI_ACCENT)
 		b.add_theme_color_override("icon_pressed_color", UI_ACCENT)
+		untint_icon(b, d.id)
+		if ui_icon_coloured(d.id):
+			b.add_theme_constant_override("icon_max_width", 34)
 		b.pressed.connect(buy.bind(d.id))
 		bar.add_child(b)
 		shop_buttons[d.id] = b

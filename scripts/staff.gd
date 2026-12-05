@@ -677,7 +677,7 @@ func role_title() -> String:
 		"chef": return tr("Chef")
 		"busser": return tr("Busser")
 		"runner": return tr("Food Runner")
-		"helper": return tr(Catalog.UPGRADES[helper_kind].name)
+		"helper": return tr(game.up_info(helper_kind).name)
 	return tr("Server")
 
 

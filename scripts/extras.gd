@@ -82,6 +82,8 @@ func tip_mult(m) -> float:
 	var z: String = game.zones.zone_of(m.global_position)
 	if z == "rooftop" and game.hour() >= 18.0:
 		t *= 1.15     # sunset on the rooftop
+	if z == "pier":
+		t *= 1.2      # dinner over the waves
 	return t
 
 
@@ -361,10 +363,10 @@ func build(id: String) -> void:
 					leaf.mesh = sm
 					root.add_child(leaf)
 					leaf.position = bed + Vector3(-0.65 + (k % 3) * 0.65, 0.55, -0.2 + (k / 3) * 0.4)
-			_sign(root, tr("Herb Garden"), Vector3(-14.3, 1.6, -12.6), Color("e6ffd9"))
+			_sign(root, tr(game.up_info("herb_garden").name), Vector3(-14.3, 1.6, -12.6), Color("e6ffd9"))
 		"valet":
 			_box(root, Vector3(0.7, 1.1, 0.5), Color("2d3a33"), Vector3(22.3, 0.55, 10.2))
-			_sign(root, tr("Valet"), Vector3(22.3, 1.7, 10.2), Color("fff1c9"))
+			_sign(root, tr("Shuttle") if game.seaside() else tr("Valet"), Vector3(22.3, 1.7, 10.2), Color("fff1c9"))
 			_person(id, "waitstaff", Vector3(22.3, 0, 9.4), 0.0)
 		"seasonal_decor":
 			_build_season(root)
@@ -401,7 +403,7 @@ func build(id: String) -> void:
 					var car: Node3D = game.neighborhood._city(Neighborhood.CAR_MODELS[i % Neighborhood.CAR_MODELS.size()],
 						Vector3(r.position.x + 2.3 + i * 5.2, 0.25, r.position.y + 1.3), PI / 2)
 					car.reparent(root)
-			_sign(root, tr("Car Park"), Vector3(r.position.x + 0.8, 2.0, r.end.y), Color("e9f4ff"))
+			_sign(root, game.exp_name("car_park"), Vector3(r.position.x + 0.8, 2.0, r.end.y), Color("e9f4ff"))
 			_hide_props(r)
 		"bakery":
 			var b := bakery_rect()
@@ -422,13 +424,13 @@ func build(id: String) -> void:
 			for k in 3:
 				_box(root, Vector3(0.3, 0.18, 0.3), [Color("f4c6d6"), Color("6b3a22"), Color("fff1c9")][k], Vector3(b.end.x - 1.9 + k * 0.5, 1.0, b.end.y - 1.5))
 			_lamp(root, Vector3(b.get_center().x, 3.2, b.get_center().y))
-			_sign(root, tr("Bakery"), Vector3(b.get_center().x, 3.4, b.position.y + 0.3), Color("ffe6c4"))
+			_sign(root, game.exp_name("bakery") if game.seaside() else tr("Bakery"), Vector3(b.get_center().x, 3.4, b.position.y + 0.3), Color("ffe6c4"))
 			_person(id, "chefs", Vector3(b.position.x + 1.4, 0, b.position.y + 2.0), PI)
 			_baker_t = randf_range(6.0, 12.0)
 			_hide_props(b.grow(0.6))
 		"kitchen_wing":
 			_room(root, WING)
-			_sign(root, tr("Kitchen Wing"), Vector3(WING.get_center().x, 3.4, WING.position.y + 0.3), Color("fff1c9"))
+			_sign(root, game.exp_name("kitchen_wing"), Vector3(WING.get_center().x, 3.4, WING.position.y + 0.3), Color("fff1c9"))
 			for x in WING_X:
 				var stove: Node3D = game.make_model("stove_multi")                              # a stove per wing cook
 				root.add_child(stove)
