@@ -527,12 +527,21 @@ the price a day; the Second Restaurant has none.
     Coconut Smoothie, Clam Chowder, Mango Sorbet, Grilled Prawn Skewers, Grilled Squid, Lobster
     Roll and Seafood Platter. These dishes are only on its menu.
   - **Beach upgrades** (Upgrades > Beach, only at the Seaside Cafe):
-    - **Ice-Cream Cart** (level 2, $600): a pastel cart on the sand sells cones all day. Busier
-      in good weather, twice as busy in a heatwave, closed in the rain.
-    - **Beach Bar** (level 4, $1400): a thatched bar with stools sells drinks from 11:00, twice
-      as busy at sunset; a warm lamp lights it at night.
-    - **Surfboard Rental** (level 6, $1800): a surf hut, and surfers riding the waves. Pays out at
-      closing, twice as much on windy days, nothing in a storm.
+    - **Ice-Cream Cart** (level 2, $600): the **Ice Cream Stall** on the sand, a thatched kiosk
+      with a pink-and-white awning, a freezer case of gelato tubs, sundaes and cones, a chalkboard
+      menu and a pink surfboard. Sells all day; busier in good weather, twice as busy in a
+      heatwave, closed in the rain.
+    - **Beach Bar** (level 4, $1400): the **Beach Stall**, a wide thatched stall with striped
+      drapes, drink dispensers, coconuts (and a crate of them out front), towels, sun hats,
+      sunscreen and floaties. Sells drinks from 11:00, twice as busy at sunset.
+    - **Surfboard Rental** (level 6, $1800): the **Surf Stall**, rugged wood and rope with a wave
+      sign, an arrow signpost, a rack of boards, sunglasses, wax and drinks, a lifebuoy on the
+      counter, and surfers riding the waves. Pays out at closing, twice as much on windy days,
+      nothing in a storm.
+    - Each stall has a vendor behind the counter and a beachgoer at the counter while it is
+      selling, string lights and lanterns that glow at night. They are built by
+      `scripts/beach_stalls.gd` (art from `tools/make_beach_stall_art.py` in `assets/beachstalls`)
+      and merged into a few meshes each.
     - **Sunset Happy Hour** (level 3, $900): from 17:30 to 19:30 a sunset rush brings 40% more
       guests and +15% tips (not in the rain); tiki torches light the promenade.
     - **Shade Umbrellas** (level 3, $700): big umbrellas over the open-air tables; guests out
@@ -703,6 +712,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/game_panels.gd`: Menu, Upgrades and Achievements (with the weekly challenges)
 - `scripts/photo_studio.gd`: photo mode, saving photos and the Album
 - `scripts/beach_biz.gd`: the Seaside Cafe's beach upgrades (ice-cream cart, beach bar, surf rental, sunset happy hour, shade umbrellas, lifeguard, sandcastle contest, VIP cabanas)
+- `scripts/beach_stalls.gd`: the Seaside Cafe's Ice Cream Stall, Surf Stall and Beach Stall on the sand
 - `scripts/food_hall.gd`: the Seaside Cafe's Boardwalk Food Hall (six 3D stalls, merged into a few meshes for speed)
 - `scripts/sea_areas.gd`: the Seaside Cafe's beach versions of the extra areas (Beach Deck, Boathouse, bay views, the Pier Restaurant, the entrance arch)
 - `scripts/challenges.gd`: weekly challenges

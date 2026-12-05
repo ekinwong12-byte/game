@@ -25,6 +25,8 @@ var _t_bar := 6.0
 var _sunset_said := -1
 var _surfers: Array = []     # {"node", "phase", "x0"}
 var _t := 0.0
+var _stall_people := {}       # "stall_<id>_vendor/guest" -> the stall's vendor and beachgoer
+var _t_people := 0.0
 var today_beach := 0         # ice cream and beach bar takings today (for the summary)
 
 
@@ -89,6 +91,10 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_animate_surfers()
+	_t_people -= delta
+	if _t_people <= 0.0:
+		_t_people = 1.0
+		_update_stall_people()
 	var h: float = game.hour()
 	if is_sunset() and _sunset_said != game.day:
 		_sunset_said = game.day
@@ -102,12 +108,12 @@ func _process(delta: float) -> void:
 		_t_cart -= delta * c
 		if _t_cart <= 0.0:
 			_t_cart = randf_range(14.0, 22.0)
-			_earn(randi_range(4, 7), CART_POS + Vector3(0, 2.6, 0), tr("+ ice cream $%d"), Color("ffd3e8"))
+			_earn(randi_range(4, 7), CART_POS + Vector3(0, 4.9, 1.0), tr("+ ice cream $%d"), Color("ffd3e8"))
 	if has("beach_bar") and h >= 11.0:
 		_t_bar -= delta * c * (2.0 if h >= SUNSET_FROM and h < SUNSET_TO else 1.0)
 		if _t_bar <= 0.0:
 			_t_bar = randf_range(12.0, 18.0)
-			_earn(randi_range(6, 10), BAR_POS + Vector3(0, 3.6, 0), tr("+ drinks $%d"), Color("c9f2ff"))
+			_earn(randi_range(6, 10), BAR_POS + Vector3(0, 4.9, 1.0), tr("+ drinks $%d"), Color("c9f2ff"))
 
 
 ## At closing: the surf hut hands over the day's rentals.
@@ -133,6 +139,7 @@ func end_of_day() -> Array:
 const CART_POS := Vector3(-5.2, 0, -17.4)
 const BAR_POS := Vector3(20.0, 0, -18.6)
 const SURF_POS := Vector3(7.0, 0, -18.0)
+const STALL_SCALE := 1.2     # the stalls are modelled at 1:1 and shown a little larger, to suit the characters
 
 
 func build(id: String) -> Array:
@@ -141,11 +148,11 @@ func build(id: String) -> Array:
 		return []
 	match id:
 		"ice_cream_cart":
-			return [_cart(b)]
+			return _cart(b)
 		"beach_bar":
-			return [_bar(b)]
+			return _bar(b)
 		"surf_rental":
-			return [_surf_hut(b)] + _make_surfers(b)
+			return _surf_hut(b) + _make_surfers(b)
 		"sunset_happy_hour":
 			return _torches(b)
 		"lifeguard":
@@ -184,78 +191,66 @@ func _sign(root: Node3D, text: String, pos: Vector3, col: Color) -> void:
 	l.position = pos
 
 
-## A pastel ice-cream cart with a striped parasol and three giant cones on top.
-func _cart(b: Node3D) -> Node3D:
-	var r := _root(b, CART_POS)
-	_m(r, Sarawak._box(1.6, 0.9, 0.9), Color("ffc4d8"), Vector3(0, 0.75, 0))
-	_m(r, Sarawak._box(1.64, 0.12, 0.94), Color("fbf6ea"), Vector3(0, 1.25, 0))
-	_m(r, Sarawak._box(1.5, 0.22, 0.05), Color("7fd0e8"), Vector3(0, 0.75, 0.46))
-	for x in [-0.55, 0.55]:
-		_m(r, Sarawak._cyl(0.28, 0.28, 0.08, 14), Color("3a3a44"), Vector3(x, 0.28, 0.48), Vector3(PI / 2, 0, 0))
-	_m(r, Sarawak._cyl(0.03, 0.03, 0.7, 6), Color("c8c8c8"), Vector3(-0.95, 1.05, 0), Vector3(0, 0, PI / 2))
-	_m(r, Sarawak._cyl(0.03, 0.03, 1.4, 6), Color("f4f4f4"), Vector3(0.6, 1.95, -0.2))
-	var canopy := MeshInstance3D.new()
-	canopy.mesh = SeasideScenery._striped_canopy(Color("ff8ac0"))
-	canopy.material_override = SeasideScenery._vc_mat()
-	r.add_child(canopy)
-	canopy.position = Vector3(0.6, 2.6, -0.2)
-	canopy.scale = Vector3.ONE * 0.7
-	for i in 3:
-		var x := -0.45 + i * 0.4
-		_m(r, Sarawak._cyl(0.11, 0.01, 0.32, 8), Color("d9a25a"), Vector3(x, 1.47, 0.1), Vector3(PI, 0, 0))
-		_m(r, Sarawak._ball(0.13, 8), [Color("fff1c9"), Color("ff9ec0"), Color("8a5a35")][i], Vector3(x, 1.68, 0.1))
-	_sign(r, tr("Ice Cream"), Vector3(0, 3.3, 0), Color("ffd3e8"))
-	return r
+## The three stalls from the beach stall concept art (scripts/beach_stalls.gd): the Ice Cream
+## Stall (Ice-Cream Cart), the Beach Stall (Beach Bar) and the Surf Stall (Surfboard Rental).
+## Each has a vendor behind the counter and a beachgoer at the counter while it is open.
+func _cart(b: Node3D) -> Array:
+	return _stall(b, "ice_cream_cart", CART_POS, Vector3(-1.2, 0.16, 1.45))
 
 
-## A thatched beach bar: a bamboo counter, stools, bottles and a palm-leaf roof.
-func _bar(b: Node3D) -> Node3D:
-	var r := _root(b, BAR_POS)
-	var bamboo := Color("c8a060")
-	_m(r, Sarawak._box(4.4, 1.05, 1.0), Color("a8703f"), Vector3(0, 0.55, 0.6))
-	_m(r, Sarawak._box(4.6, 0.1, 1.2), Color("e0bc78"), Vector3(0, 1.12, 0.6))
-	for i in 9:
-		_m(r, Sarawak._cyl(0.05, 0.05, 1.05, 6), bamboo, Vector3(-2.0 + i * 0.5, 0.55, 1.12))
-	for x in [-2.1, 2.1]:
-		for z in [-0.9, 1.0]:
-			_m(r, Sarawak._cyl(0.08, 0.08, 2.8, 6), bamboo, Vector3(x, 1.4, z))
-	var roof := _m(r, Sarawak._prism(5.4, 2.9, 1.1), Color("d9b25a"), Vector3(0, 3.3, 0.05))
-	roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for i in 12:
-		_m(r, Sarawak._box(0.42, 0.5, 0.04), Color("c29a48"), Vector3(-2.55 + i * 0.46, 2.6, 1.5), Vector3(0.15, 0, randf_range(-0.1, 0.1)))
-	_m(r, Sarawak._box(3.6, 1.0, 0.3), Color("8a5a35"), Vector3(0, 1.75, -0.8))
-	for i in 7:
-		_m(r, Sarawak._cyl(0.06, 0.07, 0.3, 8), [Color("2fa07a"), Color("e8453c"), Color("ffcf3a"), Color("3a88d0")][i % 4],
-			Vector3(-1.4 + i * 0.46, 2.42, -0.75))
-	for x in [-1.5, -0.5, 0.5, 1.5]:
-		_m(r, Sarawak._cyl(0.04, 0.04, 0.75, 6), Color("6b4428"), Vector3(x, 0.37, 1.65))
-		_m(r, Sarawak._cyl(0.25, 0.25, 0.08, 12), Color("e8453c"), Vector3(x, 0.78, 1.65))
-	for i in 2:
-		var cup := _m(r, Sarawak._cyl(0.09, 0.06, 0.2, 8), Color("ffcf3a"), Vector3(-1.0 + i * 1.6, 1.27, 0.75))
-		_m(r, Sarawak._cyl(0.012, 0.012, 0.3, 4), Color("ff6a9a"), Vector3(0.05, 0.15, 0), Vector3(0, 0, 0.3)).reparent(cup, false)
-	_sign(r, tr("Beach Bar"), Vector3(0, 4.3, 0.6), Color("fff1c9"))
-	# a warm lamp under the roof at night
+func _bar(b: Node3D) -> Array:
+	return _stall(b, "beach_bar", BAR_POS, Vector3(-0.25, 0.0, 1.75))
+
+
+func _surf_hut(b: Node3D) -> Array:
+	return _stall(b, "surf_rental", SURF_POS, Vector3(-1.1, 0.0, 1.7))
+
+
+func _stall(b: Node3D, id: String, pos: Vector3, guest_at: Vector3) -> Array:
+	var r := _root(b, pos)
+	match id:
+		"ice_cream_cart": BeachStalls.ice_cream(r)
+		"beach_bar": BeachStalls.beach(r)
+		"surf_rental": BeachStalls.surf(r)
+	FoodHall.bake(r)
+	r.scale = Vector3.ONE * STALL_SCALE
+	# a warm light under the roof at night
 	var light := OmniLight3D.new()
 	light.light_color = Color("ffb46a")
-	light.omni_range = 5.0
+	light.omni_range = 4.5
 	light.light_energy = 0.0
 	r.add_child(light)
-	light.position = Vector3(0, 2.4, 0.8)
-	game._glows.append({"light": light, "max": 1.4})
-	return r
+	light.position = Vector3(0, 2.2, 0.6)
+	game._glows.append({"light": light, "max": 1.2})
+	var out: Array = [r]
+	for who in [["vendor", "waitstaff", Vector3(0.2, 0.16, -0.45), 0.0], ["guest", "customers", guest_at, PI]]:
+		var key := "stall_%s_%s" % [id, who[0]]
+		var at: Vector3 = who[2]
+		game.extras._person(key, who[1], r.global_position + at * STALL_SCALE, who[3])
+		var a = game.extras._people.get(key)
+		if is_instance_valid(a):
+			game.extras._people.erase(key)   # (owned by the upgrade, rebuilt with it)
+			out.append(a)
+			_stall_people[key] = a
+	_update_stall_people()
+	return out
 
 
-## The surf hut: a little blue shack with a board rack (the boards are already on the sand).
-func _surf_hut(b: Node3D) -> Node3D:
-	var r := _root(b, SURF_POS)
-	_m(r, Sarawak._box(2.0, 1.9, 1.6), Color("5fc4e8"), Vector3(0, 0.95, 0))
-	_m(r, Sarawak._box(2.3, 0.12, 1.9), Color("fbf6ea"), Vector3(0, 1.96, 0))
-	_m(r, Sarawak._box(1.4, 0.6, 0.05), Color("2a3a4a"), Vector3(0, 1.3, 0.81))
-	_m(r, Sarawak._box(1.6, 0.08, 0.35), Color("fbf6ea"), Vector3(0, 0.98, 0.95))
-	var board := _m(r, Sarawak._ball(1.0, 10), Color("ffcf3a"), Vector3(-1.25, 1.0, 0.3), Vector3(0, 0, 0.12), Vector3(0.28, 1.1, 0.06))
-	board.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_sign(r, tr("Surf Rental"), Vector3(0, 2.7, 0.3), Color("c9f2ff"))
-	return r
+## Vendors work from 9:00 to 22:00; a beachgoer waits at each counter while the stall is selling
+## (not in the rain, and the Beach Stall opens at 11:00).
+func _update_stall_people() -> void:
+	if game == null or game.weather == null:
+		return
+	var h: float = game.hour()
+	var c := crowd()
+	for key in _stall_people:
+		var a = _stall_people[key]
+		if not is_instance_valid(a):
+			continue
+		var open := h >= 9.0 and h <= 21.5
+		if key.ends_with("_guest"):
+			open = open and c > 0.0 and (h >= 11.0 or not key.begins_with("stall_beach_bar"))
+		a.visible = open
 
 
 ## Surfers riding the waves offshore (they bob along a little wave each).
