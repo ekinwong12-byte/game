@@ -12,6 +12,13 @@ const CHANCES := {
 	"Autumn": {"Sunny": 2, "Cloudy": 3, "Rain": 3, "Fog": 2},
 	"Winter": {"Snow": 5, "Cloudy": 2, "Sunny": 2, "Fog": 1},
 }
+## The Seaside Cafe has beach weather: heatwaves in summer, sea breezes all year, rarely snow.
+const SEASIDE_CHANCES := {
+	"Spring": {"Sunny": 4, "Cloudy": 2, "Rain": 2, "Windy": 2},
+	"Summer": {"Heatwave": 4, "Sunny": 3, "Windy": 1, "Storm": 2},
+	"Autumn": {"Windy": 3, "Cloudy": 2, "Rain": 3, "Sunny": 2},
+	"Winter": {"Windy": 3, "Cloudy": 3, "Rain": 2, "Sunny": 1, "Snow": 1},
+}
 ## guests: arrival rate; patience: how fast patience drains (lower = calmer); tips: tip bonus
 const EFFECTS := {
 	"Sunny": {"guests": 1.15, "patience": 1.0, "tips": 1.0, "clouds": 0.0, "text": "more guests out and about"},
@@ -20,6 +27,8 @@ const EFFECTS := {
 	"Storm": {"guests": 0.6, "patience": 0.8, "tips": 1.1, "clouds": 0.95, "text": "few guests, outdoor tables closed"},
 	"Fog": {"guests": 0.9, "patience": 0.95, "tips": 1.0, "clouds": 0.6, "text": "a hushed, misty day"},
 	"Snow": {"guests": 0.7, "patience": 0.85, "tips": 1.15, "clouds": 0.7, "text": "fewer guests, outdoor tables closed, cozy tippers"},
+	"Heatwave": {"guests": 1.25, "patience": 1.08, "tips": 1.0, "clouds": 0.0, "text": "a scorching beach day: crowds want cold drinks and desserts"},
+	"Windy": {"guests": 0.85, "patience": 1.0, "tips": 1.0, "clouds": 0.3, "text": "a blustery sea breeze: umbrellas flapping, great surf"},
 }
 
 var game
@@ -65,7 +74,7 @@ func season() -> String:
 
 
 func roll(for_day: int) -> String:
-	var table: Dictionary = CHANCES[season_for_day(for_day)]
+	var table: Dictionary = (SEASIDE_CHANCES if game.seaside() else CHANCES)[season_for_day(for_day)]
 	var total := 0
 	for k in table:
 		total += table[k]
@@ -80,8 +89,16 @@ func roll(for_day: int) -> String:
 ## Called at the start of each day (and after loading).
 func begin_day(saved_weather := "", saved_tomorrow := "") -> void:
 	weather = saved_weather if EFFECTS.has(saved_weather) else (tomorrow if game.day > 1 and EFFECTS.has(tomorrow) else roll(game.day))
+	if not game.seaside() and weather in ["Heatwave", "Windy"]:
+		weather = "Sunny"     # (beach weather only at the Seaside Cafe)
 	tomorrow = saved_tomorrow if EFFECTS.has(saved_tomorrow) else roll(game.day + 1)
 	game.neighborhood.set_season(season())
+	if game.neighborhood.beach:
+		game.neighborhood.beach.wind = 1.0 if weather == "Windy" else (0.5 if weather == "Storm" else 0.15)
+	if weather == "Heatwave":
+		game.show_toast.call_deferred(tr("Heatwave! Beachgoers crowd in and cold dishes sell fast."), 3.5)
+	elif weather == "Windy" and game.seaside():
+		game.show_toast.call_deferred(tr("A windy day at the beach: great waves for the surfers."), 3.5)
 	if game.tables != null:
 		game.update_outdoor_closed()
 		if game.outdoor_closed() and game.tables.any(game.outdoor_table):
@@ -105,12 +122,12 @@ func _process(delta: float) -> void:
 	var s := season()
 	rain.emitting = weather in ["Rain", "Storm"]
 	snow.emitting = weather == "Snow"
-	leaves.emitting = s == "Autumn" and weather != "Rain"
+	leaves.emitting = (s == "Autumn" and weather != "Rain") or weather == "Windy"
 	petals.emitting = s == "Spring" and weather != "Rain"
 	var night: float = game.night_amount()
 	_fade(_rain_snd, -8.0 if weather == "Storm" else (-12.0 if weather == "Rain" else -80.0), delta)
-	_fade(_wind_snd, -16.0 if weather in ["Snow", "Storm", "Fog"] or s == "Autumn" else -80.0, delta)
-	var birdy := weather in ["Sunny", "Cloudy"] and s != "Winter"
+	_fade(_wind_snd, -10.0 if weather == "Windy" else (-16.0 if weather in ["Snow", "Storm", "Fog"] or s == "Autumn" else -80.0), delta)
+	var birdy := weather in ["Sunny", "Cloudy", "Heatwave", "Windy"] and s != "Winter"
 	_fade(_birds_snd, lerpf(-15.0, -80.0, night) if birdy else -80.0, delta)
 	_fade(_crickets_snd, lerpf(-80.0, -19.0, night) if s in ["Summer", "Spring"] and weather != "Rain" else -80.0, delta)
 	# lightning
@@ -144,6 +161,11 @@ func apply_atmosphere(env: Environment, sun: DirectionalLight3D) -> void:
 	if not weather_fog:
 		env.fog_light_color = Color("d8e4ea").lerp(Color("2a3050"), game.night_amount())
 	env.fog_density = {"Fog": 0.011, "Snow": 0.005, "Rain": 0.0028, "Storm": 0.0045}.get(weather, 0.0)
+	if weather == "Heatwave":
+		# a bright, warm glare
+		sun.light_energy *= 1.12
+		sun.light_color = sun.light_color.lerp(Color(1.0, 0.86, 0.66), 0.35)
+		env.background_color = env.background_color.lerp(Color(1.0, 0.86, 0.62) * env.background_color.get_luminance() * 1.5, 0.2)
 	if flash > 0.0:
 		# a soft glow rather than a full-screen strobe
 		env.ambient_light_energy += flash * 0.4

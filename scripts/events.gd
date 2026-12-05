@@ -75,6 +75,18 @@ func start(kind: String) -> void:
 			var entry: Dictionary = critics.pick_random() if not critics.is_empty() else game.factory.pick_entry("vips")
 			var p: Party = game.spawn_party(1, true, [entry])
 			p.tag = "critic"
+			# a notepad tag over their head, so you can spot (and hurry) them
+			var tag := Label3D.new()
+			tag.text = tr("Food critic")
+			tag.font_size = 54
+			tag.outline_size = 14
+			tag.modulate = Color("ffd34d")
+			tag.outline_modulate = Color("3a2418")
+			tag.pixel_size = 0.006
+			tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			tag.no_depth_test = true
+			p.leader().add_child(tag)
+			tag.position = Vector3(0, 2.75, 0)
 			game.event_banner(tr("A food critic is coming: %s! Serve them fast for a rave review.") % tr(entry.get("name", "Critic")))
 		"inspector":
 			game.event_banner(tr("Health inspection in 30 seconds! Keep every table clean."))

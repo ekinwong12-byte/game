@@ -12,6 +12,8 @@ const STRIPES := [Color("e8453c"), Color("3a88d0"), Color("ffcf3a"), Color("2fa0
 var _boats: Array = []      # {"node", "phase", "speed", "x0"}
 var _gulls: Array = []      # {"node", "centre", "r", "speed", "phase", "wings": [l, r]}
 var _t := 0.0
+var wind := 0.15          # 0..1: how hard the sea breeze blows (Windy days: umbrellas flap, boats rock)
+var _swaying: Array = []   # umbrella canopies: {"node", "phase"}
 
 
 static func create(nb: Node3D) -> SeasideScenery:
@@ -142,6 +144,7 @@ func _umbrella(at: Vector3, col: Color) -> void:
 	canopy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	root.add_child(canopy)
 	canopy.position = Vector3(0, 2.3, 0)
+	_swaying.append({"node": canopy, "phase": randf() * TAU})
 	_m(Sarawak._ball(0.08, 6), Color("fbf6ea"), Vector3(0, 2.82, 0), Vector3.ZERO, Vector3.ONE, root)
 	# a towel and a bag beside it
 	var towel := _m(Sarawak._box(0.9, 0.03, 1.8), STRIPES[randi() % STRIPES.size()], Vector3(0.9, 0.03, 0.4), Vector3(0, 0.3, 0), Vector3.ONE, root)
@@ -319,10 +322,15 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	_t += delta
+	for c in _swaying:
+		var cn: Node3D = c.node
+		cn.rotation.z = sin(_t * (2.0 + 5.0 * wind) + c.phase) * 0.16 * wind
+		cn.rotation.x = sin(_t * (1.7 + 4.0 * wind) + c.phase * 1.7) * 0.1 * wind
+	var rock := 1.0 + 2.0 * wind
 	for b in _boats:
 		var n: Node3D = b.node
-		n.position.y = b.y0 + sin(_t * 1.2 + b.phase) * 0.12
-		n.rotation.z = sin(_t * 0.9 + b.phase) * 0.06
+		n.position.y = b.y0 + sin(_t * 1.2 + b.phase) * 0.12 * rock
+		n.rotation.z = sin(_t * 0.9 + b.phase) * 0.06 * rock
 		n.rotation.x = sin(_t * 0.7 + b.phase * 2.0) * 0.03
 		if b.speed > 0.0:
 			n.position.x = b.x0 + sin(_t * 0.03 * b.speed + b.phase) * 14.0

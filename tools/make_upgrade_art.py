@@ -27,6 +27,7 @@ CATS = {   # badge colours: top, bottom
     'staff': ((140, 196, 255), (48, 98, 186)),
     'prestige': ((206, 160, 255), (104, 56, 170)),
     'area': ((150, 220, 255), (40, 136, 196)),
+    'beach': ((140, 230, 240), (30, 150, 200)),
 }
 
 
@@ -531,6 +532,79 @@ def _(p):
     p.L([(60, 34), (68, 22)], OUT, 1.6)
     p.L([(46, 28), (46, 18), (52, 16)], c('ffd23f'), 1.6)
     p.E(41, 25, 47, 30, c('ffd23f'), ow=0)
+
+
+# ------------------------------------------------------------------ beach (Seaside Cafe)
+def _ground(p, y, col):
+    """Fills the badge below y, following its rounded bottom corners."""
+    p.R(3, y, 97, 97, col, r=20, ow=0)
+    p.R(3, y, 97, y + 22, col, r=0, ow=0)
+
+
+def _sand(p):
+    _ground(p, 70, c('f1dca8'))
+
+
+@icon('ice_cream_cart', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(14, 84)
+    p.L([(64, 22), (64, 52)], c('f4f4f4'), 2.0)
+    p.P([(42, 26), (64, 12), (86, 26)], c('ff8ac0'))
+    p.P([(53, 19), (64, 12), (64, 26), (53, 26)], c('ffffff'), ow=0)
+    p.R(16, 48, 76, 74, c('ffc4d8'), r=4)
+    p.R(16, 46, 76, 52, c('fbf6ea'), r=2)
+    p.R(20, 60, 72, 64, c('7fd0e8'), r=1, ow=0)
+    for x in (28, 64):
+        p.E(x - 8, 70, x + 8, 86, c('3a3a44'))
+        p.E(x - 3, 75, x + 3, 81, c('c8c8c8'), ow=0)
+    for x, col in ((28, c('fff1c9')), (40, c('ff9ec0')), (52, c('8a5a35'))):
+        p.P([(x - 5, 40), (x + 5, 40), (x, 52)], c('d9a25a'))
+        p.E(x - 6, 30, x + 6, 42, col)
+
+
+@icon('beach_bar', 'beach')
+def _(p):
+    _sand(p)
+    p.shadow(8, 92)
+    p.P([(6, 34), (50, 10), (94, 34)], c('d9b25a'))
+    for x in range(12, 92, 9):
+        p.L([(x, 34), (x + 2, 41)], c('c29a48'), 2.0)
+    for x in (16, 84):
+        p.L([(x, 34), (x, 70)], c('a8703f'), 3.0)
+    p.R(12, 52, 88, 74, c('a8703f'), r=2)
+    p.R(10, 48, 90, 54, c('e0bc78'), r=2)
+    for x in range(18, 86, 8):
+        p.L([(x, 56), (x, 72)], c('c8a060'), 1.6)
+    for x, col in ((32, c('2fa07a')), (44, c('e8453c')), (56, c('ffcf3a')), (68, c('3a88d0'))):
+        p.R(x - 3, 36, x + 3, 48, col, r=1, ow=OW * 0.6)
+    p.P([(70, 40), (82, 40), (79, 48), (73, 48)], c('ffcf3a'), ow=OW * 0.6)
+    p.L([(78, 40), (84, 30)], c('ff6a9a'), 1.4)
+
+
+@icon('surf_rental', 'beach')
+def _(p):
+    _ground(p, 60, c('5fc4e8'))
+    p.A(14, 46, 50, 74, 180, 360, c('ffffff'), 2.6)
+    p.A(52, 50, 92, 78, 180, 360, c('ffffff'), 2.6)
+    for i, col in enumerate((c('ffcf3a'), c('e8453c'), c('2fa07a'))):
+        x = 26 + i * 22
+        p.E(x - 8, 10, x + 8, 66, col)
+        p.L([(x, 14), (x, 62)], c('ffffff'), 1.4)
+
+
+@icon('sunset_happy_hour', 'beach')
+def _(p):
+    p.E(24, 22, 76, 74, c('ffb040'), ow=0)
+    _ground(p, 52, c('3a88d0'))
+    for y, w in ((58, 30), (66, 22), (74, 14)):
+        p.L([(50 - w, y), (50 + w, y)], c('ffd27a'), 2.0)
+    p.L([(3, 52), (97, 52)], OUT, 1.6)
+    # a cocktail glass
+    p.P([(64, 22), (88, 22), (76, 38)], c('ff8ac0'))
+    p.L([(76, 38), (76, 52)], OUT, 2.0)
+    p.L([(68, 52), (84, 52)], OUT, 2.0)
+    p.E(83, 14, 91, 22, c('ffcf3a'), ow=OW * 0.6)
 
 
 # ------------------------------------------------------------ service & income

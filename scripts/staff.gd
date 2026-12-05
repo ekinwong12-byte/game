@@ -52,6 +52,18 @@ const TROLLEY_PLATES := [Vector3(-0.17, 0.9, 0.7), Vector3(0.17, 0.9, 0.7), Vect
 	Vector3(0.17, 0.9, 1.04), Vector3(0, 0.47, 0.87)]
 var _trolley: Node3D
 
+## Energy: staff tire while they work and slow down once below half (down to 75% speed when
+## worn out). With the Staff Break Room a tired worker slips off for a short coffee break and
+## comes back fresh; otherwise they only recover overnight (and a little while standing idle).
+var energy := 1.0
+var _walk_speed := 4.0
+var _break_left := 0.0
+var _body_scale := Vector3.ONE
+const TIRED := 0.3
+const DRAIN := 0.005       # per second of work: a flat-out worker tires in about 2.5 hours of game time
+const REST := 0.0008       # per second idle
+const BREAK_TIME := 14.0
+
 ## Waitstaff specialties (from the character's role):
 const SPEC_NAMES := {"runner": "Runner: walks 25% faster", "host": "Host: the queue waits 20% longer",
 	"vip": "VIP server: +25% tips from VIPs", "sommelier": "Sommelier: sells wine with meals",
@@ -103,6 +115,10 @@ func specialty() -> String:
 
 func _process(delta: float) -> void:
 	tick_move(delta)
+	if role != "helper":
+		_tick_energy(delta)
+		if state == "on_break":
+			return
 	# the trolley goes back to its corner once the trip is over
 	if _trolley and _trolley.visible and not state in ["delivering", "returning"]:
 		_trolley.visible = false
@@ -120,6 +136,8 @@ func _chef_tick(delta: float) -> void:
 		"idle", "wiping":
 			var o: Dictionary = game.take_order(self)
 			if o.is_empty():
+				if _maybe_break():
+					return
 				_chef_idle(delta)
 				return
 			_start_cooking(o)
@@ -210,7 +228,7 @@ func _cook(delta: float) -> void:
 	if _uses_steam and cook_left > 0.5 and not "careful" in perks and randf() < delta * game.fire_rate() * (1.0 - 0.15 * (level - 1)):
 		_start_fire()
 		return
-	cook_left -= delta
+	cook_left -= delta * energy_mult()
 	if cook_left > 0.0:
 		return
 	# done: every plate in the batch needs a spot on the pass
@@ -388,7 +406,9 @@ func _waiter_tick(delta: float) -> void:
 		state = "to_clean"
 		walk(game.route(position, t.clean_stand))
 		return
-	# 4. nothing to do: tidy up a table in their area now and then
+	# 4. nothing to do: a coffee break if tired, or tidy up a table in their area now and then
+	if state == "idle" and _maybe_break():
+		return
 	if state == "idle":
 		_idle_t += delta
 		if _idle_t > randf_range(6.0, 10.0):
@@ -572,6 +592,8 @@ func _runner_tick(_delta: float) -> void:
 		return
 	var items: Array = game.claim_pass_items(self, plate_capacity())
 	if items.is_empty():
+		if state == "idle":
+			_maybe_break()
 		return
 	task = {"items": items}
 	state = "to_pickup"
@@ -624,6 +646,8 @@ func _busser_tick(delta: float) -> void:
 		task = {"table": t}
 		state = "to_clean"
 		walk(game.route(position, t.clean_stand))
+		return
+	if state == "idle" and _maybe_break():
 		return
 	if game.kitchen_dirt > 0.25 and state == "idle":
 		state = "to_scrub"
@@ -698,7 +722,62 @@ func _apply_level() -> void:
 		lvl_speed *= 1.25
 	if role == "waiter":
 		lvl_speed *= game.extras.waiter_speed_mult()
-	speed = base_speed * float(stats.walk_speed_mult) * lvl_speed
+	_walk_speed = base_speed * float(stats.walk_speed_mult) * lvl_speed
+	speed = _walk_speed * energy_mult()
+
+
+## Walking (and cooking) speed from energy: full speed above half, 75% when worn out.
+func energy_mult() -> float:
+	return lerpf(0.75, 1.0, clampf(energy / 0.5, 0.0, 1.0))
+
+
+func is_tired() -> bool:
+	return energy < TIRED and state != "on_break"
+
+
+func _tick_energy(delta: float) -> void:
+	if state == "on_break":
+		_break_left -= delta
+		energy = minf(1.0, energy + delta / BREAK_TIME)
+		if _break_left <= 0.0:
+			_end_break()
+		return
+	var busy: bool = state == "cooking" if role == "chef" else not state in ["idle", "returning", "to_tidy", "tidying"]
+	energy = clampf(energy + delta * (-DRAIN if busy else REST), 0.0, 1.0)
+	speed = _walk_speed * energy_mult()
+
+
+## Called when a worker has nothing to do: a tired one takes a coffee break (Staff Break Room).
+func _maybe_break() -> bool:
+	if energy >= TIRED or game == null or not "break_room" in game.upgrades or not game.can_take_break(self):
+		return false
+	state = "on_break"
+	_break_left = BREAK_TIME
+	_body_scale = scale
+	set_pose("Idle")
+	game.popup_text(global_position + Vector3(0, 2.4, 0), tr("Coffee break"), Color("fff1c9"), 0.6)
+	var tw := create_tween()
+	tw.tween_property(self, "scale", _body_scale * 0.05, 0.3)
+	tw.tween_callback(func(): visible = false)
+	return true
+
+
+func _end_break() -> void:
+	energy = 1.0
+	state = "idle"
+	_idle_t = 0.0
+	visible = true
+	scale = _body_scale * 0.05
+	create_tween().tween_property(self, "scale", _body_scale, 0.3)
+	speed = _walk_speed
+
+
+## A new day: everyone comes in rested.
+func rest_overnight() -> void:
+	if state == "on_break":
+		_end_break()
+	energy = 1.0
+	speed = _walk_speed
 
 
 func _go_home() -> void:

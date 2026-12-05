@@ -10,8 +10,7 @@ var upgrades_panel: PanelContainer
 var upgrades_list: VBoxContainer
 var ach_panel: PanelContainer
 var ach_body: VBoxContainer
-var _photo := false
-var _photo_hint: Label
+var photo: PhotoStudio
 var _refresh_timer := 0.0
 var _buttons: Array = []   # [button, other conditions ok, cost]
 var _sig := []
@@ -28,17 +27,9 @@ func setup(g) -> void:
 	upgrades_list = upgrades_panel.get_meta("list")
 	ach_panel = _scroll_panel(tr("ACHIEVEMENTS & REVIEWS"), 640)
 	ach_body = ach_panel.get_meta("list")
-	_photo_hint = game._label(tr("Photo mode: tap or press any key to return"), 16, Color("fff3df"))
-	_photo_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_photo_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_photo_hint.offset_top = -40
-	_photo_hint.add_theme_constant_override("outline_size", 8)
-	_photo_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_photo_hint.visible = false
-	var layer := CanvasLayer.new()
-	layer.layer = 15
-	add_child(layer)   # (owned by the panels, so a UI rebuild frees it)
-	layer.add_child(_photo_hint)
+	photo = PhotoStudio.new()
+	add_child(photo)   # (owned by the panels, so a UI rebuild frees it)
+	photo.setup(game)
 
 
 func _scroll_panel(title: String, width: float) -> PanelContainer:
@@ -232,7 +223,10 @@ func _refresh_upgrades() -> void:
 		if e.id == "franchise":
 			rent_note = ""
 		_row(upgrades_list, tr(e.name), tr(e.desc) + rent_note, label, ok, game.buy_expansion.bind(i), int(e.cost), _upgrade_picture(e.id))
-	for cat in ["Exterior & Service", "Dining room", "Service & income", "Kitchen", "Kitchen staff", "Prestige"]:
+	var cats := ["Exterior & Service", "Dining room", "Service & income", "Kitchen", "Kitchen staff", "Prestige"]
+	if game.seaside():
+		cats.insert(0, "Beach")   # the Seaside Cafe's own upgrades come first
+	for cat in cats:
 		_section(upgrades_list, tr(cat))
 		if cat == "Kitchen":
 			var lay: Button = game._button(tr("Kitchen layout: move stoves and stations"), Vector2(0, 40))
@@ -279,6 +273,13 @@ func _refresh_achievements() -> void:
 	_clear(ach_body)
 	var lvl: Label = game._label(tr("%s   Restaurant level %d   (%d / %d XP)") % [game.shown_name(), game.level, game.xp, game.xp_needed(game.level)], 17, Color("8fc7ff"))
 	ach_body.add_child(lvl)
+	# this week's challenges
+	var ch = game.challenges
+	_section(ach_body, tr("Weekly challenges  (%d days left, badges: %d)") % [ch.days_left(), ch.badges])
+	for it in ch.list:
+		var prog := tr("Done") if it.done else "%d / %d" % [int(it.progress), int(it.target)]
+		_row(ach_body, ("✓  " if it.done else "") + ch.text(it), tr("Reward: $%d") % ch.reward(), prog, false, Callable())
+	ach_body.add_child(game._label(tr("Finish all three this week for a bonus of $%d.") % (ch.reward() * 2), 13, Color(0.86, 0.8, 0.72)))
 	_section(ach_body, tr("Reviews"))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -309,34 +310,12 @@ func _refresh_achievements() -> void:
 
 
 func photo_mode() -> void:
-	game.ui.close_all()
-	_photo = true
-	game.hud.visible = false
-	_photo_hint.visible = true
-	_photo_hint.reset_size()
-	_photo_hint.offset_left = -_photo_hint.size.x * 0.5
-	_photo_hint.offset_right = _photo_hint.size.x * 0.5
-	var tw := Visuals.ui_tween(self)
-	_photo_hint.modulate.a = 1.0
-	tw.tween_interval(2.5)
-	tw.tween_property(_photo_hint, "modulate:a", 0.0, 0.8)
-
-
-func _input(event: InputEvent) -> void:
-	if not _photo:
-		return
-	var tap: bool = (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or \
-		(event is InputEventKey and event.pressed) or (event is InputEventScreenTouch and event.pressed and event.double_tap)
-	if tap:
-		_photo = false
-		game.hud.visible = true
-		_photo_hint.visible = false
-		get_viewport().set_input_as_handled()
+	photo.enter()
 
 
 func _signature() -> Array:
 	return [game.level, game.unlocked.size(), game.upgrades.size(), game.expansions.size(), game.achievements.size(),
-		game.special_dish, game.style_points().hash(), game.day]
+		game.special_dish, game.style_points().hash(), game.day, game.challenges.list.map(func(x): return x.progress)]
 
 
 func _process(delta: float) -> void:

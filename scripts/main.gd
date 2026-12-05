@@ -122,6 +122,9 @@ var restaurants_button: Button
 var _pending_booking_note := ""
 var _extra_lines: Array = []       # end-of-day income from the food truck / second restaurant
 var event_spawn_mult := 1.0
+var challenges: Challenges       # weekly challenges
+var _weekly_data = {}
+var beach_biz: BeachBiz          # the Seaside Cafe's beach upgrades (cart, bar, surf hut, sunset)
 var event_tip_mult := 1.0        # festivals: guests tip more
 var power_out := false
 var _power_dim := 0.0   # 0 = lights normal, 1 = fully dimmed by a power cut (eased in and out)
@@ -222,6 +225,12 @@ func _ready() -> void:
 	extras = Extras.new()
 	add_child(extras)
 	extras.setup(self)
+	beach_biz = BeachBiz.new()
+	add_child(beach_biz)
+	beach_biz.setup(self)
+	challenges = Challenges.new()
+	add_child(challenges)
+	challenges.setup(self)
 	_build_environment()
 	visuals = Visuals.new()
 	add_child(visuals)
@@ -246,6 +255,7 @@ func _ready() -> void:
 			restaurant_name = _branch_name()
 		unlocked.assign(["fish_chips"])    # the Seaside Cafe opens with its own dish
 		_carry_over_progress()
+	challenges.load_from(_weekly_data if loaded else {})
 	var gift := 0 if demo or "--new" in args else _take_sent_money()
 	_rebuild_room()
 	if not loaded:
@@ -449,6 +459,7 @@ func _reset_today() -> void:
 		dining.new_day()
 		extras.new_day()
 		extras.check_season()
+		beach_biz.new_day()
 
 
 func _pick_special() -> String:
@@ -1661,7 +1672,7 @@ func _spawn_interval() -> float:
 	base *= extras.spawn_mult()
 	if is_rush():
 		base *= 0.7
-	base *= event_spawn_mult
+	base *= event_spawn_mult * beach_biz.spawn_mult()
 	if weather:
 		base /= dining.weather_guests(weather.effect("guests"))
 	var h := hour()
@@ -1860,7 +1871,7 @@ func _pay_party(p: Party) -> void:
 		# every bonus multiplies, but past 1x they count only half, and a tip is never more than 60%
 		# of the bill (late-game bonuses used to push tips above food sales)
 		var boost: float = float(m.stats.tip_multiplier) * q_mult * w_mult * (1.0 + 0.01 * mini(ambience(), 40) + bonus) \
-			* weather.effect("tips") * (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult * dining.tip_mult() * extras.tip_mult(m)
+			* weather.effect("tips") * (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult * beach_biz.tip_mult() * dining.tip_mult() * extras.tip_mult(m)
 		if boost > 1.0:
 			boost = 1.0 + (boost - 1.0) * 0.5
 		var tip := mini(int(round(price * 0.24 * m.patience * boost)), int(price * 0.6))
@@ -1892,14 +1903,7 @@ func _pay_party(p: Party) -> void:
 	if weather.weather == "Storm":
 		stats.storm_guests += p.size()
 	if p.tag == "critic":
-		if avg > 0.5:
-			money += 150
-			add_buzz(0.3)
-			stats.critic_raves += 1
-			event_banner(tr("Rave review from the critic! +$150 and a rating boost"))
-		else:
-			add_buzz(-0.2)
-			event_banner(tr("The critic found it a bit slow. Mixed review."))
+		_critic_review(p, avg)
 	if p.tag == "wedding":
 		var gift := 60 * p.size()
 		money += gift
@@ -1907,6 +1911,7 @@ func _pay_party(p: Party) -> void:
 		stats.wedding_guests = int(stats.get("wedding_guests", 0)) + p.size()
 	today.tips += tips
 	today.served += p.size()
+	challenges.on_party_paid(p, tips)
 	if p.vip:
 		today.vips += 1
 		vips_total += 1
@@ -2020,11 +2025,63 @@ func pick_dish() -> String:
 		var st: String = DISHES[d].get("style", "")
 		if st != "" and pts.get(st, 0) >= 12:
 			pool.append(d)
+	# a heatwave: everyone wants something cold
+	if weather and weather.weather == "Heatwave":
+		for d in unlocked:
+			if Kitchen.kind(d) == "cold":
+				pool.append_array([d, d])
 	return pool.pick_random()
 
 
 func place_order(c: Customer) -> void:
 	orders.append({"customer": c, "dish": c.dish})
+
+
+## The food critic's verdict: speed, the dish's stars, the dining room and how clean it all is,
+## printed as a newspaper review. 4+ stars is a rave (money and a big rating boost).
+func _critic_review(p: Party, avg_patience: float) -> void:
+	var c = p.leader()
+	var speed := clampf(1.0 + 4.0 * avg_patience / 0.85, 1.0, 5.0)
+	var food: float = FOOD_SCORE[clampi(int(c.quality), 1, 3) - 1]
+	var room := ambience_score()
+	var dirty_tables := tables.filter(func(t): return not t.dirty.is_empty()).size()
+	var clean := clampf(5.0 - 3.0 * kitchen_dirt - 0.5 * dirty_tables, 1.0, 5.0)
+	var stars: float = snappedf((speed + food + room + clean) / 4.0, 0.5)
+	var reward := 0
+	var head := ""
+	var foot := ""
+	if stars >= 4.5:
+		reward = 400
+		add_buzz(0.5)
+		head = tr("\"A triumph. Run, don't walk, to %s.\"") % shown_name()
+	elif stars >= 4.0:
+		reward = 200
+		add_buzz(0.3)
+		head = tr("\"A delight from start to finish.\"")
+	elif stars >= 3.0:
+		reward = 50
+		add_buzz(0.05)
+		head = tr("\"Pleasant enough, but it didn't wow me.\"")
+	else:
+		add_buzz(-0.25)
+		head = tr("\"I expected better. Much better.\"")
+	if stars >= 4.0:
+		stats.critic_raves += 1
+		foot = tr("Rave review! +$%d and a big rating boost") % reward
+		sfx("register")
+	elif reward > 0:
+		foot = tr("A fair review. +$%d") % reward
+	else:
+		foot = tr("A bad review hurts your rating. Serve the next critic faster, with better dishes and a clean room.")
+		sfx("angry")
+	money += reward
+	today.other = int(today.get("other", 0)) + reward
+	var stars_txt := func(v: float) -> String:
+		return "★".repeat(clampi(int(round(v)), 1, 5)) + "☆".repeat(5 - clampi(int(round(v)), 1, 5))
+	ReviewCard.open(self, tr(ReviewCard.PAPERS.pick_random()) + "  ·  " + tr("Restaurant review by %s") % tr(c.data.get("name", "the critic")),
+		head, stars, [[tr("Food: %s") % tr(DISHES[c.dish].name) if c.dish != "" else tr("Food"), stars_txt.call(food)],
+			[tr("Speed of service"), stars_txt.call(speed)], [tr("Dining room"), stars_txt.call(room)], [tr("Cleanliness"), stars_txt.call(clean)]],
+		foot, Color("2fa07a") if stars >= 4.0 else Color("c0392b") if reward == 0 else Color("e0a020"))
 
 
 ## How urgent a guest's order is (lower = cook first): the less patience left, the sooner; VIPs and
@@ -2682,7 +2739,8 @@ func _update_daylight() -> void:
 			# a gentle, slow flicker (a fast one lit the whole room like a strobe)
 			g.light.light_energy = g.max * (0.92 + 0.08 * sin(_time * 2.6 + g.phase))
 		elif g.has("light"):
-			g.light.light_energy = g.max * glow
+			if is_instance_valid(g.light):
+				g.light.light_energy = g.max * glow
 		elif g.get("steady", false):
 			g.material.emission_energy_multiplier = g.max * maxf(glow, 0.25)
 		else:
@@ -2910,7 +2968,8 @@ func _end_day() -> void:
 	_last_groceries = groceries
 	var costs := rent() + wages() + delivery
 	money -= costs
-	_extra_lines = extras.end_of_day()
+	_extra_lines = extras.end_of_day() + beach_biz.end_of_day()
+	challenges.on_day_end()
 	var net: int = today.revenue + today.tips + int(today.get("other", 0)) - costs
 	sfx("register")
 	debt_days = debt_days + 1 if money < 0 else 0
@@ -2920,8 +2979,11 @@ func _end_day() -> void:
 	var old_season := weather.season()
 	_show_summary(costs, net)
 	day += 1
+	for st in chefs + waiters + runners + bussers:
+		st.rest_overnight()
 	weather.begin_day()
 	_reset_today()
+	challenges.check_week()
 	_save_game()
 	if weather.season() != old_season:
 		_pending_banner = tr("%s has arrived! %s") % [tr(weather.season()), tr({"Spring": "Blossoms and spring showers.",
@@ -3175,6 +3237,8 @@ func upgrade_unlocked(id: String) -> bool:
 		return false
 	if u.has("needs_up") and not u.needs_up in upgrades:
 		return false
+	if u.get("seaside", false) and not seaside():
+		return false    # beach upgrades: only at the Seaside Cafe
 	return true
 
 
@@ -3267,6 +3331,8 @@ func _build_upgrade(id: String) -> void:
 				hood.scale = Vector3(0.9, 0.55, 0.8)
 				hood.position = Vector3(stove_pos(i), 1.05, STOVE_Z - 0.95)
 				nodes.append(hood)
+		"ice_cream_cart", "beach_bar", "surf_rental", "sunset_happy_hour":
+			nodes = beach_biz.build(id)
 		"pass_shelf":
 			_pass_layout()
 			nodes = [_make_pass_shelf()]
@@ -3841,7 +3907,8 @@ func _save_game() -> void:
 		"wall_style": wall_style, "floor_style": floor_style, "area_styles": area_styles, "owned_surfaces": owned_surfaces, "upgrades": upgrades,
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
 		"service": service_ema, "food_review": food_review, "buzz": buzz,
-		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked, "zones_v": 2})
+		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked, "zones_v": 2,
+		"weekly": challenges.to_save()})
 
 
 func _load_game() -> bool:
@@ -3857,6 +3924,7 @@ func _load_game() -> bool:
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
 	money = int(data.get("money", money))
+	_weekly_data = data.get("weekly", {})
 	rating = float(data.get("rating", rating))
 	day = int(data.get("day", 1))
 	served_total = int(data.get("served_total", 0))
@@ -4840,12 +4908,25 @@ var _status_icons := {}
 
 
 ## Small icons over the waiters' heads: carrying a plate, taking an order, cleaning a table.
+## Staff Break Room: at most a quarter of the kitchen (or of the floor staff) on a break at once.
+func can_take_break(who) -> bool:
+	var group: Array = chefs if who.role == "chef" else waiters + runners + bussers
+	var away := group.filter(func(s): return s.state == "on_break").size()
+	return away < maxi(1, group.size() / 4)
+
+
 func _draw_staff_status() -> void:
 	for w in waiters + runners + bussers + chefs:
 		var icon := ""
+		if not w.visible:
+			continue
 		if w.role == "chef":
 			if w.perk_pending():
 				icon = "star_bubble"   # this chef can pick a perk (tap them)
+			elif w.is_tired() and w.state != "cooking":
+				icon = "think_sleep"
+		elif w.is_tired() and w.state in ["idle", "returning"]:
+			icon = "think_sleep"   # worn out: slower until a break (Staff Break Room) or tomorrow
 		else:
 			match w.state:
 				"delivering", "to_pickup":

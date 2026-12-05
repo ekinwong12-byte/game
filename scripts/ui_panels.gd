@@ -799,6 +799,13 @@ func update_card() -> void:
 					lines.append(tr(Staff.SPEC_NAMES[wspec]))
 				lines.append(tr("Tips today $%d") % s.tips_today)
 		lines.append(tr("Speed x%.2f") % float(st.walk_speed_mult))
+		if s.role != "helper":
+			var en := tr("Energy %d%%") % int(round(s.energy * 100))
+			if s.state == "on_break":
+				en += "   " + tr("(on a coffee break)")
+			elif s.energy < 0.5:
+				en += "   " + (tr("(tired: working slower; the Staff Break Room lets them rest)") if not "break_room" in game.upgrades else tr("(tired: working slower)"))
+			lines.append(en)
 		var cost: int = game.train_cost(s)
 		card_train.visible = s.role != "helper"
 		card_train.text = tr("Train to level %d   ($%d)") % [s.level + 1, cost] if s.level < s.max_level() else tr("Fully trained")

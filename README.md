@@ -82,6 +82,9 @@ skeletal walk and idle cycles every frame.
   "Closed" sign hangs over each open-air table (Sidewalk Cafe, Hawker Court, Rooftop and the
   garden terrace). A message says so at the start of the day. Fewer guests come to match the
   smaller dining room (closed tables don't draw in customers).
+- **Beach weather (Seaside Cafe only):** a **Heatwave** (summer: +25% guests, everyone wants
+  cold drinks and desserts, a warm glare) and **Windy** days (-15% guests, umbrellas flap, boats
+  rock, leaves blow about, and the surfers love it). It rarely snows at the beach.
 - The end-of-day summary shows **tomorrow's forecast**. In winter and autumn the Dish of
   the Day leans toward hot dishes, and in spring and summer toward lighter ones.
 - **Neighborhood:** a street with traffic, a sidewalk with lamps and benches, houses,
@@ -136,8 +139,11 @@ hints, and New Game.
 
 ## Random events (from day 2)
 
-- **Food critic:** serve them quickly for a rave review (+$150 and rating); if they
-  walk out, your rating takes a big hit.
+- **Food critic:** a gold "Food critic" tag floats over their head. When they finish, a
+  newspaper review drops in, scoring the **food** (their dish's stars), **speed of service**,
+  the **dining room** and **cleanliness** (tables and kitchen). 4.5+ stars: +$400 and a big
+  rating boost; 4: +$200; 3: +$50; lower is a bad review that hurts the rating. If they walk out,
+  your rating takes a big hit.
 - **Health inspection:** 30 seconds' warning, then every dirty table costs a fine.
   A spotless restaurant earns $120.
 - **Celebrity visit:** a celebrity VIP arrives and fans flock in for a minute.
@@ -293,6 +299,15 @@ down to the characters the game uses by `tools/make_cjk_fonts.sh`, so they add u
   the chef's pose matches the tool.
 - **Kitchen layout** (Build mode, or Upgrades > Kitchen): tap two things on the kitchen's back wall (stoves and
   stations) to swap their places; chefs move with their stove.
+
+## Staff energy
+
+Chefs, waiters, food runners and bussers get tired as they work. Above half energy they work at
+full speed; below that they slow down, to 75% when worn out, and a sleepy bubble shows over a
+tired worker. Tap a worker to see their energy on their card. Everyone comes in rested each
+morning. With the **Staff Break Room**, a tired worker with nothing to do slips off for a short
+coffee break (about 15 seconds) and comes back fresh. Only a quarter of the kitchen or floor
+staff take a break at the same time.
 
 ## Waiters
 
@@ -459,7 +474,8 @@ Espresso Machine (+$4 per guest) and Prep Station (12% faster cooking).
   Missing the deadline costs rating.
 - **Backup Generator**: the kitchen keeps cooking in a power cut.
 - **Herb Garden**: groceries cost 15% less.
-- **Staff Break Room**: staff earn 30% more XP on average.
+- **Staff Break Room**: tired staff take short coffee breaks (see Staff energy) and come back at
+  full speed; staff also earn 30% more XP on average.
 - **Head Waiter**: waiters walk 12% faster and take orders 30% quicker ($35 a day).
 - **Michelin Star Challenge** (Prestige, needs Grand Restaurant): three secret inspectors visit
   over the next ten days. Serve each one well (patient and with a 3-star dish) to earn a star:
@@ -510,6 +526,16 @@ the price a day; the Second Restaurant has none.
     the camera up to see it). It has its own seafood menu: Fish & Chips (its first dish),
     Coconut Smoothie, Clam Chowder, Mango Sorbet, Grilled Prawn Skewers, Grilled Squid, Lobster
     Roll and Seafood Platter. These dishes are only on its menu.
+  - **Beach upgrades** (Upgrades > Beach, only at the Seaside Cafe):
+    - **Ice-Cream Cart** (level 2, $600): a pastel cart on the sand sells cones all day. Busier
+      in good weather, twice as busy in a heatwave, closed in the rain.
+    - **Beach Bar** (level 4, $1400): a thatched bar with stools sells drinks from 11:00, twice
+      as busy at sunset; a warm lamp lights it at night.
+    - **Surfboard Rental** (level 6, $1800): a surf hut, and surfers riding the waves. Pays out at
+      closing, twice as much on windy days, nothing in a storm.
+    - **Sunset Happy Hour** (level 3, $900): from 17:30 to 19:30 a sunset rush brings 40% more
+      guests and +15% tips (not in the rain); tiki torches light the promenade.
+    - The cart and bar takings and the surf rentals are listed on the day's summary.
   - **Carried over when it opens:** the main restaurant's recipes (every dish on its menu), the
     wall and floor finishes it bought, and its best chef, who helps open the cafe at the same
     level and with the same perks. Money, tables, other staff and upgrades start from scratch.
@@ -535,6 +561,11 @@ Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is n
 
 ## Goals, rushes and specials
 
+- **Weekly challenges:** every 7 days, three new challenges appear in the Achievements book,
+  for example "Serve 80 guests", "Sell 13 × Burger", "Earn $220 in tips", "Serve 16 perfect
+  3-star dishes" or "Finish a day with no guests lost". Targets grow with your level. Each one
+  pays $150 + $50 per level and a badge, and finishing all three in a week pays double that
+  again. A card pops up when one is done.
 - **Goals:** a ladder of 20 goals with cash rewards appears in the top-right corner,
   for example "Serve 10 guests: $50" or "Open the West Wing: $400".
 - **Lunch rush (11:30–13:30) and dinner rush (18:00–20:00):** more guests arrive,
@@ -561,8 +592,13 @@ Tips: all the tip bonuses multiply, but above 1x they count half, and a tip is n
 | Upgrades       | expansions, exterior, service and kitchen upgrades         |
 | Marketing      | more guests arrive                                         |
 
-The corner buttons open the **Guestbook**, **Achievements**, **Photo** mode (hides the
-HUD) and **Settings** (where you can also rename your restaurant).
+The corner buttons open the **Guestbook**, **Achievements**, **Photo** mode and **Settings**
+(where you can also rename your restaurant).
+
+**Photo mode** hides the HUD. Move the camera, then tap **Take photo**: the screen flashes and
+the picture is saved to the in-game **Album** (the newest 24 are kept; tap a thumbnail to see
+it big). A copy is also saved for you to keep: in Pictures/Bistro Tycoon on Android and
+computers, or as a download in a web browser. **Done** (or Escape) goes back to the game.
 
 - Each **party shares one table**. If any guest in the group runs out of patience,
   the whole group walks out.
@@ -631,7 +667,11 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `scripts/art.gd`: spawns the style models with seats, lights, fire, water and steam effects
 - `scripts/build_mode.gd`: the build panel, placement ghost, move, rotate and sell
 - `scripts/nav_grid.gd`: pathfinding around furniture
-- `scripts/game_panels.gd`: Menu, Upgrades, Achievements and photo mode
+- `scripts/game_panels.gd`: Menu, Upgrades and Achievements (with the weekly challenges)
+- `scripts/photo_studio.gd`: photo mode, saving photos and the Album
+- `scripts/beach_biz.gd`: the Seaside Cafe's beach upgrades (ice-cream cart, beach bar, surf rental, sunset happy hour)
+- `scripts/challenges.gd`: weekly challenges
+- `scripts/review_card.gd`: the newspaper-style card for critic reviews and finished challenges
 - `scripts/chibi.gd` and `scripts/chibi_kit.gd`: build the chibi character models
 - `tools/build_chibi.gd`: exports all 120 characters to GLB
 - `tools/make_thumbnails.gd`: renders the build menu thumbnails
