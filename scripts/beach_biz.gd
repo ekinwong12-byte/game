@@ -148,7 +148,7 @@ func end_of_day() -> Array:
 # ------------------------------------------------------------------ the props on the sand
 const CART_POS := Vector3(-5.2, 0, -17.4)
 const BAR_POS := Vector3(20.0, 0, -18.6)
-const SURF_POS := Vector3(7.0, 0, -18.0)
+const SURF_POS := Vector3(29.0, 0, -18.3)   # east of the Beach Stall: the Seafood Prep Kitchen stands in front of x 0..12
 const STALL_SCALE := 1.2     # the stalls are modelled at 1:1 and shown a little larger, to suit the characters
 
 
