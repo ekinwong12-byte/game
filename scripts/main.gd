@@ -4331,24 +4331,26 @@ func _set_details(on: bool, save := true) -> void:
 func _update_music_button() -> void:
 	if music_button:
 		var off: bool = AudioManager.music_paused if music == null else music.paused
-		music_button.icon = ui_icon("music_off" if off else "music")
+		music_button.icon = ui_icon("music_off" if off else "music", false)
 
 
 var _icon_cache := {}
 
 
-func ui_icon(name: String) -> Texture2D:
-	var key := "%d:%s" % [slot, name]
+func ui_icon(name: String, colour_set := true) -> Texture2D:
+	var key := "%d:%s:%s" % [slot, name, colour_set]
 	if not _icon_cache.has(key):
 		var path := "res://assets/ui/icons/%s.png" % name
-		if ui_icon_coloured(name):
+		if colour_set and ui_icon_coloured(name):
 			path = "res://assets/ui/icons_r2/%s.png" % name
 		_icon_cache[key] = load(path) if ResourceLoader.exists(path) else null
 	return _icon_cache[key]
 
 
-## The Seaside Cafe has its own full-colour icon set (assets/ui/icons_r2); those are drawn
-## untinted, while the first restaurant's white glyphs take the button's text colour.
+## The Seaside Cafe has its own full-colour icon set (assets/ui/icons_r2) for the shop dock and
+## panels; those are drawn untinted, while the white glyphs take the button's text colour. The
+## top bar (speed, music and the round tool buttons) keeps the white glyphs in both restaurants
+## (pass colour_set = false).
 func ui_icon_coloured(name: String) -> bool:
 	return seaside() and ResourceLoader.exists("res://assets/ui/icons_r2/%s.png" % name)
 
@@ -4365,8 +4367,7 @@ func untint_icon(b: Button, name: String) -> void:
 ## A round icon button (top-right tools); the name shows as a tooltip on computers.
 func _icon_button(icon: String, tip: String, size := 46.0) -> Button:
 	var b := _button("", Vector2(size, size))
-	b.icon = ui_icon(icon)
-	untint_icon(b, icon)
+	b.icon = ui_icon(icon, false)
 	b.expand_icon = true
 	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.tooltip_text = tip

@@ -88,8 +88,7 @@ func _build_speed_bar() -> void:
 		var b: Button = game._button(label, Vector2(42, 38))
 		b.add_theme_font_size_override("font_size", 15)
 		if label == "":
-			b.icon = game.ui_icon("pause")
-			game.untint_icon(b, "pause")
+			b.icon = game.ui_icon("pause", false)
 			b.expand_icon = true
 			b.tooltip_text = tr("Pause")
 		for st in ["normal", "hover", "pressed"]:
@@ -115,6 +114,9 @@ func _build_speed_bar() -> void:
 
 
 func set_speed(i: int) -> void:
+	# Build mode keeps the game paused, so no guest sits at a table that is still being placed
+	if i != 0 and game.build and game.build.active:
+		return
 	speed_index = i
 	var base: float = 1.5 if game.demo else 1.0
 	Engine.time_scale = SPEEDS[i] * base
@@ -127,11 +129,10 @@ func set_speed(i: int) -> void:
 		sb.set_content_margin_all(9)
 		b.add_theme_stylebox_override("normal", sb)
 		b.add_theme_stylebox_override("hover", sb)
+		b.add_theme_stylebox_override("disabled", sb)   # (greyed out in Build mode: same chip, dimmed)
 		var fc: Color = Color("2a1d15") if on else game.UI_TEXT
-		for c in ["font_color", "font_hover_color", "font_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color"]:
+		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_disabled_color"]:
 			b.add_theme_color_override(c, fc)
-		if k == 0:
-			game.untint_icon(b, "pause")
 	if paused_label:
 		paused_label.visible = i == 0
 		paused_label.reset_size()

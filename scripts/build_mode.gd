@@ -278,6 +278,7 @@ func open() -> void:
 	game.ui.close_all()
 	_prev_speed = game.ui.speed_index
 	game.ui.set_speed(0)
+	_lock_speed(true)
 	Visuals.pop_out(game.shop_bar)
 	panel.visible = true
 	set_tab(tab)
@@ -303,8 +304,16 @@ func close() -> void:
 	Visuals.pop_out(panel)
 	game.shop_bar.visible = true
 	Visuals.pop_in(game.shop_bar, game.shop_bar.scale)
+	_lock_speed(false)
 	game.ui.set_speed(maxi(_prev_speed, 1))
 	game._save_game()
+
+
+## The speed buttons are greyed out while building: the game stays paused until Done.
+func _lock_speed(on: bool) -> void:
+	for b in game.ui.speed_buttons:
+		b.disabled = on
+		b.modulate.a = 0.45 if on else 1.0
 
 
 # ===================================================================== ghost
