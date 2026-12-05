@@ -10,6 +10,13 @@ const WING_X := [1.4, 3.6, 5.8, 8.0]     # Kitchen Wing stoves, in a room behind
 const WING_Z := -14.2
 const HATCH_Z := -11.35                 # wing cooks pass plates through a hatch in the wall
 const CAR_PARK := Rect2(13.0, -15.6, 18.0, 4.8)
+## The Seaside Cafe's Beach Parking is on the east lawn, so the strip behind the cafe stays open
+## as a promenade in front of the beach stalls.
+const SEA_CAR_PARK := Rect2(41.5, -10.2, 18.0, 4.8)
+
+
+func car_park() -> Rect2:
+	return SEA_CAR_PARK if game.seaside() else CAR_PARK
 const WING := Rect2(0.0, -16.0, 12.0, 6.0)   # its door is at the east end of the stove line
 
 var game
@@ -402,7 +409,7 @@ func build(id: String) -> void:
 		"head_waiter":
 			_person(id, "waitstaff", Vector3(10.6, 0, 5.95), -PI / 2)
 		"car_park":
-			var r := CAR_PARK
+			var r := car_park()
 			_box(root, Vector3(r.size.x, 0.04, r.size.y), Color("55585c"), Vector3(r.get_center().x, 0.02, r.get_center().y))
 			for i in 7:
 				_box(root, Vector3(0.1, 0.05, 2.2), Color("f2f2f2"), Vector3(r.position.x + 1.0 + i * 2.6, 0.05, r.position.y + 1.3))
@@ -591,7 +598,7 @@ func _food_truck(root: Node3D) -> void:
 	if game.seaside():
 		# the Beach Food Truck parks on the seafront past the Beach Parking instead of on the
 		# street in front of the Beach Deck
-		t.position = Vector3(43.5, 0, -13.6)
+		t.position = BeachBiz.TRUCK_POS
 	var red := Sarawak._col(Color("c8322c"), true, 0.4)
 	var cream := Sarawak._col(Color("f4e6cc"), true, 0.45)
 	var chrome := Sarawak._col(Color("d8dde2"), true, 0.15)

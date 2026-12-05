@@ -29,6 +29,10 @@ var _stall_people := {}       # "stall_<id>_vendor/guest" -> the stall's vendor 
 var _t_people := 0.0
 var _t_surf := 10.0
 var _shoppers: Array = []     # beachgoers at the stalls: {"a", "id", "state", "t", "slot", "pay", "beach"}
+var _t_truck := 12.0
+var _t_visit := 3.0
+var _visitors: Array = []     # beach visitors: {"a", "state", "spot", "t", "shopped", ...}
+var _towel_cache := {}
 var today_beach := 0         # ice cream and beach bar takings today (for the summary)
 
 
@@ -94,6 +98,7 @@ func _process(delta: float) -> void:
 	_t += delta
 	_animate_surfers()
 	_tick_shoppers(delta)
+	_tick_visitors(delta)
 	_t_people -= delta
 	if _t_people <= 0.0:
 		_t_people = 1.0
@@ -118,6 +123,12 @@ func _process(delta: float) -> void:
 		if _t_bar <= 0.0:
 			_t_bar = randf_range(12.0, 18.0)
 			_new_shopper("beach_bar", randi_range(6, 10))
+	if has("food_truck"):
+		_t_truck -= delta * c
+		if _t_truck <= 0.0:
+			_t_truck = randf_range(16.0, 26.0)
+			_new_shopper("food_truck", randi_range(6, 9))
+	_spawn_visitors(delta, h, c)
 	if has("surf_rental") and h < 19.0:
 		# surfers come for a board (the rentals are paid at closing); more on windy days
 		_t_surf -= delta * c * float(SURF.get(game.weather.weather, 1.0))
@@ -146,8 +157,9 @@ func end_of_day() -> Array:
 
 
 # ------------------------------------------------------------------ the props on the sand
-const CART_POS := Vector3(-5.2, 0, -17.4)
+const CART_POS := Vector3(38.6, 0, -17.6)   # past the Surf Stall: the restaurant and its kitchens stand in front of the old spot
 const BAR_POS := Vector3(20.0, 0, -18.6)
+const TRUCK_POS := Vector3(48.6, 0, -14.4)   # the Beach Food Truck on the seafront (world position)
 const SURF_POS := Vector3(29.0, 0, -18.3)   # east of the Beach Stall: the Seafood Prep Kitchen stands in front of x 0..12
 const STALL_SCALE := 1.2     # the stalls are modelled at 1:1 and shown a little larger, to suit the characters
 
@@ -394,13 +406,16 @@ func _cabanas(b: Node3D) -> Node3D:
 
 # ------------------------------------------------------------------ beachgoers at the stalls
 ## Each stall serves from a spot at the front of its counter, with a short line behind it.
-const SERVICE := {"ice_cream_cart": Vector3(-0.4, 0, 1.95), "beach_bar": Vector3(-0.35, 0, 2.05), "surf_rental": Vector3(-0.45, 0, 1.95)}
+const SERVICE := {"ice_cream_cart": Vector3(-0.4, 0, 1.95), "beach_bar": Vector3(-0.35, 0, 2.05), "surf_rental": Vector3(-0.45, 0, 1.95),
+	"food_truck": Vector3(-0.55, 0, 1.9)}
 const QUEUE_LEN := 3
-const SHOPPERS_MAX := 9
-const STALL_HALF := {"ice_cream_cart": 3.0, "beach_bar": 3.9, "surf_rental": 3.4}
+const SHOPPERS_MAX := 12
+const STALL_HALF := {"ice_cream_cart": 3.0, "beach_bar": 3.9, "surf_rental": 3.4, "food_truck": 2.8}
 
 
 func _stall_pos(id: String) -> Vector3:
+	if id == "food_truck":
+		return TRUCK_POS
 	var b := _beach()
 	var local: Vector3 = {"ice_cream_cart": CART_POS, "beach_bar": BAR_POS, "surf_rental": SURF_POS}[id]
 	return b.global_transform * local if b else local
@@ -417,15 +432,23 @@ func _line(id: String) -> Array:
 ## A beachgoer walks over (from the sand, round the side of the stall, or along the promenade),
 ## joins the line, buys and strolls off with an ice cream, a coconut or a surfboard. If the
 ## line is full the sale still happens (somebody quick), so the stall earns the same.
-func _new_shopper(id: String, pay: int) -> void:
+func _stall_open(id: String) -> bool:
+	if id == "food_truck":
+		return has("food_truck") and is_instance_valid(game.extras._people.get("food_truck_cook"))
+	return is_instance_valid(_stall_people.get("stall_%s_vendor" % id))
+
+
+## (visitor: a beach visitor who walks up to the line; they are handed back afterwards)
+func _new_shopper(id: String, pay: int, visitor: Actor = null, beach_side := false) -> void:
 	var line := _line(id)
-	var built: bool = is_instance_valid(_stall_people.get("stall_%s_vendor" % id))
-	if not built or line.size() >= QUEUE_LEN or _shoppers.size() >= SHOPPERS_MAX or game.factory == null:
-		_pay(id, pay)
+	var built := _stall_open(id)
+	if not built or line.size() >= QUEUE_LEN or (visitor == null and _shoppers.size() >= SHOPPERS_MAX) or game.factory == null:
+		if visitor == null:
+			_pay(id, pay)
 		return
 	var p := _stall_pos(id)
 	var side := -1.0 if randf() < 0.5 else 1.0
-	var from_beach := randf() < 0.5
+	var from_beach := randf() < 0.5 if visitor == null else beach_side
 	var start: Vector3
 	var route: Array = []
 	if from_beach:
@@ -435,14 +458,21 @@ func _new_shopper(id: String, pay: int) -> void:
 		start = Vector3(p.x + side * randf_range(11.0, 17.0), 0, p.z + randf_range(3.6, 4.4))
 	var slot := line.size()
 	route.append(_slot_pos(id, slot))
-	var a := Actor.new()
-	a.game = game
-	game.extras.add_child(a)
-	a.position = start
-	a.setup_character(game.factory.pick_entry("customers", true))
-	a.speed = randf_range(1.5, 1.9)
+	var a := visitor
+	if a == null:
+		a = Actor.new()
+		a.game = game
+		game.extras.add_child(a)
+		a.position = start
+		a.setup_character(game.factory.pick_entry("customers", true))
+		a.speed = randf_range(1.5, 1.9)
+	else:
+		if not from_beach:
+			route = [Vector3(p.x + side * 1.5, 0, p.z + 3.6), _slot_pos(id, slot)]
+		a.set_pose("Idle")
 	a.walk(route)
-	_shoppers.append({"a": a, "id": id, "state": "to_queue", "t": 0.0, "slot": slot, "pay": pay, "beach": from_beach, "side": side})
+	_shoppers.append({"a": a, "id": id, "state": "to_queue", "t": 0.0, "slot": slot, "pay": pay, "beach": from_beach, "side": side,
+		"visitor": visitor != null})
 
 
 func _tick_shoppers(delta: float) -> void:
@@ -456,10 +486,14 @@ func _tick_shoppers(delta: float) -> void:
 		match s.state:
 			"to_queue", "waiting":
 				var k := _line(id).find(s)
-				if k != s.slot:   # the line moved up
+				if k != s.slot:   # the line moved up (someone still on the way finishes their route first)
 					s.slot = k
-					a.walk([_slot_pos(id, k)])
+					if s.state == "waiting":
+						a.walk([_slot_pos(id, k)])
 				if a.is_walking():
+					continue
+				if a.position.distance_to(_slot_pos(id, k)) > 0.6:
+					a.walk([_slot_pos(id, k)])
 					continue
 				s.state = "waiting"
 				a.face_toward(_stall_pos(id) + Vector3(SERVICE[id].x, 0, 0))
@@ -476,6 +510,11 @@ func _tick_shoppers(delta: float) -> void:
 					if randf() < 0.5:
 						a.react("heart")
 					s.state = "leaving"
+					if s.get("visitor", false):
+						# a beach visitor takes their treat down to the sand and has some fun
+						_shoppers.erase(s)
+						_visitor_bought(a, id)
+						continue
 					a.walk(_exit_route(s))
 			"leaving":
 				if not a.is_walking():
@@ -501,6 +540,11 @@ func _pay(id: String, amount: int) -> void:
 	match id:
 		"ice_cream_cart": _earn(amount, at, tr("+ ice cream $%d"), Color("ffd3e8"))
 		"beach_bar": _earn(amount, at, tr("+ drinks $%d"), Color("c9f2ff"))
+		"food_truck":
+			# (the truck's sales; its daily round-town takings still arrive at closing)
+			if amount > 0:
+				game.extras._earn(amount)
+				game.popup_text(TRUCK_POS + Vector3(0, 3.6, 1.0), tr("+ snack $%d") % amount, Color("ffe0a8"), 0.55)
 
 
 ## What they walk away with: a cone, a coconut with a straw, or a surfboard under the arm.
@@ -515,4 +559,255 @@ func _treat(id: String) -> Node3D:
 		"surf_rental":
 			var c: Color = [Color("3a9ad0"), Color("ffa23a"), Color("6fd0d0"), Color("ff8ab8")].pick_random()
 			BeachStalls.surfboard(n, Vector3(0, -0.2, 0), c, Color("fbf6ea"), 0.15, 1.7)
+		"food_truck":   # a burger in a paper wrap and a cup with a straw
+			FoodHall.ball(n, 0.09, Color("e0a040"), Vector3(-0.06, 0.02, 0), Vector3(1, 0.55, 1), 8)
+			FoodHall.cyl(n, 0.095, 0.095, 0.03, Color("5a2e18"), Vector3(-0.06, -0.02, 0), 8)
+			FoodHall.cyl(n, 0.045, 0.035, 0.14, Color("e8453c"), Vector3(0.1, 0.0, 0), 8)
+			FoodHall.cyl(n, 0.008, 0.008, 0.1, Color("ffffff"), Vector3(0.11, 0.1, 0), 4)
 	return n
+
+
+
+# ------------------------------------------------------------------ beach visitors
+# Not everybody comes for the cafe: beachgoers walk down from the street past the Boathouse,
+# buy something at a stall or the food truck, and have fun on the sand (sunbathing on a towel,
+# paddling at the water's edge, beach volleyball, building sandcastles) before heading home.
+# states: to_stall (walking up) -> shopping (in a stall's line: BeachBiz._shoppers moves them)
+#         -> to_spot (two legs: "hop" 0 = round the stall, 1 = along the back row) -> fun -> leaving
+const STREET_IN := Vector3(39.2, 0, 13.0)       # on the pavement, between the Beach Deck and the Food Hall
+const LAWN_IN := Vector3(39.2, 0, -12.0)        # past the Boathouse, onto the back lawn
+const SAND_GATE := Vector3(43.6, 0, -12.6)      # the way down to the sand, between the Ice Cream Stall and the truck
+const BACK_ROW := -22.2                          # visitors cross the beach behind the stalls
+const VISITORS_MAX := 18
+const STALL_IDS := ["ice_cream_cart", "beach_bar", "surf_rental", "food_truck"]
+
+
+func _open_stalls() -> Array:
+	return STALL_IDS.filter(func(id): return has(id) and _stall_open(id))
+
+
+func _new_visitor() -> Actor:
+	var a := Actor.new()
+	a.game = game
+	game.extras.add_child(a)
+	a.position = STREET_IN + Vector3(randf_range(-0.3, 0.3), 0, 0)
+	a.setup_character(game.factory.pick_entry("customers", true))
+	a.speed = randf_range(1.6, 2.0)
+	return a
+
+
+func _spawn_visitors(delta: float, h: float, c: float) -> void:
+	if h < 9.0 or h > 18.5 or game.factory == null:
+		return
+	_t_visit -= delta * c
+	if _t_visit > 0.0:
+		return
+	_t_visit = randf_range(5.0, 9.0)
+	if _visitors.size() >= VISITORS_MAX:
+		return
+	var a := _new_visitor()
+	var v := {"a": a, "state": "to_stall", "spot": {}, "t": 0.0, "shopped": false, "hop": 0, "from_sand": false}
+	_visitors.append(v)
+	var stalls := _open_stalls()
+	if stalls.size() > 0 and randf() < 0.6:
+		v.stall = stalls.pick_random()   # shop first, straight off the lawn
+		a.walk([LAWN_IN])
+	else:
+		_go_to_spot(v, [LAWN_IN, SAND_GATE])
+
+
+## Walks a visitor to a fresh fun spot: via the given points, then along the back row.
+func _go_to_spot(v: Dictionary, via: Array) -> void:
+	v.spot = _pick_spot()
+	v.state = "to_spot"
+	v.hop = 1
+	var a: Actor = v.a
+	var pts: Array = via.duplicate()
+	var last: Vector3 = pts.back() if pts.size() > 0 else a.position
+	pts.append(Vector3(last.x, 0, BACK_ROW))
+	pts.append(Vector3(v.spot.pos.x, 0, BACK_ROW - 0.4))
+	pts.append(v.spot.pos)
+	a.set_pose("Idle")
+	a.walk(pts)
+
+
+## Called by the stall line when a visitor has bought: round the side of the stall, then down
+## to the sand (the food truck's customers go down through the gate).
+func _visitor_bought(a: Actor, id: String) -> void:
+	for v in _visitors:
+		if v.a != a:
+			continue
+		v.shopped = true
+		if id == "food_truck":
+			_go_to_spot(v, [SAND_GATE])
+			return
+		var p := _stall_pos(id)
+		var side := -1.0 if randf() < 0.5 else 1.0
+		var x: float = p.x + side * (STALL_HALF[id] + 0.4)
+		_go_to_spot(v, [Vector3(x, 0, p.z + 3.0), Vector3(x, 0, p.z - 0.5)])
+		return
+	a.walk(_exit_route({"id": id, "side": 1.0, "beach": true}))   # (not a visitor after all)
+
+
+## Somewhere fun on the sand, clear of the stalls, the tower, the pier and other visitors.
+func _pick_spot() -> Dictionary:
+	var acts := ["sunbathe", "sunbathe", "paddle", "paddle", "volley", "castle"]
+	for tries in 12:
+		var act: String = acts.pick_random()
+		var pos: Vector3
+		match act:
+			"sunbathe": pos = Vector3(randf_range(-30.0, 60.0), 0, randf_range(-21.6, -25.6))
+			"paddle": pos = Vector3(randf_range(-30.0, 60.0), 0, randf_range(-28.6, -29.6))
+			"volley":
+				var n := _visitors.filter(func(v): return v.spot.get("act", "") == "volley").size()
+				if n >= 4:
+					continue
+				pos = SeasideScenery.VOLLEY_EAST + Vector3([-1.6, 1.6][n % 2], 0, [-1.8, 1.8][(n / 2) % 2])
+			"castle":
+				pos = Vector3(randf_range(-28.0, 58.0), 0, randf_range(-25.0, -26.5))
+		if act != "volley" and not _spot_free(pos):
+			continue
+		return {"act": act, "pos": pos}
+	return {"act": "paddle", "pos": Vector3(randf_range(10.0, 50.0), 0, -29.0)}
+
+
+func _spot_free(pos: Vector3) -> bool:
+	if absf(pos.x - 4.0) < 3.0 and pos.z > -26.5:
+		return false   # the lifeguard tower
+	if absf(pos.x + 8.0) < 3.0:
+		return false   # the pier
+	if absf(pos.x - 26.0) < 4.0 and absf(pos.z + 24.6) < 2.0:
+		return false   # the sandcastle contest
+	var vc: Vector3 = SeasideScenery.VOLLEY_EAST
+	if absf(pos.x - vc.x) < 4.5 and absf(pos.z - vc.z) < 3.5:
+		return false   # the volleyball court
+	for v in _visitors:
+		if v.spot.has("pos") and v.spot.pos.distance_to(pos) < 2.4:
+			return false
+	return true
+
+
+func _tick_visitors(delta: float) -> void:
+	var h: float = game.hour()
+	for v in _visitors.duplicate():
+		var a = v.a
+		if not is_instance_valid(a):
+			_drop_visitor(v)
+			continue
+		if v.state == "shopping":
+			if not _shoppers.any(func(s): return s.a == a):
+				_go_to_spot(v, [a.position])   # (lost their place: off to the sand)
+			continue   # (the stall line moves them)
+		a.tick_move(delta)
+		match v.state:
+			"to_stall":
+				if a.is_walking():
+					continue
+				v.state = "shopping"
+				_new_shopper(v.stall, _stall_price(v.stall), a, v.from_sand)
+				if not _shoppers.any(func(s): return s.a == a):
+					# the line was full: straight down to the sand instead
+					_go_to_spot(v, [SAND_GATE] if not v.from_sand else [])
+			"to_spot":
+				if not a.is_walking():
+					_start_fun(v)
+			"fun":
+				v.t -= delta
+				if v.spot.act == "volley":
+					v.tb = v.get("tb", 0.0) - delta
+					if v.tb <= 0.0:
+						v.tb = randf_range(1.2, 2.4)
+						a.set_pose("Interact" if randf() < 0.6 else "Idle")
+				if v.t <= 0.0 or h > 20.0 or crowd() <= 0.0:
+					_end_fun(v)
+			"leaving":
+				if not a.is_walking():
+					_drop_visitor(v)
+					a.queue_free()
+
+
+func _stall_price(id: String) -> int:
+	match id:
+		"ice_cream_cart": return randi_range(4, 7)
+		"beach_bar": return randi_range(6, 10)
+		"food_truck": return randi_range(6, 9)
+	return 0
+
+
+func _start_fun(v: Dictionary) -> void:
+	var a: Actor = v.a
+	v.state = "fun"
+	v.t = randf_range(40.0, 80.0)
+	match v.spot.act:
+		"sunbathe":
+			var towel := Node3D.new()
+			var cols := [Color("e8453c"), Color("3a88d0"), Color("ffcf3a"), Color("2fa07a"), Color("ff8ab8")]
+			FoodHall.box(towel, Vector3(0.95, 0.03, 1.9), cols.pick_random(), Vector3(0, 0.03, 0.2))
+			FoodHall.box(towel, Vector3(0.95, 0.032, 0.12), Color("fbf6ea"), Vector3(0, 0.035, -0.5))
+			game.extras.add_child(towel)
+			towel.position = a.position
+			v.towel = towel
+			a.face_toward(a.position + Vector3(0, 0, -1))
+			a.set_pose("Sit_Floor_Idle")
+		"paddle":
+			a.face_toward(a.position + Vector3(randf_range(-0.5, 0.5), 0, -1))
+			a.set_pose("Idle")
+		"volley":
+			a.face_toward(SeasideScenery.VOLLEY_EAST)
+			a.set_pose("Idle")
+		"castle":
+			a.face_toward(a.position + Vector3(0, 0, -1))
+			a.set_pose("Sit_Floor_Idle")
+			var c := Node3D.new()
+			var sand := Color("e6c98e")
+			FoodHall.box(c, Vector3(0.7, 0.25, 0.7), sand, Vector3(0, 0.12, -0.75))
+			FoodHall.cyl(c, 0.14, 0.18, 0.4, sand, Vector3(-0.2, 0.42, -0.75), 8)
+			FoodHall.cyl(c, 0.1, 0.13, 0.3, sand, Vector3(0.22, 0.38, -0.7), 8)
+			FoodHall.cyl(c, 0.12, 0.09, 0.18, [Color("e8453c"), Color("3a88d0"), Color("ffcf3a")].pick_random(), Vector3(0.55, 0.09, -0.3), 8)
+			game.extras.add_child(c)
+			c.position = a.position
+			v.castle = c
+	if randf() < 0.4:
+		a.react("heart")
+
+
+func _end_fun(v: Dictionary) -> void:
+	var a: Actor = v.a
+	_drop_props(v)
+	a.set_pose("Idle")
+	if is_instance_valid(a.carried):
+		a.carried.queue_free()   # (the treat is finished)
+		a.carried = null
+	# half of those who haven't bought anything come back up for something; the rest go home
+	var stalls := _open_stalls()
+	if not v.shopped and stalls.size() > 0 and randf() < 0.5 and game.hour() < 19.5:
+		var id: String = stalls.pick_random()
+		v.stall = id
+		v.state = "to_stall"
+		v.from_sand = id != "food_truck"
+		var pts := [Vector3(a.position.x, 0, BACK_ROW)]
+		if id == "food_truck":
+			pts.append_array([Vector3(SAND_GATE.x, 0, BACK_ROW), SAND_GATE])
+		else:
+			pts.append(Vector3(_stall_pos(id).x, 0, BACK_ROW))
+		a.walk(pts)
+		return
+	v.state = "leaving"
+	if randf() < 0.5:
+		var dir := -1.0 if a.position.x < 15.0 else 1.0   # off along the beach
+		a.walk([Vector3(a.position.x, 0, BACK_ROW - 1.0), Vector3(dir * 80.0, 0, BACK_ROW - 1.0)])
+	else:   # back up to the street
+		a.walk([Vector3(a.position.x, 0, BACK_ROW), Vector3(SAND_GATE.x, 0, BACK_ROW), SAND_GATE, LAWN_IN, STREET_IN,
+			STREET_IN + Vector3(36.0, 0, 0.4)])
+
+
+func _drop_props(v: Dictionary) -> void:
+	for k in ["towel", "castle"]:
+		if is_instance_valid(v.get(k)):
+			v[k].queue_free()
+		v.erase(k)
+
+
+func _drop_visitor(v: Dictionary) -> void:
+	_drop_props(v)
+	_visitors.erase(v)

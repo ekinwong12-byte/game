@@ -1282,6 +1282,7 @@ ZH = {
     "Dining": "餐厅",
     "Beach": "海滩",
     "New dishes": "新菜品",
+    "+ snack $%d": "+ 小吃 $%d",
     # top buttons
     "Guestbook": "访客簿",
     "Achievements": "成就",

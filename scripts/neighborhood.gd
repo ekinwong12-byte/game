@@ -188,6 +188,8 @@ func _trees_everywhere() -> void:
 	# most spots have Sarawak palms and banana plants instead (scripts/sarawak.gd); a few big
 	# shade trees remain
 	var spots := [Vector3(-20, 0, 9.5), Vector3(40, 0, 24.5), Vector3(-35, 0, -12), Vector3(38, 0, -14)]
+	if game.seaside():
+		spots[3] = Vector3(55, 0, -11)   # (the Seaside Cafe's Ice Cream Stall stands on the sand behind the old spot)
 	for i in spots.size():
 		_tree(spots[i], i % 4 == 3)
 

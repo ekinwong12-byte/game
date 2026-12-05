@@ -3601,7 +3601,7 @@ func _open_area(id: String) -> void:
 	else:
 		# show off the new area
 		var at := {"sidewalk_cafe": Zones.CAFE, "east_wing": Zones.EAST_WING, "hawker": Zones.HAWKER,
-			"car_park": Extras.CAR_PARK, "bakery": extras.bakery_rect(), "kitchen_wing": Extras.WING}
+			"car_park": extras.car_park(), "bakery": extras.bakery_rect(), "kitchen_wing": Extras.WING}
 		if at.has(id):
 			var c: Vector2 = at[id].get_center()
 			camera._target_focus = Vector3(c.x, 0, c.y)
@@ -3629,6 +3629,8 @@ func _rebuild_camera_home() -> void:
 	camera.set_home(cx, 1.0 + (width - 24.0) / 40.0)
 	# far enough to reach every area that's built: the east plots, the hawker court, the back lot
 	var east_x := 61.0 if "hawker" in expansions else (38.0 if east else 12.0)
+	if seaside() and extras and (extras.has_exp("car_park") or extras.has("food_truck") or extras.has("ice_cream_cart")):
+		east_x = 61.0   # (the Beach Parking, food truck and stalls reach out along the east lawn)
 	var back := extras and (extras.has_exp("car_park") or extras.has_exp("kitchen_wing") or extras.has_exp("bakery"))
 	camera.pan_limit = Vector2(maxf(22.0, east_x - cx + 2.0), 22.0 if seaside() else (18.0 if back else 12.0))
 	if zones:

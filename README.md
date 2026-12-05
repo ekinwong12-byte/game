@@ -552,6 +552,15 @@ the price a day; the Second Restaurant has none.
     - Beachgoers walk up to the stalls, queue (up to three per stall), pay, and walk off with an
       ice cream cone, a coconut drink or a surfboard (surfers head into the water). Each sale is
       a real customer, so the stalls look busy on sunny days and quiet in the rain.
+    - Not everyone comes for the cafe: **beach visitors** walk down from the street past the
+      Boathouse. Most buy something first (at a stall or the Beach Food Truck, which sells
+      snacks to them as well as its daily round-town takings), then have fun on the sand:
+      sunbathing on a towel, paddling at the water's edge, beach volleyball on the east court or
+      building a sandcastle. Then some come back for a treat and the rest head home along the
+      beach or back to the street. More come on sunny days, none in the rain.
+    - The stalls stand in a row along the beach promenade (Beach Stall, Surf Stall, Ice Cream
+      Stall), with the Beach Food Truck and the Beach Parking on the east lawn, so nothing stands
+      in front of them.
     - **Sunset Happy Hour** (level 3, $900): from 17:30 to 19:30 a sunset rush brings 40% more
       guests and +15% tips (not in the rain); tiki torches light the promenade.
     - **Shade Umbrellas** (level 3, $700): big umbrellas over the open-air tables; guests out

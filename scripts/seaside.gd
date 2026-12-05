@@ -5,6 +5,7 @@ extends Node3D
 ## towels, loungers, a lifeguard tower, a wooden pier with a little hut, sailboats bobbing
 ## offshore, a lighthouse on the rocks, seagulls circling and waves washing up the sand.
 
+const VOLLEY_EAST := Vector3(50.0, 0, -23.6)
 const SHORE_Z := -28.0                  # the water's edge
 const SAND := Rect2(-90.0, -31.0, 180.0, 14.5)   # x, z, width, depth (from the back alley to the sea)
 const STRIPES := [Color("e8453c"), Color("3a88d0"), Color("ffcf3a"), Color("2fa07a"), Color("ff8ac0")]
@@ -44,13 +45,14 @@ func _build() -> void:
 		if absf(x + 8.0) < 4.0:
 			continue     # (the pier)
 		_umbrella(Vector3(x, 0, -23.8 + randf_range(-1.0, 1.0)), STRIPES[i % STRIPES.size()])
-	for x in [-46.0, -20.0, 14.0, 36.0]:
+	for x in [-46.0, -20.0, 8.6, 52.0]:   # (clear of the beach stalls)
 		_lounger(Vector3(x, 0, -20.6), randf_range(-0.2, 0.2))
 		_lounger(Vector3(x + 2.0, 0, -20.6), randf_range(-0.2, 0.2))
 	_lifeguard_tower(Vector3(4.0, 0, -23.5))
 	_pier(Vector3(-8.0, 0, SHORE_Z + 2.0), 30.0)
 	_lighthouse(Vector3(52.0, 0, -46.0))
 	_volleyball(Vector3(-32.0, 0, -22.0))
+	_volleyball(Vector3(VOLLEY_EAST.x, 0, VOLLEY_EAST.z))   # (a second court east of the stalls: beachgoers play here)
 	_sandcastle(Vector3(22.0, 0, -25.5))
 	_surfboards(Vector3(10.0, 0, -18.8))
 	for p in [Vector3(-64, 0, -19), Vector3(-26, 0, -18.5), Vector3(-1, 0, -18.2), Vector3(34, 0, -18.4),

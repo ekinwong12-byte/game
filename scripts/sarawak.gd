@@ -22,6 +22,8 @@ static func build(nb: Node3D, with_longhouse := true) -> void:
 		longhouse(nb, Vector3(2, 0, -25.5), 44.0)   # (the Seaside Cafe has the beach there instead)
 	for p in [Vector3(-16, 0, -7), Vector3(-29, 0, 4), Vector3(13, 0, -15), Vector3(31, 0, -9), Vector3(-40, 0, 6),
 			Vector3(42, 0, 8), Vector3(-8, 0, 24.5), Vector3(16, 0, 24.5), Vector3(29, 0, 2.5), Vector3(-14, 0, -15.5)]:
+		if not with_longhouse and p == Vector3(31, 0, -9):
+			continue   # (the Seaside Cafe: it would stand in front of the Surf and Ice Cream Stalls)
 		palm(nb, p)
 	for p in [Vector3(-21, 0, -1), Vector3(-30, 0, -8), Vector3(19.5, 0, -14), Vector3(-26, 0, 11.5), Vector3(33.5, 0, 4.5)]:
 		banana(nb, p)
