@@ -27,6 +27,8 @@ var _surfers: Array = []     # {"node", "phase", "x0"}
 var _t := 0.0
 var _stall_people := {}       # "stall_<id>_vendor/guest" -> the stall's vendor and beachgoer
 var _t_people := 0.0
+var _t_surf := 10.0
+var _shoppers: Array = []     # beachgoers at the stalls: {"a", "id", "state", "t", "slot", "pay", "beach"}
 var today_beach := 0         # ice cream and beach bar takings today (for the summary)
 
 
@@ -91,6 +93,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	_animate_surfers()
+	_tick_shoppers(delta)
 	_t_people -= delta
 	if _t_people <= 0.0:
 		_t_people = 1.0
@@ -104,16 +107,23 @@ func _process(delta: float) -> void:
 	var c := crowd()
 	if c <= 0.0:
 		return
+	# a beachgoer heads for a stall each time it makes a sale (the takings arrive when they buy)
 	if has("ice_cream_cart"):
 		_t_cart -= delta * c
 		if _t_cart <= 0.0:
 			_t_cart = randf_range(14.0, 22.0)
-			_earn(randi_range(4, 7), CART_POS + Vector3(0, 4.9, 1.0), tr("+ ice cream $%d"), Color("ffd3e8"))
+			_new_shopper("ice_cream_cart", randi_range(4, 7))
 	if has("beach_bar") and h >= 11.0:
 		_t_bar -= delta * c * (2.0 if h >= SUNSET_FROM and h < SUNSET_TO else 1.0)
 		if _t_bar <= 0.0:
 			_t_bar = randf_range(12.0, 18.0)
-			_earn(randi_range(6, 10), BAR_POS + Vector3(0, 4.9, 1.0), tr("+ drinks $%d"), Color("c9f2ff"))
+			_new_shopper("beach_bar", randi_range(6, 10))
+	if has("surf_rental") and h < 19.0:
+		# surfers come for a board (the rentals are paid at closing); more on windy days
+		_t_surf -= delta * c * float(SURF.get(game.weather.weather, 1.0))
+		if _t_surf <= 0.0:
+			_t_surf = randf_range(24.0, 36.0)
+			_new_shopper("surf_rental", 0)
 
 
 ## At closing: the surf hut hands over the day's rentals.
@@ -195,18 +205,18 @@ func _sign(root: Node3D, text: String, pos: Vector3, col: Color) -> void:
 ## Stall (Ice-Cream Cart), the Beach Stall (Beach Bar) and the Surf Stall (Surfboard Rental).
 ## Each has a vendor behind the counter and a beachgoer at the counter while it is open.
 func _cart(b: Node3D) -> Array:
-	return _stall(b, "ice_cream_cart", CART_POS, Vector3(-1.2, 0.16, 1.45))
+	return _stall(b, "ice_cream_cart", CART_POS)
 
 
 func _bar(b: Node3D) -> Array:
-	return _stall(b, "beach_bar", BAR_POS, Vector3(-0.25, 0.0, 1.75))
+	return _stall(b, "beach_bar", BAR_POS)
 
 
 func _surf_hut(b: Node3D) -> Array:
-	return _stall(b, "surf_rental", SURF_POS, Vector3(-1.1, 0.0, 1.7))
+	return _stall(b, "surf_rental", SURF_POS)
 
 
-func _stall(b: Node3D, id: String, pos: Vector3, guest_at: Vector3) -> Array:
+func _stall(b: Node3D, id: String, pos: Vector3) -> Array:
 	var r := _root(b, pos)
 	match id:
 		"ice_cream_cart": BeachStalls.ice_cream(r)
@@ -223,7 +233,7 @@ func _stall(b: Node3D, id: String, pos: Vector3, guest_at: Vector3) -> Array:
 	light.position = Vector3(0, 2.2, 0.6)
 	game._glows.append({"light": light, "max": 1.2})
 	var out: Array = [r]
-	for who in [["vendor", "waitstaff", Vector3(0.2, 0.16, -0.45), 0.0], ["guest", "customers", guest_at, PI]]:
+	for who in [["vendor", "waitstaff", Vector3(0.2, 0.16, -0.45), 0.0]]:
 		var key := "stall_%s_%s" % [id, who[0]]
 		var at: Vector3 = who[2]
 		game.extras._person(key, who[1], r.global_position + at * STALL_SCALE, who[3])
@@ -236,21 +246,16 @@ func _stall(b: Node3D, id: String, pos: Vector3, guest_at: Vector3) -> Array:
 	return out
 
 
-## Vendors work from 9:00 to 22:00; a beachgoer waits at each counter while the stall is selling
-## (not in the rain, and the Beach Stall opens at 11:00).
+## Vendors work from 9:00 to 22:00.
 func _update_stall_people() -> void:
 	if game == null or game.weather == null:
 		return
 	var h: float = game.hour()
-	var c := crowd()
 	for key in _stall_people:
 		var a = _stall_people[key]
 		if not is_instance_valid(a):
 			continue
-		var open := h >= 9.0 and h <= 21.5
-		if key.ends_with("_guest"):
-			open = open and c > 0.0 and (h >= 11.0 or not key.begins_with("stall_beach_bar"))
-		a.visible = open
+		a.visible = h >= 9.0 and h <= 21.5
 
 
 ## Surfers riding the waves offshore (they bob along a little wave each).
@@ -385,3 +390,129 @@ func _cabanas(b: Node3D) -> Node3D:
 		_m(c, Sarawak._cyl(0.06, 0.04, 0.16, 8), Color("ffcf3a"), Vector3(0.08, 0.58, 1.04))
 	_sign(r, tr("VIP Cabanas"), Vector3(-13.6, 3.6, -20.4), Color("ffe6a8"))
 	return r
+
+
+# ------------------------------------------------------------------ beachgoers at the stalls
+## Each stall serves from a spot at the front of its counter, with a short line behind it.
+const SERVICE := {"ice_cream_cart": Vector3(-0.4, 0, 1.95), "beach_bar": Vector3(-0.35, 0, 2.05), "surf_rental": Vector3(-0.45, 0, 1.95)}
+const QUEUE_LEN := 3
+const SHOPPERS_MAX := 9
+const STALL_HALF := {"ice_cream_cart": 3.0, "beach_bar": 3.9, "surf_rental": 3.4}
+
+
+func _stall_pos(id: String) -> Vector3:
+	var b := _beach()
+	var local: Vector3 = {"ice_cream_cart": CART_POS, "beach_bar": BAR_POS, "surf_rental": SURF_POS}[id]
+	return b.global_transform * local if b else local
+
+
+func _slot_pos(id: String, k: int) -> Vector3:
+	return _stall_pos(id) + SERVICE[id] + Vector3(0.15 * (k % 2), 0, 0.8 * k)
+
+
+func _line(id: String) -> Array:
+	return _shoppers.filter(func(s): return s.id == id and s.state != "leaving")
+
+
+## A beachgoer walks over (from the sand, round the side of the stall, or along the promenade),
+## joins the line, buys and strolls off with an ice cream, a coconut or a surfboard. If the
+## line is full the sale still happens (somebody quick), so the stall earns the same.
+func _new_shopper(id: String, pay: int) -> void:
+	var line := _line(id)
+	var built: bool = is_instance_valid(_stall_people.get("stall_%s_vendor" % id))
+	if not built or line.size() >= QUEUE_LEN or _shoppers.size() >= SHOPPERS_MAX or game.factory == null:
+		_pay(id, pay)
+		return
+	var p := _stall_pos(id)
+	var side := -1.0 if randf() < 0.5 else 1.0
+	var from_beach := randf() < 0.5
+	var start: Vector3
+	var route: Array = []
+	if from_beach:
+		start = Vector3(p.x + randf_range(-9.0, 9.0), 0, p.z - randf_range(3.5, 6.5))
+		route = [Vector3(p.x + side * STALL_HALF[id], 0, p.z - 0.5), Vector3(p.x + side * (STALL_HALF[id] - 0.6), 0, p.z + 3.3)]
+	else:
+		start = Vector3(p.x + side * randf_range(11.0, 17.0), 0, p.z + randf_range(3.6, 4.4))
+	var slot := line.size()
+	route.append(_slot_pos(id, slot))
+	var a := Actor.new()
+	a.game = game
+	game.extras.add_child(a)
+	a.position = start
+	a.setup_character(game.factory.pick_entry("customers", true))
+	a.speed = randf_range(1.5, 1.9)
+	a.walk(route)
+	_shoppers.append({"a": a, "id": id, "state": "to_queue", "t": 0.0, "slot": slot, "pay": pay, "beach": from_beach, "side": side})
+
+
+func _tick_shoppers(delta: float) -> void:
+	for s in _shoppers.duplicate():
+		var a = s.a
+		if not is_instance_valid(a):
+			_shoppers.erase(s)
+			continue
+		a.tick_move(delta)
+		var id: String = s.id
+		match s.state:
+			"to_queue", "waiting":
+				var k := _line(id).find(s)
+				if k != s.slot:   # the line moved up
+					s.slot = k
+					a.walk([_slot_pos(id, k)])
+				if a.is_walking():
+					continue
+				s.state = "waiting"
+				a.face_toward(_stall_pos(id) + Vector3(SERVICE[id].x, 0, 0))
+				if k == 0:
+					s.state = "buying"
+					s.t = randf_range(2.5, 4.0)
+			"buying":
+				s.t -= delta
+				if s.t <= 0.0:
+					_pay(id, s.pay)
+					a.carry(_treat(id))
+					if id == "surf_rental":
+						a.carried.position = Vector3(0.42, 0.15, 0.0)
+					if randf() < 0.5:
+						a.react("heart")
+					s.state = "leaving"
+					a.walk(_exit_route(s))
+			"leaving":
+				if not a.is_walking():
+					_shoppers.erase(s)
+					a.queue_free()
+
+
+## Surfers carry their board down to the water; everyone else wanders back onto the sand or
+## off along the promenade.
+func _exit_route(s: Dictionary) -> Array:
+	var id: String = s.id
+	var p := _stall_pos(id)
+	var side: float = -s.side if randf() < 0.5 else s.side
+	if id == "surf_rental" or s.beach:
+		var to_sand := Vector3(p.x + side * STALL_HALF[id], 0, p.z - 0.5)
+		var end := Vector3(p.x + side * randf_range(3.0, 9.0), 0, p.z - (randf_range(7.5, 9.0) if id == "surf_rental" else randf_range(3.5, 6.0)))
+		return [Vector3(p.x + side * (STALL_HALF[id] - 0.6), 0, p.z + 3.0), to_sand, end]
+	return [Vector3(p.x + side * 2.0, 0, p.z + 3.9), Vector3(p.x + side * randf_range(12.0, 17.0), 0, p.z + 4.0)]
+
+
+func _pay(id: String, amount: int) -> void:
+	var at := _stall_pos(id) + Vector3(0, 4.9, 1.0)
+	match id:
+		"ice_cream_cart": _earn(amount, at, tr("+ ice cream $%d"), Color("ffd3e8"))
+		"beach_bar": _earn(amount, at, tr("+ drinks $%d"), Color("c9f2ff"))
+
+
+## What they walk away with: a cone, a coconut with a straw, or a surfboard under the arm.
+func _treat(id: String) -> Node3D:
+	var n := Node3D.new()
+	match id:
+		"ice_cream_cart":
+			FoodHall.cyl(n, 0.07, 0.015, 0.2, Color("e0a050"), Vector3(0, -0.08, 0), 8, Vector3(PI, 0, 0))
+			FoodHall.ball(n, 0.08, [Color("ffa6c8"), Color("fff0a8"), Color("b8e8b0"), Color("8a5a35")].pick_random(), Vector3(0, 0.05, 0), Vector3.ONE, 8)
+		"beach_bar":
+			BeachStalls.coconut(n, Vector3.ZERO)
+		"surf_rental":
+			var c: Color = [Color("3a9ad0"), Color("ffa23a"), Color("6fd0d0"), Color("ff8ab8")].pick_random()
+			BeachStalls.surfboard(n, Vector3(0, -0.2, 0), c, Color("fbf6ea"), 0.15, 1.7)
+	return n

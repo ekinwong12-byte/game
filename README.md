@@ -538,10 +538,12 @@ the price a day; the Second Restaurant has none.
       sign, an arrow signpost, a rack of boards, sunglasses, wax and drinks, a lifebuoy on the
       counter, and surfers riding the waves. Pays out at closing, twice as much on windy days,
       nothing in a storm.
-    - Each stall has a vendor behind the counter and a beachgoer at the counter while it is
-      selling, string lights and lanterns that glow at night. They are built by
+    - Each stall has a vendor behind the counter (9:00 to 21:30) and string lights and lanterns that glow at night. They are built by
       `scripts/beach_stalls.gd` (art from `tools/make_beach_stall_art.py` in `assets/beachstalls`)
       and merged into a few meshes each.
+    - Beachgoers walk up to the stalls, queue (up to three per stall), pay, and walk off with an
+      ice cream cone, a coconut drink or a surfboard (surfers head into the water). Each sale is
+      a real customer, so the stalls look busy on sunny days and quiet in the rain.
     - **Sunset Happy Hour** (level 3, $900): from 17:30 to 19:30 a sunset rush brings 40% more
       guests and +15% tips (not in the rain); tiki torches light the promenade.
     - **Shade Umbrellas** (level 3, $700): big umbrellas over the open-air tables; guests out
