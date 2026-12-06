@@ -1,0 +1,58 @@
+class_name EngineVoice
+extends AudioStreamPlayer
+## Streams one car's Motor through an AudioStreamGenerator. The far-lane opponent is quieter,
+## low-passed (2.6 kHz) and panned, like the browser version.
+
+const RATE := 22050.0
+
+var motor: Motor
+var level := 0.5
+var far := false
+var _pb: AudioStreamGeneratorPlayback
+var _lp := 0.0
+var _lp_k := 1.0
+var _fade := 1.0
+var _fade_to := 1.0
+
+
+func setup(car: Dictionary, lvl: float, is_far: bool) -> void:
+	motor = Motor.new(RATE, car.engineProfile, car.voice)
+	level = lvl
+	far = is_far
+	_lp_k = 1.0 - exp(-TAU * 2600.0 / RATE) if far else 1.0
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = RATE
+	gen.buffer_length = 0.12
+	stream = gen
+	play()
+	_pb = get_stream_playback() as AudioStreamGeneratorPlayback
+
+
+func feed(state: Dictionary) -> void:
+	if motor:
+		motor.update(state)
+
+
+func event(kind: String) -> void:
+	if motor:
+		motor.event(kind)
+
+
+func fade(to: float) -> void:
+	_fade_to = to
+
+
+func _process(_delta: float) -> void:
+	if _pb == null or motor == null:
+		return
+	var master: float = 0.0 if KM.settings.muted else float(KM.settings.volume)
+	var gain := level * master * master
+	var pan_l := 0.8 if far else 1.0
+	var pan_r := 1.0 if far else 1.0
+	var n := _pb.get_frames_available()
+	for i in n:
+		_fade += (_fade_to - _fade) * 0.0005
+		var s := motor.sample()
+		_lp += _lp_k * (s - _lp)
+		var o := _lp * gain * _fade
+		_pb.push_frame(Vector2(o * pan_l, o * pan_r))
