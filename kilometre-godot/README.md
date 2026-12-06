@@ -4,7 +4,7 @@ A GDScript port of the browser game. It is a 1,000 m side-view drag race with 95
 
 ## Open it
 
-1. Unzip, then in **Godot 4.2 or newer** choose **Import**, select this folder's `project.godot`, and **Import & Edit**.
+1. Unzip, then in **Godot 4.7** (4.2 or newer works) choose **Import**, select this folder's `project.godot`, and **Import & Edit**.
 2. The first open imports the 190 car textures, which takes a few seconds.
 3. Press **F5** (Run Project).
 

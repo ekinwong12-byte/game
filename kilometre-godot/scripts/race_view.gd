@@ -39,6 +39,7 @@ var head: PanelContainer
 var standings: PanelContainer
 var rows: Array = []          # each: {pos, name, who, build, spd, gap}
 var status_head: Label
+var header_build: Label
 var rail: Control
 var track: TrackView
 var countdown: Label
@@ -74,17 +75,18 @@ var pause_veil: Label
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 	resized.connect(_layout)
-	_layout()
+	get_viewport().size_changed.connect(_layout)
+	_layout.call_deferred()
 
 
 # ================================================================ UI construction
 func _build_ui() -> void:
 	var bg := ColorRect.new()
 	bg.color = UI.BG
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
 	head = PanelContainer.new()
@@ -114,6 +116,7 @@ func _build_ui() -> void:
 	var hdr := _row_box(true)
 	sv.add_child(hdr.box)
 	status_head = hdr.gap
+	header_build = hdr.build
 	for i in 2:
 		var r := _row_box(false)
 		sv.add_child(r.box)
@@ -254,6 +257,10 @@ func _row_box(header: bool) -> Dictionary:
 
 
 func _layout() -> void:
+	# fill the window even if the parent has not sized us yet
+	var vp := get_viewport_rect().size
+	if size.x < 10.0 or size.y < 10.0:
+		size = vp
 	var W := size.x
 	var H := size.y
 	var m := 10.0
@@ -262,6 +269,7 @@ func _layout() -> void:
 	var narrow := W < 1000.0
 	for r in rows:
 		r.build.visible = not narrow     # collapse build details first on narrow screens
+	header_build.visible = not narrow
 	var scene_top := 188.0
 	var cluster_h := clampf(H * 0.37, 230.0, 300.0)
 	var scene_h := H - scene_top - cluster_h - 2 * m
