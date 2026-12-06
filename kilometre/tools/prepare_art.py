@@ -13,7 +13,14 @@ lines for the stripe, and the factory paint colour.
   paint  grey = paint luminance relative to the median panel (128 = median), alpha = paint mask
   wheel  circular tyre+rim crops, rotated at runtime about their own centre
 
-Usage: python3 tools/prepare_art.py <cards dir> <out dir> [--sheet qa.png]
+Two sources are supported:
+  *.png  green-screen renders (assets/green/<id>.png): the exact #00FF00 key is removed, a narrow
+         green-excess tolerance cleans and despills only the pixels touching the key, so green paint,
+         tinted glass, mirrors, antennas and tyre outlines survive. Also writes art/full/<id>.webp,
+         the whole transparent sprite, for the garage list.
+  *.webp photographed garage cards (cars/<id>.webp): GrabCut cutout (legacy path).
+
+Usage: python3 tools/prepare_art.py <source dir> <out dir> [--only id,id] [--sheet qa.png]
 Requires: numpy, pillow, opencv-python-headless.
 """
 import json, os, sys, glob
@@ -207,6 +214,151 @@ def rear_deck(m, wheels):
     col = np.where(m[:, x])[0]
     return (float(x), float(col.min()) if len(col) else float(ry - rr * 2))
 
+def key_green(path):
+    """Exact-#00FF00 chroma key with a narrow, edge-only cleanup. Returns (rgb, alpha 0..1)."""
+    rgb = np.array(Image.open(path).convert('RGB')).astype(np.int16)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    exact = (r == 0) & (g == 255) & (b == 0)
+    alpha = (~exact).astype(np.float32)
+    # pixels within 2 px of the key: anti-aliased fringe. Only these get a tolerance.
+    ring = cv2.dilate(exact.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & ~exact
+    mx = np.maximum(r, b)
+    excess = (g - mx).astype(np.float32)
+    # a fringe pixel is a blend of the car colour and pure green: estimate its green share
+    share = np.clip((excess - 28) / (255 - mx + 1e-3), 0, 1)
+    fringe = ring & (excess > 28)
+    alpha[fringe] = 1 - share[fringe]
+    alpha[fringe & (alpha < 0.12)] = 0
+    # despill: remove the green cast left on fringe pixels
+    out = rgb.copy()
+    gg = out[..., 1]; gg[fringe] = np.minimum(gg[fringe], mx[fringe] + 6)
+    # Glass: tinted windows show the green backdrop through them (bright, strongly green pixels such as
+    # (14,172,12)). Un-mix them as semi-transparent glass over #00FF00. Green paint stays solid: even lime
+    # or British-racing-green bodies are far less green-dominant / bright than green seen through glass.
+    glass = (excess > 90) & (g > 125) & ~exact
+    # pale backdrop through light glass: green-dominant over a neutral (r ~ b) base. Green paint is never
+    # neutral underneath (lime has r >> b), so it does not match.
+    glass |= (excess > 40) & (np.abs(r - b) < 35) & (g > 140) & ~exact
+    glass |= cv2.dilate(glass.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool) & (excess > 45) & ~exact
+    t = np.clip(excess / 255.0, 0, 1)                  # share of green coming through
+    ga = np.clip(1 - t, 0.22, 1)                       # keep a visible tint
+    for c, k in ((0, 0), (1, 255), (2, 0)):
+        ch = out[..., c].astype(np.float32)
+        ch[glass] = (ch[glass] - (1 - ga[glass]) * k) / ga[glass]
+        out[..., c] = np.clip(ch, 0, 255).astype(np.int16)
+    mxo, mno = np.maximum(out[..., 0], out[..., 2]), np.minimum(out[..., 0], out[..., 2])
+    out[..., 1][glass] = np.clip(out[..., 1][glass], mno[glass], mxo[glass] + 10)   # neutral tint, no magenta
+    alpha[glass] = np.minimum(alpha[glass], ga[glass])
+    # isolated specks of fringe colour left inside the key (no solid neighbour) go too
+    solid = (alpha > 0.99).astype(np.uint8)
+    near_solid = cv2.dilate(solid, np.ones((3, 3), np.uint8)).astype(bool)
+    alpha[(alpha < 0.99) & ~near_solid & ~glass] = 0
+    # final despill: pure-green spill within 4 px of a cutout (mirror gaps, window seals). Painted green
+    # (lime, racing green) never passes the ratio test, so it is untouched.
+    ro, go, bo = out[..., 0], out[..., 1], out[..., 2]
+    mo = np.maximum(ro, bo)
+    near_cut = cv2.dilate((alpha < 0.5).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool)
+    spill = near_cut & (alpha > 0) & (go - mo > 40) & (go > 1.6 * mo + 10)
+    go[spill] = mo[spill] + 8
+    return np.clip(out, 0, 255).astype(np.uint8), alpha
+
+def bleed_fill(rgb, a):
+    """Give transparent pixels the colour of their opaque neighbours. Lossy WebP subsamples chroma, so a
+    #00FF00 value hidden under alpha 0 would otherwise bleed green into the cut-out edge."""
+    w = a.astype(np.float32)
+    acc = rgb.astype(np.float32) * w[..., None]
+    out = rgb.astype(np.float32).copy()
+    hole = w < 0.999
+    for k in (5, 11, 25, 61):
+        sw = cv2.blur(w, (k, k))
+        sc = cv2.blur(acc, (k, k))
+        fill = hole & (sw > 1e-3)
+        out[fill] = sc[fill] / sw[fill][:, None]
+        hole &= ~fill
+    out[hole] = 96
+    # keep real (partly transparent) glass colour, only replace the fully keyed pixels
+    keep = w > 0
+    out[keep] = rgb[keep]
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+def wheels_keyed(rgb, m):
+    """Hough wheels on the keyed sprite, then seat both tyres on the lowest opaque rows (the track)."""
+    h, w = m.shape
+    flat = rgb.copy(); flat[~m] = (128, 128, 128)
+    wheels, hough = find_wheels(flat, m, h)
+    out = []
+    for cx, cy, r in wheels:
+        x0, x1 = int(max(0, cx - r * 0.5)), int(min(w, cx + r * 0.5))
+        rows = np.where(m[:, x0:x1].any(axis=1))[0]
+        bottom = float(rows.max() + 1) if len(rows) else cy + r
+        out.append((cx, bottom - r, r))
+    # a common floor for both tyres
+    floor = max(c[1] + c[2] for c in out)
+    return [(cx, floor - r, r) for cx, cy, r in out], hough
+
+def process_keyed(path, out_dir):
+    cid = os.path.splitext(os.path.basename(path))[0]
+    rgb, a = key_green(path)
+    m = a > 0.5
+    ys, xs = np.where(a > 0)
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()) + 1, int(ys.min()), int(ys.max()) + 1
+    wheels, hough = wheels_keyed(rgb, m)
+    # Inside the wheels there is no paint: backdrop seen (in shadow) between spokes is dark green.
+    # Key it out there with a wider tolerance and despill the rest of the rim.
+    hh, ww = m.shape; yy0, xx0 = np.mgrid[0:hh, 0:ww]
+    disc = np.zeros((hh, ww), bool)
+    for cx, cy, r in wheels: disc |= (xx0 - cx) ** 2 + (yy0 - cy) ** 2 <= (r * 0.97) ** 2
+    ri, gi, bi = (rgb[..., k].astype(np.int16) for k in range(3)); mxi = np.maximum(ri, bi)
+    through = disc & (gi - mxi > 14) & (gi > mxi * 1.5 + 4)
+    a = a.copy(); a[through] = 0
+    rgb = rgb.copy(); g2 = rgb[..., 1].astype(np.int16); g2[disc] = np.minimum(g2[disc], mxi[disc] + 6); rgb[..., 1] = g2.astype(np.uint8)
+    m = a > 0.5
+    rgb = bleed_fill(rgb, a)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    shade, palpha, paint_hex, paint_L, belt_y, chroma = paint_layer(rgb, lab, m.astype(np.uint8), wheels)
+    palpha = (palpha.astype(np.float32) * a).astype(np.uint8)
+    h, w = m.shape
+    os.makedirs(os.path.join(out_dir, 'full'), exist_ok=True)
+    full = np.dstack([rgb, (a * 255).astype(np.uint8)])[y0:y1, x0:x1]
+    Image.fromarray(full, 'RGBA').save(os.path.join(out_dir, 'full', cid + '.webp'), 'WEBP', quality=92, alpha_quality=100, method=6)
+    body = np.dstack([rgb, (a * 255).astype(np.uint8)])
+    yy, xx = np.mgrid[0:h, 0:w]
+    r_out = max(c[2] for c in wheels) * 1.04
+    d = int(np.ceil(r_out * 2)) + 2
+    crops = []
+    for cx, cy, r in wheels:
+        crop = np.zeros((d, d, 4), np.uint8)
+        gy, gx = np.mgrid[0:d, 0:d]
+        sx = np.clip((gx - d / 2 + cx).round().astype(int), 0, w - 1)
+        sy = np.clip((gy - d / 2 + cy).round().astype(int), 0, h - 1)
+        crop[..., :3] = rgb[sy, sx]
+        dist = np.hypot(gx + 0.5 - d / 2, gy + 0.5 - d / 2)
+        crop[..., 3] = (np.clip(r * 1.02 - dist + 0.5, 0, 1) * a[sy, sx] * 255).astype(np.uint8)
+        crops.append(crop)
+        # behind the spinning layer: a dark hub disc (shows between spokes, like the real wheel's shadowed barrel)
+        well = (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.98) ** 2
+        body[well] = (16, 18, 20, 255)
+    # extend the box to include the wheel crops (they may poke a pixel past the sprite)
+    body = body[y0:y1, x0:x1]
+    paint = np.dstack([shade, shade, shade, palpha])[y0:y1, x0:x1]
+    bw, bh = x1 - x0, y1 - y0
+    H = max(bh, d)
+    atlas = np.zeros((H, bw * 2 + d * 2, 4), np.uint8)
+    atlas[:bh, :bw] = body; atlas[:bh, bw:bw * 2] = paint
+    atlas[:d, bw * 2:bw * 2 + d] = crops[0]; atlas[:d, bw * 2 + d:] = crops[1]
+    Image.fromarray(atlas, 'RGBA').save(os.path.join(out_dir, cid + '.webp'), 'WEBP', quality=92, alpha_quality=100, method=6)
+    deck = rear_deck(m.astype(np.uint8), wheels)
+    rel = lambda x, y: [round(x - x0, 1), round(y - y0, 1)]
+    return cid, {
+        'w': bw, 'h': bh, 'wheelSize': d,
+        'wheels': [rel(cx, cy) + [round(r, 1)] for cx, cy, r in wheels],
+        'floor': round(max(c[1] + c[2] for c in wheels) - y0, 1),
+        'deck': rel(*deck), 'belt': round(belt_y - y0, 1),
+        'paint': paint_hex, 'paintL': round(paint_L, 1), 'lab': [round(float(v), 1) for v in lab_med], 'chroma': round(chroma, 1),
+        'paintCover': round(float((paint[..., 3] > 127).sum()) / max(1, (body[..., 3] > 127).sum()), 3),
+        'hough': bool(hough), 'source': 'green'
+    }
+
 def process(path, out_dir):
     cid = os.path.splitext(os.path.basename(path))[0]
     rgb = np.array(Image.open(path).convert('RGB'))
@@ -298,9 +450,10 @@ if __name__ == '__main__':
     mpath = os.path.join(out, 'manifest.json')
     only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
     manifest = json.load(open(mpath)) if only and os.path.exists(mpath) else {}
-    for p in sorted(glob.glob(os.path.join(src, '*.webp'))):
-        if only and os.path.basename(p)[:-5] not in only: continue
-        cid, info = process(p, out); manifest[cid] = info
+    srcs = sorted(glob.glob(os.path.join(src, '*.png'))) or sorted(glob.glob(os.path.join(src, '*.webp')))
+    for p in srcs:
+        if only and os.path.splitext(os.path.basename(p))[0] not in only: continue
+        cid, info = (process_keyed if p.endswith('.png') else process)(p, out); manifest[cid] = info
         if not info['hough']: print('wheel fallback:', cid)
     with open(os.path.join(out, 'manifest.json'), 'w') as f: json.dump(manifest, f, separators=(',', ':'))
     with open(os.path.join(out, 'manifest.js'), 'w') as f: f.write('window.KM_ART=' + json.dumps(manifest, separators=(',', ':')) + ';\n')

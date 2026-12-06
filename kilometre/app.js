@@ -5,7 +5,6 @@
   const byId = Object.fromEntries(CARS.map(c => [c.id, c]));
   const $ = id => document.getElementById(id);
   const SVGNS = 'http://www.w3.org/2000/svg';
-  const ORANGE = '#ff743b', MINT = '#8ce4d0';
   const fmtInt = n => Math.round(n).toLocaleString('en-US');
   const fmt = (n, d) => n == null || !isFinite(n) ? '—' : n.toFixed(d);
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -37,46 +36,49 @@
   const saveSettings = () => storage.setItem(SETTINGS, JSON.stringify(settings));
 
   /* =========================================================
-     Car artwork: layered sprites (sprite.js) built from cars/ photos
+     Car artwork: layered sprites (sprite.js) keyed from the green-screen renders in assets/green/
      ========================================================= */
   const SP = window.KMSprite;
   const lookOf = (car, look) => Object.assign({}, look, { paint: look.paint || null });
 
   /* =========================================================
-     Dials (geometry from the HUD prototype)
+     Analog dials: white face, black markings, red redline and needle, digital readout
      ========================================================= */
-  function makeDial(el, { max, step, label, color, redStart }) {
-    const pt = (a, r) => { const t = a * Math.PI / 180; return [120 + Math.cos(t) * r, 101 + Math.sin(t) * r]; };
+  let dialSeq = 0;
+  function analog(el, o) {
+    const id = 'dg' + (++dialSeq), A0 = 135, SW = 270;
+    const clamp = v => Math.min(o.max, Math.max(o.min, v));
+    const ang = v => A0 + SW * (clamp(v) - o.min) / (o.max - o.min);
+    const pt = (a, r) => { const t = a * Math.PI / 180; return [100 + Math.cos(t) * r, 100 + Math.sin(t) * r]; };
     const P = (a, r) => pt(a, r).map(n => n.toFixed(2)).join(' ');
-    const ang = v => 155 + 230 * Math.min(max, Math.max(0, v)) / max;
-    const arc = (s, e, r) => 'M' + P(ang(s), r) + ' A' + r + ' ' + r + ' 0 ' + (ang(e) - ang(s) > 180 ? 1 : 0) + ' 1 ' + P(ang(e), r);
-    let marks = '';
-    for (let n = 0; n <= max * 5 / step; n++) {
-      const v = n * step / 5, major = n % 5 === 0;
-      marks += `<path d="M${P(ang(v), major ? 70 : 76)} L${P(ang(v), 81)}" stroke="${v >= redStart ? ORANGE : '#82938e'}" stroke-width="${major ? 2 : 1}"/>`;
-      if (major) { const [x, y] = pt(ang(v), 58); marks += `<text x="${x.toFixed(1)}" y="${(y + 3).toFixed(1)}">${v}</text>`; }
+    const arc = (a0, a1, r) => `M${P(a0, r)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${P(a1, r)}`;
+    let ticks = '', nums = '';
+    const n = Math.round((o.max - o.min) / o.minor);
+    for (let i = 0; i <= n; i++) {
+      const v = o.min + i * o.minor, q = (v - o.min) / o.major, major = Math.abs(q - Math.round(q)) < 1e-6;
+      const red = o.red != null && v >= o.red - 1e-9;
+      ticks += `<path d="M${P(ang(v), major ? (o.mini ? 66 : 69) : 76)}L${P(ang(v), 83)}" stroke="${red ? '#d6161d' : '#14171b'}" stroke-width="${major ? (o.mini ? 5 : 3.2) : 1.4}"/>`;
+      if (major && !o.mini) { const [x, y] = pt(ang(v), o.small ? 52 : 56); nums += `<text x="${x.toFixed(1)}" y="${(y + 7).toFixed(1)}" fill="${red ? '#c8141b' : '#111'}">${o.fmt ? o.fmt(v) : v}</text>`; }
     }
-    el.innerHTML = `<svg viewBox="0 0 240 153" role="img" aria-label="${label}"><g fill="none"><path d="${arc(0, max, 88)}" stroke="#36433e" stroke-width="4"/><path class="band" stroke="${ORANGE}" stroke-width="5" opacity=".35"/><path class="val" stroke="${color}" stroke-width="4"/></g><path class="marker" fill="${MINT}"/><g text-anchor="middle" fill="#c2cec7" font-family="monospace" font-size="10">${marks}</g><path class="needle" fill="${color}"/><circle cx="120" cy="101" r="5" fill="#dce4dc"/><g text-anchor="middle" font-family="monospace"><text class="read" x="120" y="130" font-size="24" font-weight="bold" fill="#f4f5eb">0</text><text x="120" y="146" font-size="9" letter-spacing="2" fill="#abbbb4">${label}</text></g></svg>`;
-    const q = s => el.querySelector(s);
-    const val = q('.val'), needle = q('.needle'), read = q('.read'), band = q('.band'), marker = q('.marker'), svg = q('svg');
-    let lastRead = null, lastBand = null, lastMarker = null;
+    const redArc = o.red != null && o.red < o.max ? `<path d="${arc(ang(o.red), ang(o.max), 80)}" stroke="#d6161d" stroke-width="${o.mini ? 9 : 7}" fill="none"/>` : '';
+    const ro = o.readout ? `<rect x="${o.small ? 52 : 50}" y="134" width="${o.small ? 96 : 100}" height="34" rx="5" fill="#0b1326" stroke="#2c3b5a"/><text class="ro" x="100" y="160" text-anchor="middle" font-size="${o.small ? 22 : 25}" font-weight="800" fill="#fff" font-family="Barlow,'Arial Narrow',Arial,sans-serif">0</text>` : '';
+    const label = o.label ? `<text x="100" y="${o.small ? 82 : 78}" text-anchor="middle" font-size="${o.small ? 17 : 19}" font-weight="900" fill="#111" font-family="Barlow,'Arial Narrow',Arial,sans-serif" letter-spacing="1">${o.label}</text><text x="100" y="${o.small ? 97 : 94}" text-anchor="middle" font-size="11" font-weight="700" fill="#454a52" font-family="Barlow,Arial,sans-serif">${o.sub || ''}</text>` : '';
+    el.innerHTML = `<svg viewBox="0 0 200 200" role="img" aria-label="${o.aria || o.label}"><defs><radialGradient id="${id}" cx=".42" cy=".32" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".72" stop-color="#eef0f3"/><stop offset="1" stop-color="#c3c8d0"/></radialGradient><linearGradient id="${id}b" x2="0" y2="1"><stop stop-color="#5d6d8c"/><stop offset=".5" stop-color="#1b2740"/><stop offset="1" stop-color="#46546f"/></linearGradient></defs>
+<circle cx="100" cy="100" r="98" fill="url(#${id}b)"/><circle cx="100" cy="100" r="91" fill="#070d1a"/><circle class="face" cx="100" cy="100" r="88" fill="url(#${id})"/>
+${redArc}<g>${ticks}</g><g text-anchor="middle" font-size="${o.small ? 17 : 19}" font-weight="800" font-family="Barlow,'Arial Narrow',Arial,sans-serif">${nums}</g>${label}${ro}
+<g class="needle" transform="translate(100 100) rotate(${A0})"><path d="M${o.mini ? 84 : 86} 100L100 ${o.mini ? 94.5 : 96.4}L${o.mini ? 0 : 18} 100L100 ${o.mini ? 105.5 : 103.6}Z" fill="#e0141c" transform="translate(${o.mini ? 100 : 100} 0) translate(-100 0)"/></g>
+<circle cx="100" cy="100" r="${o.mini ? 13 : 10}" fill="#141a24" stroke="#59657c" stroke-width="2"/></svg>`;
+    // the needle path above points along +x from (100,100): rebuild it in a clean local frame
+    const needle = el.querySelector('.needle');
+    needle.innerHTML = `<path d="M-${o.mini ? 12 : 16} -${o.mini ? 5 : 3.6}L${o.mini ? 70 : 80} -1.1L${o.mini ? 70 : 80} 1.1L-${o.mini ? 12 : 16} ${o.mini ? 5 : 3.6}Z" fill="#e0141c"/>`;
+    const roEl = el.querySelector('.ro'), svg = el.querySelector('svg');
+    let lastA = null, lastT = null, lastHot = null;
     return {
-      set(v, readout) {
-        val.setAttribute('d', arc(0, Math.max(0.001, v), 88));
-        const a = ang(v);
-        needle.setAttribute('d', `M${P(a - 85, 3)} L${P(a, 77)} L${P(a + 85, 3)}Z`);
-        if (readout !== lastRead) { read.textContent = readout; svg.setAttribute('aria-label', label + ' ' + readout); lastRead = readout; }
-      },
-      band(from, to, lit) {
-        const key = from + ':' + to + ':' + lit;
-        if (key === lastBand) return; lastBand = key;
-        if (from == null) { band.removeAttribute('d'); return; }
-        band.setAttribute('d', arc(from, to, 94)); band.setAttribute('opacity', lit ? '1' : '.35');
-      },
-      marker(v) {
-        if (v === lastMarker) return; lastMarker = v;
-        if (v == null) { marker.removeAttribute('d'); return; }
-        const a = ang(v); marker.setAttribute('d', `M${P(a, 84)} L${P(a - 4, 97)} L${P(a + 4, 97)}Z`);
+      set(v, text, hot) {
+        const a = ang(isFinite(v) ? v : o.min).toFixed(1);
+        if (a !== lastA) { needle.setAttribute('transform', `translate(100 100) rotate(${a})`); lastA = a; }
+        if (roEl && text != null && text !== lastT) { roEl.textContent = text; svg.setAttribute('aria-label', (o.aria || o.label) + ' ' + text); lastT = text; }
+        if (!!hot !== lastHot) { svg.classList.toggle('hot', !!hot); lastHot = !!hot; }
       }
     };
   }
@@ -93,21 +95,21 @@
   const tower = `<g><path d="M0 146V22" stroke="#1d2429" stroke-width="5"/><path d="M-6 146l6-40 6 40" fill="none" stroke="#1d2429" stroke-width="2"/><rect x="-20" y="10" width="40" height="13" fill="#20282d"/><g fill="#fff6d8">${[-15, -7, 1, 9].map(x => `<rect x="${x}" y="13" width="6" height="7"/>`).join('')}</g><path d="M-20 22L-150 146H150L20 22Z" fill="url(#cone)"/></g>`;
   const bulbs = (cx, lane) => `<g class="lane${lane}"><circle class="pre" cx="${cx}" cy="-112" r="4"/><circle class="stg" cx="${cx}" cy="-102" r="4"/><circle class="a0" cx="${cx}" cy="-88" r="6.5"/><circle class="a1" cx="${cx}" cy="-72" r="6.5"/><circle class="a2" cx="${cx}" cy="-56" r="6.5"/><circle class="gr" cx="${cx}" cy="-40" r="6.5"/><circle class="rd" cx="${cx}" cy="-24" r="6.5"/></g>`;
 
-  const sceneMarkup = `<svg id="sceneSvg" viewBox="0 0 1200 288" role="img" aria-label="Side view of the drag strip"><defs>
+  const sceneMarkup = `<svg id="sceneSvg" viewBox="0 0 1200 296" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Side view of the drag strip"><defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#0f1628"/><stop offset=".45" stop-color="#253751"/><stop offset=".8" stop-color="#423d5c"/><stop offset="1" stop-color="#ba7772"/></linearGradient>
 <linearGradient id="cone" x2="0" y2="1"><stop stop-color="#fff3cf" stop-opacity=".28"/><stop offset="1" stop-color="#fff3cf" stop-opacity="0"/></linearGradient>
 <linearGradient id="track" x2="0" y2="1"><stop stop-color="#4a5254"/><stop offset=".5" stop-color="#394144"/><stop offset="1" stop-color="#30383a"/></linearGradient>
 <pattern id="barrier" width="65" height="15" patternUnits="userSpaceOnUse"><rect width="65" height="15" fill="#c0c1ad"/><path d="M2 0v15" stroke="#666f69"/></pattern>
 <pattern id="checker" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#f2f2ea"/><rect width="4" height="4" fill="#15191b"/><rect x="4" y="4" width="4" height="4" fill="#15191b"/></pattern>
 </defs>
-<rect width="1200" height="162" fill="url(#sky)"/><g>${stars}</g><circle cx="925" cy="52" r="16" fill="#f5e6c8" opacity=".9"/>
+<rect x="-1400" width="4000" height="162" fill="url(#sky)"/><g>${stars}</g><circle cx="925" cy="52" r="16" fill="#f5e6c8" opacity=".9"/>
 <g id="hills"><path d="${hills}" fill="#3b3c50"/><path d="${hills}" fill="#3b3c50" transform="translate(1200 0)"/></g>
 <g id="skyline"><g>${skyline}</g><g transform="translate(1200 0)">${skyline}</g></g>
 <g id="towers">${tower.repeat(5)}</g>
-<rect y="146" width="1200" height="142" fill="url(#track)"/>
-<path d="M0 177h1200M0 279h1200" stroke="#737b79"/>
-<path id="stripes" d="M-300 215h1800" stroke="#c9c7ac" stroke-width="3" stroke-dasharray="68 83"/>
-<path id="ticks" d="M-300 284h1800" stroke="#5d6664" stroke-width="5" stroke-dasharray="20 65"/>
+<rect x="-1400" y="146" width="4000" height="150" fill="url(#track)"/>
+<path d="M-1400 177h4000M-1400 279h4000" stroke="#737b79"/>
+<path id="stripes" d="M-1500 215h4200" stroke="#c9c7ac" stroke-width="3" stroke-dasharray="68 83"/>
+<path id="ticks" d="M-1500 284h4200" stroke="#5d6664" stroke-width="5" stroke-dasharray="20 65"/>
 <rect id="barrierRect" y="145" width="1200" height="9" fill="url(#barrier)"/>
 <g id="boards"></g>
 <g id="lines"></g>
@@ -116,6 +118,7 @@
 <g id="smokeFar"></g><g id="oppCar"></g>
 <g id="smokeNear"></g><g id="playerCar"></g>
 <g id="gantryFront"><path id="gNearLeg" stroke="#333f42" stroke-width="9"/></g>
+<g id="beamG"><path id="beam" stroke="#ffc21a" stroke-width="4" stroke-dasharray="10 5" fill="none"/><text id="beamLabel" y="291" fill="#ffc21a" font-family="Barlow,Arial,sans-serif" font-weight="900" font-size="15" letter-spacing="1">FINISH 1,000 M</text></g>
 </svg>`;
 
   let S = null; // scene element cache
@@ -124,7 +127,7 @@
     const q = id => document.getElementById(id);
     S = { svg: q('sceneSvg'), hills: q('hills'), skyline: q('skyline'), towers: Array.from(q('towers').children), stripes: q('stripes'), ticks: q('ticks'), barrier: q('barrierRect'),
       boards: q('boards'), lines: q('lines'), tree: q('tree'), gFarLeg: q('gFarLeg'), gNearLeg: q('gNearLeg'), gBeam: q('gBeam'), gText: q('gText'),
-      oppCar: q('oppCar'), gantryBack: q('gantryBack'), playerCar: q('playerCar'), smokeNear: q('smokeNear'), smokeFar: q('smokeFar') };
+      beam: q('beam'), beamLabel: q('beamLabel'), oppCar: q('oppCar'), gantryBack: q('gantryBack'), playerCar: q('playerCar'), smokeNear: q('smokeNear'), smokeFar: q('smokeFar') };
     // distance boards every 250 m
     S.boards.innerHTML = [250, 500, 750].map(d => `<g data-d="${d}"><rect x="-26" y="-34" width="52" height="22" fill="#172020" stroke="#929888"/><text x="0" y="-18" text-anchor="middle" fill="#ffd3a7" font-family="monospace" font-weight="bold" font-size="12">${d} m</text><path d="M0 -12V2" stroke="#4b5558" stroke-width="3"/></g>`).join('');
     // start & finish lines per lane
@@ -150,11 +153,20 @@
   let visible = { l: 0, r: 1200 };
   function computeVisible() {
     if (!S) return;
-    const r = S.svg.getBoundingClientRect(), c = $('scene').getBoundingClientRect();
+    const r = S.svg.getBoundingClientRect();
     if (!r.width) return;
-    visible = { l: Math.max(0, (c.left - r.left) / r.width * 1200), r: Math.min(1200, (c.right - r.left) / r.width * 1200) };
+    // Fit the view to the strip: always keep the band from the car roofs (y≈118) to the near kerb,
+    // widen the view on wide/short screens rather than cropping the cars, crop the sides on tall ones.
+    const asp = r.width / r.height, MIN_H = 178;
+    let vh = Math.min(296, Math.max(MIN_H, 1200 / asp)), vw = vh * asp;
+    if (vw < 1200 && vh >= 296) vw = Math.max(vw, 296 * asp);
+    const vx = 600 - vw / 2, vy = 296 - vh;
+    const vb = `${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`;
+    if (S.svg.getAttribute('viewBox') !== vb) S.svg.setAttribute('viewBox', vb);
+    visible = { l: vx, r: vx + vw };
   }
   addEventListener('resize', computeVisible);
+  if (window.ResizeObserver) new ResizeObserver(() => computeVisible()).observe($('scene'));
 
   /* =========================================================
      Engine voices (audio.js wraps the supplied AudioWorklet)
@@ -203,48 +215,92 @@
   /* =========================================================
      Race state
      ========================================================= */
-  let race = null, view = 'race', paused = false;
+  let race = null, view = 'race', paused = false, screen = 'launch';
   const clock = { start: 0, pausedAt: 0, pausedTotal: 0 };
   let artP = null, artO = null, pressed = false, doneShownAt = null, alpha = 1, lastFrame = 0, bannerUntil = 0, evIndex = 0;
-  let pitchP = 0, pitchO = 0;
-  const tachFor = limit => makeDial($('rpm'), { max: Math.ceil(limit / 1000 + 0.6), step: 1, label: 'RPM × 1,000', color: ORANGE, redStart: Math.round(limit / 500) / 2 - 0.4 });
-  const dials = { rpm: tachFor(7500), speed: makeDial($('speed'), { max: 320, step: 40, label: 'KM/H', color: MINT, redStart: 999 }) };
-  $('leds').innerHTML = '<i></i>'.repeat(7);
-  const leds = Array.from($('leds').children);
+  const RV = $('race-view');
+  const dials = {};
   const simNow = ts => (ts - clock.start - clock.pausedTotal) / 1000;
+  let rec = []; // one snapshot pair per physics tick, for the photo-finish replay
+
+  function buildDials(spec) {
+    const lim = spec.limit / 1000, rmax = Math.ceil(lim + 0.3);
+    dials.rpm = analog($('rpm'), { min: 0, max: rmax, major: 1, minor: rmax > 8 ? 0.5 : 0.25, red: Math.floor(lim * 2) / 2, label: 'RPM', sub: '×1000', readout: true, aria: 'Engine speed' });
+    const top = Math.min(360, Math.max(180, Math.ceil(spec.gearSpeeds[5] * 1.05 / 40) * 40));
+    dials.speed = analog($('speed'), { min: 0, max: top, major: top > 240 ? 40 : 20, minor: top > 240 ? 10 : 5, label: 'KM/H', readout: true, aria: 'Road speed' });
+    const bmax = spec.turbo ? Math.max(1, Math.ceil((spec.boost + 0.3) * 2) / 2) : 1;
+    dials.boost = analog($('boostDial'), { min: -1, max: bmax, major: 0.5, minor: 0.25, red: spec.turbo ? Math.min(bmax, Math.ceil(spec.boost * 4) / 4 + 0.25) : null, label: 'BOOST', sub: 'bar', readout: true, small: true, fmt: v => (v === 0 ? '0' : v.toFixed(1).replace('.0', '')), aria: 'Boost pressure' });
+    dials.egt = analog($('egtDial'), { min: 0, max: 1000, major: 250, minor: 125, red: 900, mini: true, aria: 'Exhaust gas temperature' });
+    dials.afr = analog($('afrDial'), { min: 10, max: 18, major: 2, minor: 1, red: 16, mini: true, aria: 'Air fuel ratio' });
+    dials.iat = analog($('iatDial'), { min: 0, max: 100, major: 25, minor: 12.5, red: 70, mini: true, aria: 'Intake air temperature' });
+    RV.classList.toggle('na', !spec.turbo);
+  }
 
   function newRace() {
     const pc = byId[settings.player], oc = byId[settings.opponent];
     race = new KM.Race({ player: { car: pc, build: installed(pc) }, opponent: { car: oc, build: installed(oc) }, difficulty: settings.difficulty, autoShift: settings.autoShift, seed: (Math.random() * 2 ** 32) >>> 0 });
-    clock.start = performance.now(); clock.pausedTotal = 0; paused = false; pressed = false; doneShownAt = null; evIndex = 0; bannerUntil = 0; greenShown = false; hideBanner();
+    rec = [];
+    const step = race.step.bind(race), r0 = race;
+    race.step = function () { step(); if (r0.player.launched || r0.opponent.launched) rec.push([r0.t, r0.lanes[0].snapshot(), r0.lanes[1].snapshot()]); };
+    clock.start = performance.now(); clock.pausedTotal = 0; paused = false; pressed = false; doneShownAt = null; evIndex = 0; bannerUntil = 0; hideBanner();
     if (!S) buildScene();
     mountCars();
-    if (dials.limit !== race.player.spec.limit) { dials.rpm = tachFor(race.player.spec.limit); dials.limit = race.player.spec.limit; }
-    startVoices();
-    $('order').innerHTML = [0, 1].map(() => '<div class="order"><b></b><strong></strong><span></span><span></span></div>').join('');
-    orderRows = Array.from($('order').children).map(r => ({ pos: r.children[0], name: r.children[1], spd: r.children[2], gap: r.children[3], key: '' }));
-    smokeParts.length = 0;
-    setMatchupEnabled(true);
-    if ($('slipDialog').open) $('slipDialog').close();
+    buildDials(race.player.spec);
+    $('order').innerHTML = [0, 1].map(() => '<tr><td class="pos"><b></b></td><td class="car"><strong></strong><small></small></td><td class="build"></td><td class="num spd"></td><td class="num gap"></td></tr>').join('');
+    orderRows = Array.from($('order').children).map(r => ({ tr: r, pos: r.querySelector('.pos b'), name: r.querySelector('strong'), who: r.querySelector('small'), build: r.querySelector('.build'), spd: r.querySelector('.spd'), gap: r.querySelector('.gap'), key: '' }));
+    smokeParts.length = 0; replay = null;
+    setScreen('launch');
     announce(`${carName(pc)} versus ${carName(oc)}. Hold to stage.`);
     updateActionButton(true);
+    startVoices();
   }
   let orderRows = [];
+
+  /* ---------- the four screens ---------- */
+  const TITLES = { launch: 'Launch', live: 'Live race', photo: 'Photo finish', results: 'Results' };
+  function setScreen(s) {
+    if (screen === s && RV.dataset.screen === s) return;
+    screen = s; RV.dataset.screen = s;
+    const ae = document.activeElement; // don't leave focus on a control the new screen hides
+    if (ae && ae !== document.body && !ae.getClientRects().length) ae.blur();
+    $('screenTitle').textContent = TITLES[s];
+    $('statusHead').textContent = s === 'launch' ? 'Grid' : 'Gap';
+    $('photo').hidden = s !== 'photo'; $('results').hidden = s !== 'results';
+    if (s === 'photo' || s === 'results') { if (voices.p) voices.p.fade(0.25, 0.3); if (voices.o) voices.o.fade(0.25, 0.3); }
+    requestAnimationFrame(computeVisible);
+  }
+
+  /* ---------- build summary (standings + result cards) ---------- */
+  function stageOf(car, b) {
+    const s = KM.stockBuild(car); let n = 0;
+    if (b.intake) n++; if (b.exhaust) n++; if (b.turbo && !s.turbo) n += 2; else if (b.turbo && b.boost > s.boost) n++;
+    if (b.tyres !== 'street') n++; if (b.weight) n++; if (b.trans !== 'street') n++; if (b.fd !== s.fd || !same(b.gears, s.gears)) n++;
+    return n === 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : 3;
+  }
+  const induction = (spec) => spec.turbo ? (spec.turboKit ? 'T-kit' : (/gt-r-r3[2-5]|supra-a80|gto|chaser|mark-ii|stagea|rx-7-spirit|legacy|starlet/.test(spec.car.id) ? 'TT' : 'T')) : 'NA';
+  function buildShort(spec) { const st = stageOf(spec.car, spec.build); return `${st ? 'STG' + st : 'STOCK'} ${spec.car.voice.litres.toFixed(1)} ${induction(spec)} ${Math.round(spec.hp)} HP`; }
+  function buildLong(spec) {
+    const st = stageOf(spec.car, spec.build), b = spec.build;
+    const bits = [st ? 'Stage ' + st : 'Stock', `${spec.car.voice.litres.toFixed(1)} ${spec.car.voice.family === 'rotary' ? 'rotary' : ''} ${induction(spec)}${spec.turbo ? ' ' + b.boost.toFixed(2) + ' bar' : ''}`.replace(/\s+/g, ' '), KM.OPTIONS.tyres[b.tyres].name.toLowerCase() + ' tyres'];
+    return { line: bits.join(' · '), power: `${Math.round(spec.hp)} HP / ${Math.round(spec.tPeak)} N·m · ${Math.round(spec.mass)} kg` };
+  }
 
   /* ---------- input ---------- */
   function press(ts) {
     if (!voices.p) startVoices();
     if (view !== 'race' || !race) return;
     if (paused) { resume(); return; }
-    if (race.phase === 'done') { if (!$('slipDialog').open) newRace(); return; }
+    if (screen === 'photo') { replayToggle(); return; }
+    if (screen === 'results') { newRace(); return; }
+    if (race.phase === 'done') return;
     if (pressed) return;
     pressed = true;
     race.input('down', Math.max(race.t, simNow(ts)));
-    $('action').classList.add('held');
+    act.classList.add('held');
   }
   function release(ts) {
     if (!pressed) return;
-    pressed = false; $('action').classList.remove('held');
+    pressed = false; act.classList.remove('held');
     if (!race || paused) return;
     race.input('up', Math.max(race.t, simNow(ts)));
   }
@@ -253,16 +309,20 @@
   function spaceOwnedByPage(e) {
     const t = e.target;
     if (isTyping(t)) return false;
-    if (e.code === 'Space' && t && t.tagName === 'BUTTON' && t.id !== 'action') return false; // let other buttons work with Space
+    // let other visible buttons work with Space; a button left focused on a screen that has since been hidden
+    // (e.g. Rematch after it started the race) must not swallow the launch key
+    if (e.code === 'Space' && t && t.tagName === 'BUTTON' && t.id !== 'action' && t.getClientRects().length) return false;
     return true;
   }
+  const dialogOpen = () => $('settingsDlg').open;
   addEventListener('keydown', e => {
-    if (view !== 'race' || $('slipDialog').open) return;
+    if (view !== 'race' || dialogOpen()) return;
     if (actionKey(e) && spaceOwnedByPage(e)) { e.preventDefault(); if (!e.repeat) press(e.timeStamp); return; }
     if (e.code === 'Enter' && e.target.id === 'action') { e.preventDefault(); if (!e.repeat) press(e.timeStamp); return; }
     if (isTyping(e.target) || e.repeat) return;
-    if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); togglePause(); }
+    if (e.code === 'KeyP' || e.code === 'Escape') { e.preventDefault(); if (screen === 'photo') showResults(); else togglePause(); }
     else if (e.code === 'KeyR') { e.preventDefault(); newRace(); }
+    else if (screen === 'photo' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) { e.preventDefault(); replaySeek(replay.t + (e.code === 'ArrowLeft' ? -1 : 1) / 120); replay.playing = false; }
   });
   addEventListener('keyup', e => {
     if (view !== 'race') return;
@@ -277,7 +337,7 @@
 
   /* ---------- pause ---------- */
   function pause(reason) {
-    if (paused || !race) return;
+    if (paused || !race || screen === 'photo' || screen === 'results') return;
     paused = true; clock.pausedAt = performance.now();
     if (pressed) { pressed = false; act.classList.remove('held'); }
     race.inputs.length = 0;
@@ -313,6 +373,7 @@
     requestAnimationFrame(frame);
     const fdt = Math.min(0.1, (now - (lastFrame || now)) / 1000); lastFrame = now;
     if (view !== 'race' || !race) return;
+    if (screen === 'photo' || screen === 'results') { drawReplay(fdt); return; }
     if (!paused) {
       let target = simNow(now);
       if (target - race.t > 0.5) { clock.start += (target - race.t - 0.05) * 1000; target = simNow(now); } // hitch guard
@@ -323,26 +384,21 @@
     if (bannerUntil !== Infinity && bannerUntil && now > bannerUntil) hideBanner();
     if (race.phase === 'done' && !paused) {
       if (doneShownAt == null) doneShownAt = now;
-      else if (now - doneShownAt > 900 && !$('slipDialog').open && doneShownAt > 0) { doneShownAt = -1; showSlips(); }
+      else if (now - doneShownAt > 900 && doneShownAt > 0) { doneShownAt = -1; showPhotoFinish(); }
     }
   }
 
   function handleEvents() {
     while (evIndex < race.events.length) {
       const ev = race.events[evIndex++];
-      if (ev.type === 'stage') { setMatchupEnabled(false); announce('Staged. Build revs and release on green.'); }
-      if (ev.type === 'unstage') { setMatchupEnabled(true); showBanner('Released before the tree — restage', '', 1600); announce('Released before the tree. Hold to stage again.'); }
+      if (ev.type === 'stage') announce('Staged. Build revs and release on green.');
+      if (ev.type === 'unstage') { showBanner('Released before the tree — restage', '', 1600); announce('Released before the tree. Hold to stage again.'); }
       if (ev.type === 'red' && ev.lane === 0) { showBanner('Red light — you left early', 'red', 2500); announce('Red light. You left before green.'); }
       if (ev.type === 'red' && ev.lane === 1) { showBanner('Opponent red light', 'go', 2000); }
       if (ev.type === 'done') announce('Both cars finished.');
     }
-    if (race.tree && !greenShown && race.t >= race.tree.green) {
-      greenShown = true;
-      if (!race.player.launched) { showBanner('Green — go!', 'go', 900); announce('Green!'); }
-    }
-    if (!race.tree) greenShown = false;
+    if (race.player.launched && screen === 'launch') setScreen('live');
   }
-  let greenShown = false;
 
   /* ---------- drawing ---------- */
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -355,6 +411,20 @@
     const P = lanePose(0), O = lanePose(1), p = race.player, o = race.opponent;
     // camera locked to the player's nose
     const camX = P.x + (600 - PLAYER_NOSE_X) / NEAR;
+    drawWorld(P, O, camX, fdt, true);
+    // off-screen opponent indicator
+    const sx = (d, ppm) => 600 + (d - camX) * ppm;
+    const gap = O.x - P.x, eL = $('edgeL'), eR = $('edgeR');
+    const ox = sx(O.x, FAR), oLen = artO ? artO.out.lengthM * FAR : 200;
+    const oNose = ox, oTail = ox - oLen;
+    if (oTail > visible.r - 10) { eR.hidden = false; eR.textContent = `${byId[settings.opponent].model} +${gap.toFixed(1)} m ▶`; } else eR.hidden = true;
+    if (oNose < visible.l + 10) { eL.hidden = false; eL.textContent = `◀ ${byId[settings.opponent].model} −${Math.abs(gap).toFixed(1)} m`; } else eL.hidden = true;
+    drawHUD(P, O);
+    if (!paused) feedVoices(P, O);
+  }
+  // Everything in the strip that depends only on the camera and the two car poses (live race and replay).
+  function drawWorld(P, O, camX, fdt, live) {
+    const p = race.player, o = race.opponent;
     const sx = (d, ppm) => 600 + (d - camX) * ppm;
     S.hills.setAttribute('transform', `translate(${(-(camX * 1.2) % 1200 + 1200) % 1200 - 1200} 0)`);
     S.skyline.setAttribute('transform', `translate(${(-(camX * 5) % 1200 + 1200) % 1200 - 1200} 0)`);
@@ -362,37 +432,29 @@
     S.towers.forEach((tw, k) => tw.setAttribute('transform', `translate(${sx((first + k) * period + 12, TOWER).toFixed(1)} 0)`));
     S.stripes.setAttribute('stroke-dashoffset', (camX * MID % 151).toFixed(1));
     S.ticks.setAttribute('stroke-dashoffset', (camX * NEAR % 85).toFixed(1));
-    S.barrier.setAttribute('x', (-(camX * BARRIER % 65) - 65).toFixed(1)); S.barrier.setAttribute('width', '1330');
+    S.barrier.setAttribute('x', (-(camX * BARRIER % 65) - 1365).toFixed(1)); S.barrier.setAttribute('width', '4000');
     S.boardEls.forEach(g => g.setAttribute('transform', `translate(${sx(+g.dataset.d, BARRIER).toFixed(1)} 146)`));
     const L = S.lineEls;
     L.sN.setAttribute('x', sx(0, NEAR) - 3); L.sF.setAttribute('x', sx(0, FAR) - 2);
     L.fN.setAttribute('x', sx(1000, NEAR) - 8); L.fF.setAttribute('x', sx(1000, FAR) - 5);
-    // finish gantry spans both lanes in perspective
-    const gFar = sx(1000, FAR), gNear = sx(1000, NEAR), gMid = sx(1000, MID);
+    const gFar = sx(1000, FAR), gNear = sx(1000, NEAR);
     S.gFarLeg.setAttribute('d', `M${gFar - 150} 178V52`); S.gNearLeg.setAttribute('d', `M${gNear + 150} 282V52`);
     S.gBeam.setAttribute('d', `M${gFar - 160} 32H${gNear + 160}V70H${gFar - 160}Z`);
     S.gText.setAttribute('x', (gFar + gNear) / 2); S.gText.setAttribute('y', 57);
     S.gantryBack.style.display = (gNear + 170 < -50 || gFar - 170 > 1250) ? 'none' : '';
-    // christmas tree at the start line, between the lanes
+    // photo-finish beam: one line across both lanes at exactly 1,000 m
+    S.beam.setAttribute('d', `M${gFar.toFixed(1)} 176L${gNear.toFixed(1)} 281`);
+    S.beamLabel.setAttribute('x', (gNear + 10).toFixed(1));
     S.tree.setAttribute('transform', `translate(${sx(1.5, MID).toFixed(1)} 215)`);
     drawTree();
-    // cars
     if (artP) placeCar(artP, P, p, sx(P.x, NEAR), NEAR_BASE, NEAR, fdt);
     if (artO) placeCar(artO, O, o, sx(O.x, FAR), FAR_BASE, FAR, fdt);
-    const ox = sx(O.x, FAR), oLen = artO ? artO.out.lengthM * FAR : 200;
-    drawSmoke(fdt, sx);
-    // off-screen opponent indicator
-    const gap = O.x - P.x, eL = $('edgeL'), eR = $('edgeR');
-    const oNose = ox, oTail = ox - oLen;
-    if (oTail > visible.r - 10) { eR.hidden = false; eR.textContent = `${byId[settings.opponent].model} +${gap.toFixed(1)} m ▶`; } else eR.hidden = true;
-    if (oNose < visible.l + 10) { eL.hidden = false; eL.textContent = `◀ ${byId[settings.opponent].model} −${Math.abs(gap).toFixed(1)} m`; } else eL.hidden = true;
-    drawHUD(P, O);
-    if (!paused) feedVoices(P, O);
+    drawSmoke(live ? fdt : 0, sx);
   }
   function placeCar(art, pose, lane, noseX, baseY, ppm, fdt) {
     // body squat under acceleration (nose up), settles under braking
-    const targetPitch = Math.max(-1.5, Math.min(2.4, (lane.a || 0) / 9.81 * 2.4));
-    art.pitch += (targetPitch - art.pitch) * Math.min(1, fdt * 8);
+    const targetPitch = Math.max(-1.5, Math.min(2.4, (pose.a || 0) / 9.81 * 2.4));
+    art.pitch += (targetPitch - art.pitch) * Math.min(1, (fdt || 0.016) * 8);
     art.place(noseX, baseY, ppm, pose.wheel, art.pitch);
   }
   function drawTree() {
@@ -408,7 +470,7 @@
     }
   }
   function drawSmoke(fdt, sx) {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 2 && fdt > 0; i++) {
       const l = race.lanes[i], art = i ? artO : artP;
       if (!paused && l.slipping && l.vw - l.v > 0.6 && Math.random() < 0.85) {
         if (!art) continue;
@@ -431,67 +493,92 @@
   }
 
   /* ---------- HUD binding ---------- */
-  let lastCue = '', lastAction = '';
+  let lastCue = '', lastAction = '', lastCount = '', lastChip = '';
+  const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+  function gridStatus(l) {
+    if (l.red) return ['RED LIGHT', 'bad'];
+    if (l.dns) return ['NO START', 'bad'];
+    if (race.phase === 'pre') return [l.held ? 'STAGING' : 'PRE-STAGE', ''];
+    if (race.t >= race.tree.green) return ['GO', 'go'];
+    return [l.ai || l.held ? 'STAGED' : 'ROLLED OUT', l.ai || l.held ? 'ok' : 'bad'];
+  }
   function drawHUD(P, O) {
     const p = race.player, o = race.opponent, pc = byId[settings.player], oc = byId[settings.opponent];
     const px = Math.min(1000, P.x), ox = Math.min(1000, O.x);
-    $('dist').textContent = `${fmtInt(px)} / 1,000 m`;
+    setText($('dist'), `${fmtInt(px)} / 1,000 m`);
     $('fill').style.width = (px / 10) + '%';
     $('oppTick').style.left = (ox / 10) + '%';
-    // race order from actual lane distances (or crossing times once finished)
+    // standings, in race order (crossing time once someone has finished)
     const entries = [
-      { name: pc.model, you: true, lane: p, x: P.x, v: P.v },
-      { name: oc.model, you: false, lane: o, x: O.x, v: O.v }
+      { name: carName(pc), you: true, lane: p, x: P.x, v: P.v },
+      { name: carName(oc), you: false, lane: o, x: O.x, v: O.v }
     ];
     const cross = l => l.splits.m1000 != null ? l.reaction + l.splits.m1000 : Infinity;
     entries.sort((a, b) => {
+      if (a.lane.red !== b.lane.red) return a.lane.red ? 1 : -1;
       const ca = cross(a.lane), cb = cross(b.lane);
       if (isFinite(ca) || isFinite(cb)) return ca - cb;
       return b.x - a.x || (a.you ? -1 : 1);
     });
     entries.forEach((e, i) => {
       const row = orderRows[i];
-      let gap;
-      if (i === 0) gap = 'LEAD';
+      let gap, cls = '';
+      if (screen === 'launch') [gap, cls] = gridStatus(e.lane);
+      else if (e.lane.red) { gap = 'RED'; cls = 'bad'; }
+      else if (i === 0) { gap = 'LEAD'; cls = 'lead'; }
       else if (isFinite(cross(e.lane)) && isFinite(cross(entries[0].lane))) gap = '+' + (cross(e.lane) - cross(entries[0].lane)).toFixed(3) + ' s';
-      else gap = '−' + Math.max(0, entries[0].x - e.x).toFixed(1) + ' m';
-      if (e.lane.red) gap = 'RED';
+      else gap = '+' + Math.max(0, entries[0].x - e.x).toFixed(1) + ' m';
       const key = i + e.name + e.you;
-      if (row.key !== key) { row.key = key; row.pos.textContent = 'P' + (i + 1); row.name.innerHTML = ''; row.name.append(e.name); if (e.you) { const y = document.createElement('span'); y.className = 'you'; y.textContent = 'YOU'; row.name.append(y); } }
-      row.spd.textContent = Math.round(e.v * 3.6) + ' km/h';
-      row.gap.textContent = gap;
+      if (row.key !== key) {
+        row.key = key; row.pos.textContent = 'P' + (i + 1); row.tr.classList.toggle('you', e.you);
+        row.name.textContent = e.name; row.who.textContent = e.you ? 'You' : 'CPU · ' + KM.DIFFICULTY[race.difficulty].name;
+        row.build.textContent = buildShort(e.lane.spec);
+      }
+      setText(row.spd, String(Math.round(e.v * 3.6)));
+      setText(row.gap, gap); row.gap.className = 'num gap ' + cls;
     });
     // cluster
-    const rpm = Math.round(P.rpm), kmh = Math.round(P.v * 3.6);
-    dials.rpm.set(rpm / 1000, fmtInt(rpm));
+    const rpm = Math.round(P.rpm), kmh = Math.round(P.v * 3.6), sp = p.launched ? p.shiftPoint : null;
+    dials.rpm.set(rpm / 1000, fmtInt(rpm), p.launched && sp && rpm >= sp);
     dials.speed.set(P.v * 3.6, String(kmh));
-    const sp = p.launched ? p.shiftPoint : null;
-    if (sp) dials.rpm.band((sp - 600) / 1000, p.spec.limit / 1000, rpm >= sp - 600); else dials.rpm.band(null);
-    dials.rpm.marker(!p.launched ? p.launchTarget / 1000 : null);
-    const gearEl = $('gear');
-    const gtxt = String(p.gear);
-    if (gearEl.textContent !== gtxt) gearEl.textContent = gtxt;
+    dials.boost.set(p.spec.turbo ? P.boost : 0, p.spec.turbo ? P.boost.toFixed(2) : 'NA');
+    dials.egt.set(p.egt); dials.afr.set(p.afr); dials.iat.set(p.iat);
+    setText($('egt'), String(Math.round(p.egt))); setText($('afr'), p.afr.toFixed(1)); setText($('iat'), String(Math.round(p.iat)));
+    const gearEl = $('gear'), lc = !p.launched && (p.held || !!race.tree) && !p.red;
+    setText(gearEl, lc ? 'LC' : String(p.gear));
+    gearEl.classList.toggle('lc', lc);
     gearEl.classList.toggle('shifting', p.shiftT > 0);
-    // shift lights: count of lit segments carries the timing as well as colour
-    let lit = 0, flash = false;
-    if (p.launched && !p.finished && sp) { lit = Math.max(0, Math.min(7, Math.ceil((rpm - (sp - 1400)) / 200))); flash = rpm >= sp; }
-    else if (!p.launched && p.held) { lit = Math.max(0, Math.min(7, Math.round(rpm / p.launchTarget * 7))); }
-    leds.forEach((el, k) => { el.classList.toggle('on', k < lit); el.classList.toggle('hot', k >= 4); });
-    $('leds').classList.toggle('flash', flash);
+    setText($('gearCap'), lc ? 'Launch ctrl' : p.launched ? 'Gear' : 'Gear · 1st');
     setCue(cueState(p, rpm, sp));
-    // pods
-    $('boost').textContent = p.spec.turbo ? P.boost.toFixed(2) : 'NA';
-    $('egt').textContent = Math.round(p.egt);
-    $('iat').textContent = Math.round(p.iat);
-    $('afr').textContent = p.afr.toFixed(1);
+    drawCountdown(p);
+    // launch-control chip (bottom of the track): launch RPM + the exact control to use
+    let chip, chipCls = '';
+    if (screen !== 'launch') chip = '';
+    else if (p.red) { chip = 'Red light'; chipCls = 'bad'; }
+    else if (race.phase === 'pre') chip = `Launch control · ${fmtInt(p.launchTarget)} rpm · Hold to stage`;
+    else if (!p.held) { chip = race.t >= race.tree.green ? 'Green — hold, then release to launch' : `Hold to build ${fmtInt(p.launchTarget)} rpm`; chipCls = 'warn'; }
+    else if (race.t >= race.tree.green) { chip = '▲ Release to launch!'; chipCls = 'go'; }
+    else if (Math.abs(rpm - p.launchTarget) < 400) { chip = `Launch control : ready · ${fmtInt(p.launchTarget)} rpm · release on green`; chipCls = 'ready'; }
+    else { chip = `Building revs · ${fmtInt(rpm)} / ${fmtInt(p.launchTarget)} rpm`; chipCls = 'warn'; }
+    if (chip + chipCls !== lastChip) { lastChip = chip + chipCls; const c = $('lcChip'); c.hidden = !chip; c.textContent = chip; c.className = 'lc-chip ' + chipCls; }
     // timer
     let tt;
     if (p.launched) tt = `ET ${(p.finished ? p.splits.m1000 : p.runT).toFixed(p.finished ? 3 : 2)} s · RT ${p.reaction.toFixed(3)}`;
     else if (race.tree && race.t >= race.tree.green) tt = `Green +${(race.t - race.tree.green).toFixed(2)} s`;
     else tt = race.tree ? 'Tree running' : 'Not staged';
-    $('time').textContent = tt;
+    setText($('time'), tt);
     $('skipBtn').disabled = !(p.finished && race.phase !== 'done');
     updateActionButton();
+  }
+  // Countdown over the track: the three ambers become 3 · 2 · 1, then GO (text and colour together).
+  function drawCountdown(p) {
+    const tr = race.tree; let txt = '', cls = '';
+    if (p.red) { txt = 'RED'; cls = 'bad'; }
+    else if (tr && race.t < tr.green) { const n = tr.amber.filter(a => race.t >= a).length; if (n) { txt = String(4 - n); cls = 'amber'; } }
+    else if (tr && race.t < tr.green + 0.9) { txt = 'GO'; cls = 'go'; }
+    if (txt + cls === lastCount) return; lastCount = txt + cls;
+    const c = $('countdown'); c.hidden = !txt; c.textContent = txt; c.className = 'countdown ' + cls;
+    if (txt) { c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
   }
   function cueState(p, rpm, sp) {
     if (paused) return ['idle', 'square', 'Paused'];
@@ -500,16 +587,15 @@
     if (!p.launched) {
       if (race.phase === 'pre') return ['idle', 'circle', 'Hold to stage'];
       const green = race.t >= race.tree.green;
-      if (!p.held) return green ? ['now', 'tri2', 'Go — hold & release'] : ['warn', 'circle', 'Hold to build revs'];
-      const near = Math.abs(rpm - p.launchTarget) < 400;
-      if (green) return ['now', 'tri2', 'Release — go!'];
-      return near ? ['warn', 'diamond', 'On target · wait for green'] : ['warn', 'diamond', 'Building revs'];
+      if (!p.held) return green ? ['now', 'tri2', 'Hold & release'] : ['warn', 'circle', 'Hold to rev'];
+      if (green) return ['now', 'tri2', 'Release!'];
+      return Math.abs(rpm - p.launchTarget) < 400 ? ['warn', 'diamond', 'Ready · wait'] : ['warn', 'diamond', 'Building revs'];
     }
     if (p.red && race.t - p.launchT < 2) return ['bad', 'cross', 'Red light'];
     if (p.shiftT > 0) return ['idle', 'tri', 'Shifting'];
-    if (p.spinning) return ['warn', 'wave', p.groundRpmNext() > 0.55 * p.spec.limit ? 'Wheelspin · shift' : 'Wheelspin · wait to hook'];
+    if (p.spinning) return ['warn', 'wave', p.groundRpmNext() > 0.55 * p.spec.limit ? 'Spin · shift' : 'Spin · wait'];
     if (p.cut) return ['bad', 'square', 'Limiter — shift!'];
-    if (!sp) return ['', 'circle', 'Top gear · flat out'];
+    if (!sp) return ['', 'circle', 'Top gear'];
     if (rpm >= sp) return ['now', 'tri2', 'Shift now'];
     if (rpm >= sp - 700) return ['warn', 'tri', 'Get ready'];
     return ['', 'circle', 'On throttle'];
@@ -525,61 +611,126 @@
     let label, hot = false;
     if (paused) label = 'Resume';
     else if (race.phase === 'done') label = 'Rematch';
-    else if (race.phase === 'pre') label = 'Hold to stage & rev';
+    else if (race.phase === 'pre') label = 'Hold to stage';
     else if (!p.launched && !p.dns) { label = pressed ? (race.t >= race.tree.green ? 'Release to launch!' : 'Release on green') : 'Hold to rev'; hot = race.t >= race.tree.green; }
-    else if (p.finished || p.dns) label = 'Waiting for opponent…';
+    else if (p.finished || p.dns) label = 'Waiting…';
     else if (p.gear >= 6) label = 'Top gear';
-    else { label = `Shift ▲ to ${p.gear + 1}`; hot = p.shiftPoint && p.rpm >= p.shiftPoint && !p.spinning; }
+    else { label = `Shift ▲ ${p.gear + 1}`; hot = p.shiftPoint && p.rpm >= p.shiftPoint && !p.spinning; }
     const key = label + hot;
     if (key === lastAction && !force) return; lastAction = key;
     act.textContent = label; act.classList.toggle('hot', !!hot);
     $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
   }
-  function setMatchupEnabled(on) { for (const el of $('matchup').elements) el.disabled = !on; }
 
-  /* ---------- timing slips ---------- */
-  function showSlips() {
-    const r = race.results(), you = r.lanes[0], them = r.lanes[1];
-    let title, sub = '';
-    const margin = r.margin != null ? r.margin.toFixed(3) + ' s' : '';
-    switch (r.outcome) {
-      case 'double-foul': title = 'Double foul — no winner'; sub = 'Both cars left before green.'; break;
-      case 'tie': title = 'Dead heat'; sub = 'Both cars crossed the 1,000 m beam together (within 0.0005 s).'; break;
-      case 'foul': title = r.winner === 0 ? 'Opponent fouled — you win' : (you.dns ? 'No start — you lose' : 'Red light — you lose'); sub = r.winner === 0 ? `${them.car.model} left before green.` : (you.dns ? 'You did not launch.' : 'You left before green. A red light loses regardless of time.'); break;
-      default: title = r.winner === 0 ? `You win by ${margin}` : `You lose by ${margin}`; sub = 'Winner is first across the line after green — reaction time counts.';
-    }
-    $('slipTitle').textContent = title; $('slipSub').textContent = sub;
-    $('slips').innerHTML = '';
-    r.lanes.forEach((ln, i) => {
-      const art = document.createElement('article');
-      const state = ln.red || ln.dns ? 'foul' : r.outcome === 'tie' ? 'tie' : r.winner === i ? 'win' : '';
-      art.className = 'slip ' + state;
-      const stamp = ln.red ? 'RED LIGHT' : ln.dns ? 'NO START' : r.outcome === 'tie' ? 'DEAD HEAT' : r.outcome === 'double-foul' ? '' : r.winner === i ? 'WIN' : '';
-      const b = race.lanes[i].spec;
-      art.innerHTML = `${stamp ? `<span class="stamp">${stamp}</span>` : ''}<small>${i ? 'Lane 2 · opponent · ' + KM.DIFFICULTY[race.difficulty].name : 'Lane 1 · you'}</small><h3></h3><dl>
-        <dt>Reaction</dt><dd>${fmt(ln.reaction, 3)}</dd>
-        <dt>60 ft (18.288 m)</dt><dd>${fmt(ln.splits.ft60, 3)}</dd>
-        <dt>400 m</dt><dd>${fmt(ln.splits.m400, 3)}</dd>
-        <dt>800 m</dt><dd>${fmt(ln.splits.m800, 3)}</dd>
-        <dt>1,000 m ET</dt><dd>${fmt(ln.et, 3)}</dd>
-        <dt>Finish speed</dt><dd>${ln.finishSpeed != null ? ln.finishSpeed.toFixed(1) + ' km/h' : '—'}</dd>
-        <dt>Line to beam</dt><dd>${isFinite(ln.crossing) ? ln.crossing.toFixed(3) : '—'}</dd>
-        <dt>Winning margin</dt><dd>${r.outcome === 'win' || r.outcome === 'foul' ? (r.winner === i ? (r.margin != null ? r.margin.toFixed(3) + ' s' : 'by foul') : '—') : r.outcome === 'tie' ? '0.000 s' : '—'}</dd>
-        <dt>Build</dt><dd>${Math.round(b.hp)} hp · ${Math.round(b.mass)} kg${b.turbo ? ' · ' + b.boost.toFixed(2) + ' bar' : ''}</dd></dl>`;
-      art.querySelector('h3').textContent = carName(ln.car);
-      $('slips').appendChild(art);
-    });
-    $('slipDialog').showModal();
-    $('rematchBtn').focus();
-    updateActionButton(true);
-    announce(title);
+  /* =========================================================
+     Photo finish: replay of the recorded ticks, through the same scene
+     ========================================================= */
+  let replay = null;
+  function crossings() {
+    const tr = race.tree, out = [];
+    race.lanes.forEach((l, i) => { if (l.splits.m1000 != null && l.launchT != null) out.push({ lane: i, t: l.launchT + l.splits.m1000, et: l.splits.m1000 }); });
+    return out.sort((a, b) => a.t - b.t);
   }
-  $('rematchBtn').onclick = () => { $('slipDialog').close(); newRace(); };
-  $('retuneBtn').onclick = () => { $('slipDialog').close(); showView('garage'); gSelect(byId[settings.player]); };
-  $('changeBtn').onclick = () => { $('slipDialog').close(); newRace(); $('pCar').focus(); };
-  $('closeSlipBtn').onclick = () => { $('slipDialog').close(); act.focus(); };
+  function showPhotoFinish() {
+    const cs = crossings();
+    if (!rec.length || !cs.length) { showResults(); return; }
+    const t0 = rec[0][0], t1 = rec[rec.length - 1][0];
+    replay = { from: Math.max(t0, cs[0].t - 2.2), to: Math.min(t1, cs[cs.length - 1].t + 1.2), t: 0, playing: true, rate: 0.5, cs, flash: -1 };
+    replay.t = replay.from;
+    // scrubber markers at each crossing
+    const span = replay.to - replay.from;
+    $('scrubMarks').innerHTML = cs.map(c => `<i style="left:${((c.t - replay.from) / span * 100).toFixed(2)}%" class="${c.lane ? 'opp' : 'you'}" title="${c.lane ? 'Opponent' : 'You'} crossing"></i>`).join('');
+    $('scrub').max = String(Math.round(span * 1000)); $('scrub').value = '0';
+    $('jumps').innerHTML = cs.map((c, k) => `<button type="button" data-t="${c.t}">P${k + 1} crossing</button>`).join('');
+    $('jumps').querySelectorAll('button').forEach(b => b.onclick = () => { replay.playing = false; replaySeek(+b.dataset.t); });
+    setRate(0.5);
+    setScreen('photo');
+    announce('Photo finish replay. Press Results to see the timing.');
+    $('playBtn').focus();
+  }
+  function replayToggle() { if (!replay) return; if (replay.t >= replay.to - 1e-6) replay.t = replay.from; replay.playing = !replay.playing; }
+  function replaySeek(t) { if (!replay) return; replay.t = Math.max(replay.from, Math.min(replay.to, t)); }
+  function setRate(r) { if (replay) replay.rate = r; $('rateBtn').textContent = r === 0.5 ? '0.5×' : '1×'; $('rateBtn').setAttribute('aria-pressed', String(r === 0.5)); $('rateTag').textContent = r === 0.5 ? '0.5×' : '1×'; }
+  function recPose(t) {
+    let lo = 0, hi = rec.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (rec[m][0] <= t) lo = m; else hi = m; }
+    const a = rec[lo], b = rec[hi], k = b[0] > a[0] ? Math.max(0, Math.min(1, (t - a[0]) / (b[0] - a[0]))) : 0;
+    return [1, 2].map(i => ({ x: lerp(a[i].x, b[i].x, k), v: lerp(a[i].v, b[i].v, k), vw: lerp(a[i].vw, b[i].vw, k), rpm: lerp(a[i].rpm, b[i].rpm, k), wheel: lerp(a[i].wheelAngle, b[i].wheelAngle, k), a: a[i].a, boost: lerp(a[i].boost, b[i].boost, k) }));
+  }
+  const fmtClock = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
+  function drawReplay(fdt) {
+    if (!replay || screen !== 'photo') return;
+    if (replay.playing) { replay.t += fdt * replay.rate; if (replay.t >= replay.to) { replay.t = replay.to; replay.playing = false; } }
+    const [P, O] = recPose(replay.t);
+    // camera follows the pair, then holds on the beam so both crossings happen in frame
+    const lead = Math.max(P.x, O.x), camX = Math.min(1000 + 2.5, lead - 1.5);
+    drawWorld(P, O, camX, fdt, false);
+    $('edgeL').hidden = $('edgeR').hidden = true;
+    // crossing frame: within one display frame of a car's interpolated crossing
+    const tr = race.tree, near = replay.cs.findIndex(c => Math.abs(c.t - replay.t) <= Math.max(1 / 60, fdt * replay.rate));
+    const hit = near >= 0 ? replay.cs[near] : null, passed = replay.cs.filter(c => replay.t >= c.t - 1e-6);
+    $('scene').classList.toggle('crossing', !!hit);
+    S.beam.classList.toggle('hit', !!hit);
+    const lbl = $('crossLabel');
+    if (passed.length) {
+      const c = passed[passed.length - 1], who = carName(race.lanes[c.lane].spec.car);
+      lbl.hidden = false; lbl.className = 'cross-label' + (hit ? ' hit' : '');
+      setText(lbl, `P${passed.length} · ${who} · ET ${c.et.toFixed(3)} s` + (passed.length === 2 ? ` · margin ${(replay.cs[1].t - replay.cs[0].t).toFixed(3)} s` : ''));
+    } else lbl.hidden = true;
+    setText($('replayClock'), `${fmtClock(replay.t - tr.green)} / ${fmtClock(replay.to - tr.green)}`);
+    const v = String(Math.round((replay.t - replay.from) * 1000)); if ($('scrub').value !== v && !scrubbing) $('scrub').value = v;
+    $('playBtn').textContent = replay.playing ? '❚❚' : '▶'; $('playBtn').setAttribute('aria-label', replay.playing ? 'Pause replay' : 'Play replay');
+  }
+  let scrubbing = false;
+  $('scrub').addEventListener('input', () => { scrubbing = true; if (replay) { replay.playing = false; replaySeek(replay.from + +$('scrub').value / 1000); } });
+  $('scrub').addEventListener('change', () => { scrubbing = false; });
+  $('playBtn').onclick = () => replayToggle();
+  $('rateBtn').onclick = () => setRate(replay && replay.rate === 0.5 ? 1 : 0.5);
+  $('toResults').onclick = () => showResults();
 
-  /* ---------- matchup selectors ---------- */
+  /* =========================================================
+     Results: one card per racer in finishing order
+     ========================================================= */
+  function showResults() {
+    const r = race.results();
+    const order = r.lanes.slice().sort((a, b) => {
+      const fa = a.red || a.dns, fb = b.red || b.dns;
+      if (fa !== fb) return fa ? 1 : -1;
+      return a.crossing - b.crossing;
+    });
+    let title;
+    switch (r.outcome) {
+      case 'double-foul': title = 'Double foul — no winner'; break;
+      case 'tie': title = 'Dead heat'; break;
+      case 'foul': title = r.winner === 0 ? 'Opponent fouled — you win' : (r.lanes[0].dns ? 'No start — you lose' : 'Red light — you lose'); break;
+      default: title = r.winner === 0 ? `You win by ${r.margin.toFixed(3)} s` : `You lose by ${r.margin.toFixed(3)} s`;
+    }
+    $('resultTitle').textContent = title;
+    $('resultCards').innerHTML = '';
+    order.forEach((ln, k) => {
+      const i = ln.lane, spec = race.lanes[i].spec, bl = buildLong(spec), win = r.winner === i && r.outcome !== 'tie';
+      const foul = ln.red ? 'Red light' : ln.dns ? 'No start' : '';
+      const card = document.createElement('article');
+      card.className = 'rcard' + (win ? ' win' : '') + (foul ? ' foul' : '') + (i === 0 ? ' you' : '');
+      const margin = win && r.margin != null && r.outcome === 'win' ? `Wins by ${r.margin.toFixed(3)} s` : win && r.outcome === 'foul' ? 'Wins — opponent fouled' : r.outcome === 'tie' ? 'Dead heat' : (!foul && r.margin != null && r.outcome === 'win' ? `+${r.margin.toFixed(3)} s` : '');
+      card.innerHTML = `<div class="rc-top"><b class="rc-pos">P${k + 1}</b><div class="rc-name"><h3></h3><small>${i === 0 ? 'You' : 'CPU · ' + KM.DIFFICULTY[race.difficulty].name} · lane ${i + 1}</small><p class="rc-build"></p><p class="rc-power"></p></div><canvas class="rc-car" aria-hidden="true"></canvas></div>
+        <div class="rc-stats"><div><small>400 m</small><b>${fmt(ln.splits.m400, 2)}<i> s</i></b></div><div class="et"><small>1,000 m (ET)</small><b>${fmt(ln.et, 3)}<i> s</i></b></div><div><small>Trap speed</small><b>${ln.finishSpeed != null ? Math.round(ln.finishSpeed) : '—'}<i> km/h</i></b></div></div>
+        <div class="rc-foot"><span>RT ${fmt(ln.reaction, 3)}</span><span>60 ft ${fmt(ln.splits.ft60, 3)}</span><span>800 m ${fmt(ln.splits.m800, 2)}</span>${foul ? `<span class="tag bad">✕ ${foul}</span>` : margin ? `<span class="tag ${win ? 'win' : ''}">${win ? '★ ' : ''}${margin}</span>` : ''}</div>`;
+      card.querySelector('h3').textContent = carName(spec.car);
+      card.querySelector('.rc-build').textContent = bl.line; card.querySelector('.rc-power').textContent = bl.power;
+      $('resultCards').appendChild(card);
+      SP.compose(spec.car, lookOf(spec.car, spec.build.look)).then(out => SP.drawPreview(card.querySelector('canvas'), out, 0), () => {});
+    });
+    setScreen('results');
+    announce(title);
+    $('rematchBtn').focus();
+  }
+  $('rematchBtn').onclick = () => newRace();
+  $('garageBtn').onclick = () => { showView('garage'); gSelect(byId[settings.player]); };
+  $('replayBtn').onclick = () => { if (replay) { setScreen('photo'); replay.t = replay.from; replay.playing = true; } else showPhotoFinish(); };
+  $('changeBtn').onclick = () => openSettings();
+
+  /* ---------- settings: matchup, difficulty, audio, landscape ---------- */
   function fillCarSelect(sel, value) {
     sel.innerHTML = '';
     const makes = [...new Set(CARS.map(c => c.make))];
@@ -591,15 +742,32 @@
     sel.value = value;
   }
   function refreshSelectors() { fillCarSelect($('pCar'), settings.player); fillCarSelect($('oCar'), settings.opponent); $('diff').value = settings.difficulty; $('autoShift').checked = settings.autoShift; $('mute').checked = settings.muted; $('volume').value = Math.round(settings.volume * 100); }
+  function openSettings() { refreshSelectors(); const d = $('settingsDlg'); if (!d.open) d.showModal(); }
+  $('settingsBtn').onclick = () => { if (race && race.phase !== 'pre' && race.phase !== 'done') pause(); openSettings(); };
+  $('closeSettings').onclick = () => $('settingsDlg').close();
+  $('settingsDlg').addEventListener('close', () => { act.focus({ preventScroll: true }); });
   $('matchup').addEventListener('input', e => { if (e.target.id === 'volume') { settings.volume = +e.target.value / 100; AU.setVolume(settings.volume); } });
   $('matchup').addEventListener('change', e => {
+    const before = settings.player + settings.opponent + settings.difficulty + settings.autoShift;
     settings.player = $('pCar').value; settings.opponent = $('oCar').value; settings.difficulty = $('diff').value;
     settings.autoShift = $('autoShift').checked; settings.muted = $('mute').checked; settings.volume = +$('volume').value / 100; saveSettings();
     AU.setMuted(settings.muted); AU.setVolume(settings.volume);
     if (e.target.id === 'mute' || e.target.id === 'volume') { if (!voices.p) startVoices(); return; }
-    if (race && (race.phase === 'pre' || race.phase === 'done')) newRace();
-    if (e.target.tagName === 'SELECT') e.target.blur();
+    if (before !== settings.player + settings.opponent + settings.difficulty + settings.autoShift && race && (race.phase === 'pre' || race.phase === 'done' || paused)) newRace();
   });
+  // Landscape play: fullscreen + orientation lock where the browser allows it.
+  async function goLandscape() {
+    try { if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch (e) { /* not allowed */ }
+    try { if (window.screen.orientation && window.screen.orientation.lock) await window.screen.orientation.lock('landscape'); } catch (e) { /* not supported (desktop, iOS) */ }
+    $('rotateHint').hidden = true;
+  }
+  $('landscapeBtn').onclick = () => { goLandscape(); $('settingsDlg').close(); };
+  $('rotateGo').onclick = () => goLandscape();
+  $('rotateDismiss').onclick = () => { $('rotateHint').hidden = true; settings.rotateHintSeen = true; saveSettings(); };
+  const portraitMQ = matchMedia('(orientation: portrait) and (max-width: 760px)');
+  const updateRotateHint = () => { $('rotateHint').hidden = !(portraitMQ.matches && !settings.rotateHintSeen); };
+  portraitMQ.addEventListener ? portraitMQ.addEventListener('change', updateRotateHint) : portraitMQ.addListener(updateRotateHint);
+  updateRotateHint();
 
   /* =========================================================
      Views
@@ -610,9 +778,10 @@
     view = v;
     $('race-view').hidden = v !== 'race'; $('garage-view').hidden = v !== 'garage';
     document.querySelectorAll('.nav').forEach(b => { if (b.dataset.view === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    document.body.dataset.view = v;
     if (v === 'race') {
       refreshSelectors();
-      if (!race || race.phase === 'pre' || race.phase === 'done') newRace();
+      if (!race || race.phase === 'pre' || (race.phase === 'done' && screen !== 'results')) newRace(); else startVoices();
       requestAnimationFrame(computeVisible);
     } else { stopVoices(); gRender(); }
     scrollTo(0, 0);
@@ -806,9 +975,9 @@
     });
   };
 
-  // collection list: the photographed garage cards
+  // collection list: the transparent sprites prepared from the green-screen renders
   const thumbs = new Map();
-  function thumbHTML(c) { return `<img src="${c.image}" alt="" loading="lazy" decoding="async" width="160" height="120">`; }
+  function thumbHTML(c) { return `<img src="art/full/${c.id}.webp" alt="" loading="lazy" decoding="async" width="160" height="70">`; }
   function gList() {
     const term = $('gSearch').value.trim().toLowerCase(), f = $('gFilter').value, list = $('gList');
     let n = 0;

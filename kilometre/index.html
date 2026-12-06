@@ -7,7 +7,7 @@
 <title>Kilometre • 1,000 m drag racing</title>
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-view="race">
 <div class="shell">
   <header class="top">
     <div class="brand"><i>///</i>KILOMETRE</div>
@@ -18,64 +18,83 @@
     <small class="tagline">1,000 m drag strip · Sepang</small>
   </header>
 
-  <!-- ================= RACE ================= -->
-  <main id="race-view">
-    <div class="titlebar">
-      <h1>Sepang night sprint</h1>
-      <form class="matchup" id="matchup" onsubmit="return false">
-        <label>Your car<select id="pCar"></select></label>
-        <span class="vs" aria-hidden="true">vs</span>
-        <label>Opponent<select id="oCar"></select></label>
-        <label>Difficulty<select id="diff"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
-        <label class="chk"><input type="checkbox" id="autoShift"> Auto-shift</label>
-        <label class="chk"><input type="checkbox" id="mute"> Mute</label>
-        <label class="vol">Volume<input type="range" id="volume" min="0" max="100" step="1" aria-label="Engine volume"></label>
-      </form>
-    </div>
+  <!-- ================= RACE: launch · live race · photo finish · results ================= -->
+  <main id="race-view" class="hud" data-screen="launch">
+    <header class="hud-head">
+      <div class="hud-brand"><span class="flag" aria-hidden="true"></span><div><strong>KILOMETRE</strong><small>Sepang / 1,000 m</small></div></div>
+      <h1 class="screen-title"><i aria-hidden="true">///</i> <span id="screenTitle">Launch</span></h1>
+      <small class="hud-event">Drag battle</small>
+      <button type="button" class="icon nav" data-view="garage" aria-label="Garage">Garage</button>
+      <button type="button" class="icon" id="settingsBtn" aria-label="Race settings">⚙</button>
+    </header>
 
-    <section class="board" aria-label="Race order">
-      <div class="row"><small>Race order</small><output id="dist">0 / 1,000 m</output></div>
-      <div class="distance" aria-hidden="true"><i id="fill"></i><b id="oppTick"></b></div>
-      <div class="markers" aria-hidden="true"><span>0 m</span><span>250</span><span>500</span><span>750</span><span>1,000 m</span></div>
-      <div id="order"></div>
+    <section class="standings" aria-label="Standings">
+      <table>
+        <thead><tr><th scope="col">Pos</th><th scope="col">Car / driver</th><th scope="col" class="build">Build</th><th scope="col" class="num">km/h</th><th scope="col" class="num" id="statusHead">Grid</th></tr></thead>
+        <tbody id="order"></tbody>
+      </table>
+      <div class="rail" aria-hidden="true"><div class="distance"><i id="fill"></i><b id="oppTick"></b></div><output id="dist">0 / 1,000 m</output></div>
     </section>
 
     <div class="scene" id="scene">
       <div id="sceneMount"></div>
+      <div class="countdown" id="countdown" hidden aria-hidden="true"></div>
+      <div class="lc-chip" id="lcChip" hidden></div>
+      <div class="cross-label" id="crossLabel" hidden></div>
       <div class="edge left" id="edgeL" hidden></div>
       <div class="edge right" id="edgeR" hidden></div>
       <div class="banner" id="banner" hidden></div>
+      <div class="replay-head" aria-hidden="true"><span>Replay</span><span class="rate" id="rateTag">0.5×</span><span class="grow"></span><span>Side-on photo finish · 1,000 m beam</span></div>
     </div>
 
-    <section class="telemetry" aria-label="Instrument cluster">
-      <div id="rpm" class="gauge"></div>
-      <div class="gear">
-        <small>Gear engaged</small>
-        <div class="leds" id="leds" aria-hidden="true"></div>
-        <output id="gear">1</output>
+    <section class="cluster" aria-label="Instrument cluster">
+      <div id="rpm" class="dial big"></div>
+      <div class="center">
+        <div id="boostDial" class="dial small"></div>
+        <div class="gearbox"><small id="gearCap">Gear</small><output id="gear">1</output></div>
         <span class="shift" id="cue"><span class="glyph" id="cueGlyph" aria-hidden="true"></span><span id="cueText"></span></span>
       </div>
-      <div id="speed" class="gauge"></div>
-    </section>
-    <section class="pods" aria-label="Engine readouts">
-      <div class="pod"><small>Boost · bar</small><b id="boost">—</b></div>
-      <div class="pod"><small>Exhaust · °C</small><b id="egt">—</b></div>
-      <div class="pod"><small>Intake · °C</small><b id="iat">—</b></div>
-      <div class="pod"><small>Air / fuel</small><b id="afr">—</b></div>
-    </section>
-
-    <div class="controls">
-      <button type="button" id="action" class="action">Hold to stage</button>
-      <div class="sub">
-        <button type="button" id="pauseBtn">Pause</button>
-        <button type="button" id="skipBtn" disabled>Skip to finish</button>
-        <button type="button" id="restartBtn">Restart</button>
+      <div id="speed" class="dial big"></div>
+      <div class="minis">
+        <div class="mini"><div id="egtDial" class="dial tiny"></div><div><small>EGT <i>°C</i></small><b id="egt">—</b></div></div>
+        <div class="mini"><div id="afrDial" class="dial tiny"></div><div><small>AFR <i>:1</i></small><b id="afr">—</b></div></div>
+        <div class="mini"><div id="iatDial" class="dial tiny"></div><div><small>IAT <i>°C</i></small><b id="iat">—</b></div></div>
+      </div>
+      <div class="controls">
+        <button type="button" id="action" class="action">Hold to stage</button>
+        <div class="sub">
+          <button type="button" id="pauseBtn">Pause</button>
+          <button type="button" id="restartBtn">Restart</button>
+          <button type="button" id="skipBtn" disabled>Skip</button>
+        </div>
         <output id="time">0.00 s</output>
       </div>
-    </div>
+    </section>
+
+    <section class="photo" id="photo" hidden aria-label="Photo finish replay">
+      <button type="button" id="playBtn" class="play" aria-label="Pause replay">❚❚</button>
+      <div class="scrubwrap"><output id="replayClock">0:00.00</output><div class="scrubtrack"><input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Replay position"><div id="scrubMarks" aria-hidden="true"></div></div></div>
+      <div class="jumps" id="jumps"></div>
+      <button type="button" id="rateBtn" class="rate" aria-pressed="true">0.5×</button>
+      <button type="button" id="toResults" class="primary">Results ▸</button>
+    </section>
+
+    <section class="results" id="results" hidden aria-labelledby="resultTitle">
+      <h2 id="resultTitle"></h2>
+      <div class="cards" id="resultCards"></div>
+      <div class="result-actions">
+        <button type="button" id="replayBtn">↺ Replay</button>
+        <button type="button" id="changeBtn">Matchup</button>
+        <button type="button" id="garageBtn">Garage</button>
+        <button type="button" id="rematchBtn" class="primary">Rematch</button>
+      </div>
+    </section>
+
+    <p class="help"><b>Keyboard:</b> hold <kbd>Space</kbd> (or <kbd>↑</kbd>) to stage and build launch revs · release on green · press again to shift up · <kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>R</kbd> restart. <b>Touch:</b> hold the big button, release on green, tap to shift. Photo finish: <kbd>Space</kbd> play/pause, <kbd>←</kbd>/<kbd>→</kbd> step one tick.</p>
     <p class="note" id="audioNote" hidden></p>
-    <p class="help"><b>Keyboard:</b> hold <kbd>Space</kbd> (or <kbd>↑</kbd>) to stage and build revs · release on green · press again to shift up · <kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>R</kbd> restart. <b>Touch:</b> hold the big button, release on green, tap to shift.</p>
     <div class="sr-only" aria-live="assertive" id="live"></div>
+
+    <div class="rotate-hint" id="rotateHint" hidden><p><b>KILOMETRE plays best in landscape.</b> Turn your phone sideways.</p><div><button type="button" id="rotateGo" class="primary">Go landscape</button><button type="button" id="rotateDismiss">Stay portrait</button></div></div>
   </main>
 
   <!-- ================= GARAGE ================= -->
@@ -165,15 +184,17 @@
   </main>
 </div>
 
-<dialog id="slipDialog" aria-labelledby="slipTitle">
-  <div class="slip-head"><small>Timing slips · 1,000 m</small><h2 id="slipTitle"></h2><p id="slipSub"></p></div>
-  <div class="slips" id="slips"></div>
-  <div class="slip-actions">
-    <button type="button" class="primary" id="rematchBtn" autofocus>Rematch</button>
-    <button type="button" id="retuneBtn">Retune in garage</button>
-    <button type="button" id="changeBtn">Change matchup</button>
-    <button type="button" id="closeSlipBtn">View track</button>
-  </div>
+<dialog id="settingsDlg" aria-labelledby="setTitle">
+  <h2 id="setTitle">Race settings</h2>
+  <form class="matchup" id="matchup" onsubmit="return false">
+    <label>Your car<select id="pCar"></select></label>
+    <label>Opponent<select id="oCar"></select></label>
+    <label>Difficulty<select id="diff"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+    <label class="chk"><input type="checkbox" id="autoShift"> Auto-shift</label>
+    <label class="chk"><input type="checkbox" id="mute"> Mute engines</label>
+    <label class="vol">Volume<input type="range" id="volume" min="0" max="100" step="1" aria-label="Engine volume"></label>
+  </form>
+  <div class="dlg-actions"><button type="button" id="landscapeBtn">⤢ Fullscreen landscape</button><button type="button" id="closeSettings" class="primary">Done</button></div>
 </dialog>
 
 <script src="cars.js"></script>

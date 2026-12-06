@@ -21,7 +21,7 @@ const NAMED = {
   const pick = async id => { await page.fill('#gSearch', ''); await page.evaluate(id => { const c = KM_CARS.find(c => c.id === id); document.getElementById('gSearch').value = c.model; document.getElementById('gSearch').dispatchEvent(new Event('input')); }, id); await page.locator('#gList button:not([hidden])').first().click(); };
 
   // ---- garage: four named builds, saved per car
-  await page.click('.nav[data-view=garage]');
+  await page.click('.nav[data-view=garage]:visible');
   // stock Kancil 850: performance stays stock, only a cosmetic change (paint + rims) is saved
   await pick(NAMED.kancil);
   await page.uncheck('input[name=factoryPaint]'); await setVal('input[name=paint]', '#22aa44'); await page.selectOption('select[name=rim]', 'disc');
@@ -56,7 +56,7 @@ const NAMED = {
   assert.strictEqual(after[NAMED.kancil].look.paint, '#22aa44'); assert.strictEqual(after[NAMED.kancil].turbo, false); assert.strictEqual(after[NAMED.kancil].tyres, 'street');
   assert.strictEqual(after[NAMED.satria].boost, 1.3); assert.strictEqual(after[NAMED.satria].exhaust, 2);
   assert.strictEqual(after[NAMED.r34].fd, 4.3); assert.strictEqual(after[NAMED.rx7].boost, 1.1); assert.ok(after[NAMED.rx7].look.stripe);
-  await page.click('.nav[data-view=garage]'); await pick(NAMED.satria);
+  await page.click('.nav[data-view=garage]:visible'); await pick(NAMED.satria);
   assert.strictEqual(await page.$eval('input[name=boost]', e => e.value), '1.3'); assert.strictEqual(await page.textContent('#gStatus'), 'Saved build');
   await page.screenshot({ path: path.join(out, 'garage-satria.png') });
   ok('four named builds survive reload and repopulate the garage');
@@ -66,7 +66,7 @@ const NAMED = {
     await page.evaluate(([id, opp]) => { __km.settings.player = id; __km.settings.opponent = opp; __km.settings.autoShift = true; __km.showView('race'); __km.newRace(); }, [id, name === 'r34' ? NAMED.rx7 : NAMED.r34]);
     await page.waitForFunction(() => __km.art.p && __km.art.o && __km.voices.p && __km.voices.o, null, { timeout: 8000 });
     await page.keyboard.down('Space');
-    await page.waitForFunction(() => __km.race.tree && __km.race.t >= __km.race.tree.green + 0.15);
+    await page.waitForFunction(() => __km.race.tree && __km.race.t >= __km.race.tree.green + 0.15, null, { timeout: 15000 });
     await page.keyboard.up('Space');
     await page.waitForTimeout(1500);
     const live = await page.evaluate(() => ({ last: __km.voices.p.last, opp: __km.voices.o.last, profile: __km.voices.p.profile, oProfile: __km.voices.o.profile, levels: [__km.voices.p.level, __km.voices.o.level], ctx: KMAudio.ctx.state, turbo: __km.race.player.spec.turbo, recol: __km.art.p.out.recoloured, limit: __km.race.player.spec.limit }));
@@ -76,11 +76,18 @@ const NAMED = {
     if (!live.turbo) assert.strictEqual(live.last.boostBar, 0, 'NA car sends no boost');
     await page.screenshot({ path: path.join(out, `race-${name}.png`) });
     await page.evaluate(() => __km.finishNow());
-    await page.waitForSelector('#slipDialog[open]', { timeout: 5000 });
-    const slip = await page.evaluate(() => { const r = __km.race.results(); return { outcome: r.outcome, et: r.lanes[0].et, rt: r.lanes[0].reaction, sp: r.lanes[0].finishSpeed, text: document.getElementById('slips').textContent }; });
-    assert.ok(slip.et > 10 && slip.et < 70 && slip.sp > 80 && /Winning margin/.test(slip.text) && /Reaction/.test(slip.text), name + ' slip');
-    await page.screenshot({ path: path.join(out, `slip-${name}.png`) });
-    await page.evaluate(() => document.getElementById('slipDialog').close());
+    // photo finish: replay with the 1,000 m beam, play/pause, scrubber, 0.5x and a Results button
+    await page.waitForFunction(() => document.getElementById('race-view').dataset.screen === 'photo', null, { timeout: 5000 });
+    assert.ok(await page.isVisible('#playBtn') && await page.isVisible('#scrub') && await page.isVisible('#toResults'));
+    assert.strictEqual(await page.textContent('#rateBtn'), '0.5×');
+    await page.click('#jumps button'); await page.waitForTimeout(150);
+    assert.ok(await page.evaluate(() => document.getElementById('scene').classList.contains('crossing')), name + ' crossing frame highlighted');
+    await page.screenshot({ path: path.join(out, `photo-${name}.png`) });
+    await page.click('#toResults');
+    const slip = await page.evaluate(() => { const r = __km.race.results(); return { outcome: r.outcome, et: r.lanes[0].et, rt: r.lanes[0].reaction, sp: r.lanes[0].finishSpeed, text: document.getElementById('resultCards').textContent, cards: document.querySelectorAll('#resultCards .rcard').length }; });
+    assert.ok(slip.et > 10 && slip.et < 70 && slip.sp > 80 && slip.cards === 2 && /1,000 m \(ET\)/i.test(slip.text) && /400 m/i.test(slip.text) && /Trap speed/i.test(slip.text), name + ' results');
+    assert.ok(await page.isVisible('#rematchBtn') && await page.isVisible('#garageBtn'));
+    await page.screenshot({ path: path.join(out, `results-${name}.png`) });
     ok(`${name}: finished ET ${slip.et.toFixed(3)} s, RT ${slip.rt.toFixed(3)}, ${slip.sp.toFixed(1)} km/h, ${live.limit} rpm limit, voice ${live.profile}${live.turbo ? ' (boost ' + live.last.boostBar.toFixed(2) + ')' : ' (NA, no boost)'}`);
   }
 
@@ -124,15 +131,17 @@ const NAMED = {
   ok('four voices are spectrally distinct (pairwise distances ' + pairs.join(', ') + '); lifting under boost plays the turbo release (' + (spectra.liftHi / spectra.naHi).toFixed(1) + '× hiss)');
 
   // ---- volume and mute persist
-  await page.evaluate(() => __km.showView('race'));
-  await page.check('#mute'); await setVal('#volume', '35');
+  await page.evaluate(() => __km.newRace());
+  await page.click('#settingsBtn');
+  await page.check('#mute'); await setVal('#volume', '35'); await page.click('#closeSettings');
   await page.reload(); await page.waitForTimeout(300);
   const st = await page.evaluate(() => JSON.parse(localStorage.getItem('kilometre.settings.v1')));
   assert.ok(st.muted && Math.abs(st.volume - 0.35) < 1e-9 && (await page.isChecked('#mute')));
+  await page.click('#settingsBtn'); await page.uncheck('#mute'); await page.click('#closeSettings');
   ok('mute and volume persist');
 
   // ---- pause on tab switch, resume, restart
-  await page.uncheck('#mute'); await page.evaluate(() => document.activeElement.blur());
+  await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.down('Space');
   await page.waitForFunction(() => __km.race.tree && __km.race.t > __km.race.tree.amber[1]);
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -155,6 +164,8 @@ const NAMED = {
     const c = await browser.newContext({ ...dev });
     const p = await c.newPage(); watch(p);
     await p.goto(url); await p.waitForTimeout(500);
+    if (name === 'portrait') { assert.ok(await p.isVisible('#rotateHint'), 'portrait phones get the landscape prompt'); await p.click('#rotateDismiss'); }
+    else assert.ok(!(await p.isVisible('#rotateHint')));
     const box = await p.locator('#action').boundingBox();
     assert.ok(box.height >= 48, name + ' action target ≥ 48px: ' + box.height);
     assert.ok(box.y + box.height <= dev.viewport.height + 1, name + ' action visible without scrolling');
