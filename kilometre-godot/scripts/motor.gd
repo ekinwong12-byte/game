@@ -63,7 +63,17 @@ var launch := 0.0
 var beep := 0.0
 var beep_hz := 600.0
 var time := 0.0
-var inputs := {"rpm": 850.0, "throttle": 0.0, "boostBar": 0.0, "speedKmh": 0.0, "slip": 0.0}
+var inputs := {"rpm": 850.0, "throttle": 0.0, "boostBar": 0.0, "speedKmh": 0.0, "slip": 0.0, "gear": 0}
+
+# --- realism layers on top of the supplied voice ---
+var overrun := 0.0          # seconds of crackle window left after a lift / shift
+var pop_env := 0.0          # current exhaust pop
+var pop_res: Resonance      # pops ring through the exhaust, a little higher than the tail note
+var flutter := 0.0          # compressor surge chatter after a lift under boost
+var gear_phase := 0.0
+var wind_a := 0.0
+var wind_b := 0.0
+var spool_hiss := 0.0
 
 
 func _init(sample_rate: float, profile_id: String, v: Dictionary) -> void:
@@ -80,6 +90,7 @@ func _init(sample_rate: float, profile_id: String, v: Dictionary) -> void:
 	tail = Resonance.new(rate, ex, 1.8)
 	collector = Resonance.new(rate, ex * 2.67, 1.15)
 	intake = Resonance.new(rate, ih, 2.1)
+	pop_res = Resonance.new(rate, ex * 1.6, 3.0)
 	response = 35.0 + float(v.redline) / 420.0 - float(v.litres) * 4.0
 	spool_rate = 10.0 - float(v.litres)
 	var re := RegEx.new()
@@ -97,16 +108,22 @@ func update(state: Dictionary) -> void:
 		inputs[k] = state[k]
 	if prev_t - float(inputs.throttle) > 0.42 and prev_b > 0.18:
 		event("lift", minf(1.0, prev_b))
+	if prev_t - float(inputs.throttle) > 0.42 and float(inputs.rpm) > 3200.0:
+		overrun = maxf(overrun, 0.9)     # lifting off at high revs: the exhaust crackles
 
 
 func event(kind: String, strength: float = 1.0) -> void:
 	match kind:
 		"lift":
 			release = maxf(release, strength)
+			flutter = maxf(flutter, strength)
 		"shift":
 			shift = 0.12
+			overrun = maxf(overrun, 0.14)    # ignition cut on the shift: a sharp bang or two
+			pop_env = maxf(pop_env, 0.7)
 			if boost > 0.18:
 				release = minf(0.95, boost)
+				flutter = maxf(flutter, minf(0.8, boost))
 		"launch":
 			launch = 0.16
 		"amber", "green":
@@ -165,4 +182,28 @@ func sample() -> float:
 	var mix := pipe_a * 0.68 + pipe_b * 0.35 + exhaust * 0.85 + intk * 0.58
 	ac = 0.997 * ac + mix - prev_input
 	prev_input = mix
-	return tanh(1.65 * (ac + turbo + dump + shift_hit + tyre + bp + road * (0.14 * noise_low + 0.025 * sin(TAU * whine)))) * 0.86
+	# exhaust crackle: random unburnt-fuel bangs while off throttle at high revs
+	if overrun > 0.0:
+		overrun -= dt
+		var chance := 0.0006 * clampf((rpm - 2500.0) / 4500.0, 0.0, 1.0) * (1.0 - load_s)
+		if float(lcg & 0xFFFF) / 65535.0 < chance:
+			pop_env = maxf(pop_env, 0.45 + 0.55 * absf(noise))
+	var pops := pop_res.run(pop_env * noise) * 1.4 + pop_env * noise * 0.25
+	pop_env *= exp(-dt * 140.0)
+	# turbo: compressor surge flutter after a lift, plus intake hiss that grows with boost
+	var flut := 0.0
+	if flutter > 0.01:
+		flut = flutter * (0.5 + 0.5 * sin(TAU * 17.0 * time)) * noise_low * 0.35
+		flutter *= exp(-dt * 3.2)
+	spool_hiss += 0.3 * ((noise - noise_low) - spool_hiss)
+	var hiss := spool_hiss * minf(1.0, boost) * 0.05 * load_s
+	# straight-cut gearbox whine (pitch follows road speed through the gear) and wind rush
+	var gear := int(inputs.get("gear", 0))
+	var whine2 := 0.0
+	if gear > 0:
+		gear_phase = fmod(gear_phase + rev * 2.9 * dt, 1.0)
+		whine2 = sin(TAU * gear_phase) * 0.018 * clampf(road * 2.0, 0.0, 1.0) * (0.4 + 0.6 * load_s)
+	wind_a += 0.05 * (noise - wind_a)
+	wind_b += 0.2 * (wind_a - wind_b)
+	var wind := (wind_a - wind_b) * 0.9 * road * road
+	return tanh(1.65 * (ac + turbo + dump + shift_hit + tyre + bp + road * (0.14 * noise_low + 0.025 * sin(TAU * whine)) + pops + flut + hiss + whine2 + wind)) * 0.86

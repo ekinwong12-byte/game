@@ -124,7 +124,7 @@ func _build_ui() -> void:
 	var rv := RailView.new()
 	rv.view = self
 	rail = rv
-	rail.custom_minimum_size = Vector2(0, 14)
+	rail.custom_minimum_size = Vector2(0, 22)
 	sv.add_child(rail)
 
 	track = TrackView.new()
@@ -265,12 +265,14 @@ func _layout() -> void:
 	var H := size.y
 	var m := 10.0
 	UI.place(head, m, m, W - 2 * m, 54)
-	UI.place(standings, m, 70, W - 2 * m, 112)
+	# the panel must be tall enough for header + two rows + the 1 km progress rail
+	var st_h := maxf(120.0, standings.get_combined_minimum_size().y)
+	UI.place(standings, m, 70, W - 2 * m, st_h)
 	var narrow := W < 1000.0
 	for r in rows:
 		r.build.visible = not narrow     # collapse build details first on narrow screens
 	header_build.visible = not narrow
-	var scene_top := 188.0
+	var scene_top := 70.0 + st_h + 6.0
 	var cluster_h := clampf(H * 0.37, 230.0, 300.0)
 	var scene_h := H - scene_top - cluster_h - 2 * m
 	if screen == "results":
@@ -659,7 +661,7 @@ func _feed_voices() -> void:
 			launch_sent[i] = true; v.event("launch")
 		if l.gear != gear_seen[i]:
 			gear_seen[i] = l.gear; v.event("shift")
-		v.feed({"rpm": l.rpm, "throttle": l.throttle, "boostBar": l.boost_now, "speedKmh": l.v * 3.6, "slip": clampf((l.vw - l.v) / 4.0, 0.0, 1.0)})
+		v.feed({"rpm": l.rpm, "throttle": l.throttle, "boostBar": l.boost_now, "speedKmh": l.v * 3.6, "slip": clampf((l.vw - l.v) / 4.0, 0.0, 1.0), "gear": l.gear if l.launched else 0})
 	if race.phase == "done":
 		for v in vs:
 			v.fade(0.25)
@@ -821,13 +823,24 @@ class RailView extends Control:
 	func _draw() -> void:
 		if view.race == null:
 			return
+		# 1 km progress: amber = you, blue tick = opponent, chequered flag at 1,000 m
+		var font := get_theme_default_font()
+		var label := "%s / 1,000 M" % UI.fmt_int(minf(view.race.player.x, KMSim.FINISH))
+		var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var w := size.x - lw - 24.0
 		var y := size.y / 2.0
-		draw_line(Vector2(0, y), Vector2(size.x, y), UI.LINE, 4.0)
-		var px: float = clampf(view.race.player.x / KMSim.FINISH, 0.0, 1.0) * size.x
-		var ox: float = clampf(view.race.opponent.x / KMSim.FINISH, 0.0, 1.0) * size.x
+		draw_line(Vector2(0, y), Vector2(w, y), UI.LINE, 6.0)
+		for k in range(1, 10):
+			draw_line(Vector2(w * k / 10.0, y - 5), Vector2(w * k / 10.0, y + 5), UI.LINE, 1.0)
+		var px: float = clampf(view.race.player.x / KMSim.FINISH, 0.0, 1.0) * w
+		var ox: float = clampf(view.race.opponent.x / KMSim.FINISH, 0.0, 1.0) * w
 		draw_line(Vector2(0, y), Vector2(px, y), UI.AMBER, 6.0)
-		draw_rect(Rect2(ox - 2, 0, 4, size.y), UI.BLUE)
-		draw_rect(Rect2(px - 2, 0, 4, size.y), UI.AMBER)
+		draw_rect(Rect2(ox - 2, 1, 4, size.y - 2), UI.BLUE)
+		draw_rect(Rect2(px - 3, 0, 6, size.y), UI.AMBER)
+		for q in 4:
+			for r in 2:
+				draw_rect(Rect2(w - 8 + q * 3, y - 6 + r * 6, 3, 6), Color.WHITE if (q + r) % 2 == 0 else Color.BLACK)
+		draw_string(font, Vector2(size.x - lw, y + 6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UI.MUTED)
 
 
 class TrackView extends Control:

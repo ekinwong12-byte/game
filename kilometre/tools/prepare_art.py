@@ -72,6 +72,18 @@ def background_model(rgb, cap_y):
         out[..., c] = (Xa @ coef).reshape(h, w)
     return out
 
+def tyre_dark(gray, c):
+    """Share of dark pixels in the outer ring of a candidate circle (the tyre sidewall)."""
+    h, w = gray.shape
+    cx, cy, r = float(c[0]), float(c[1]), float(c[2])
+    y0, y1, x0, x1 = int(max(0, cy - r)), int(min(h, cy + r + 1)), int(max(0, cx - r)), int(min(w, cx + r + 1))
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    d = np.hypot(xx - cx, yy - cy)
+    ring = (d > r * 0.78) & (d < r * 0.98)
+    if not ring.any():
+        return 0.0
+    return float((gray[y0:y1, x0:x1][ring] < 70).mean())
+
 def find_wheels(rgb, mask, cap_y):
     h, w = rgb.shape[:2]
     g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
@@ -86,11 +98,14 @@ def find_wheels(rgb, mask, cap_y):
         circles = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1, minDist=L * 0.3, param1=110, param2=p2, minRadius=rmin, maxRadius=rmax)
         if circles is None: continue
         cs = [c for c in circles[0] if c[1] > top + (bottom - top) * 0.45 and c[1] + c[2] * 0.6 < cap_y]
-        rear = [c for c in cs if c[0] < left + L * 0.45]
-        front = [c for c in cs if c[0] > left + L * 0.55]
+        # wheels sit inside the body length, never on the bumpers/headlights at either end
+        rear = [c for c in cs if left + L * 0.12 < c[0] < left + L * 0.38]
+        front = [c for c in cs if left + L * 0.62 < c[0] < left + L * 0.88]
         for a in rear:
             for b in front:
-                score = abs(a[1] - b[1]) + abs(a[2] - b[2]) * 2 - (a[2] + b[2]) * 0.3
+                if not 0.52 < (b[0] - a[0]) / L < 0.74: continue   # plausible wheelbase
+                # real wheels have a dark rubber ring; bumper curves and lamps do not
+                score = abs(a[1] - b[1]) + abs(a[2] - b[2]) * 2 - (a[2] + b[2]) * 0.3 - 30 * (tyre_dark(g, a) + tyre_dark(g, b))
                 if best is None or score < best[0]: best = (score, a, b)
         if best and best[0] < 12: break
     if best is None:
@@ -333,7 +348,11 @@ def process_keyed(path, out_dir):
         sy = np.clip((gy - d / 2 + cy).round().astype(int), 0, h - 1)
         crop[..., :3] = rgb[sy, sx]
         dist = np.hypot(gx + 0.5 - d / 2, gy + 0.5 - d / 2)
-        crop[..., 3] = (np.clip(r * 1.02 - dist + 0.5, 0, 1) * a[sy, sx] * 255).astype(np.uint8)
+        crop[..., 3] = (np.clip(r * 0.97 - dist + 0.5, 0, 1) * a[sy, sx] * 255).astype(np.uint8)
+        # the outer ring is tyre sidewall: anything bright there is fender lip or body, which would spin
+        lum = crop[..., :3].astype(np.int16).mean(axis=2)
+        lip = (dist > r * 0.8) & (lum > 95)
+        crop[lip, :3] = (30, 31, 33)
         crops.append(crop)
         # behind the spinning layer: a dark hub disc (shows between spokes, like the real wheel's shadowed barrel)
         well = (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.98) ** 2

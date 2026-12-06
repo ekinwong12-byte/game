@@ -20,6 +20,7 @@ func setup(car: Dictionary, lvl: float, is_far: bool) -> void:
 	level = lvl
 	far = is_far
 	_lp_k = 1.0 - exp(-TAU * 2600.0 / RATE) if far else 1.0
+	bus = _engine_bus()
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = RATE
 	gen.buffer_length = 0.12
@@ -56,3 +57,36 @@ func _process(_delta: float) -> void:
 		_lp += _lp_k * (s - _lp)
 		var o := _lp * gain * _fade
 		_pb.push_frame(Vector2(o * pan_l, o * pan_r))
+
+
+## One shared "Engine" bus: a short outdoor reverb (pit wall and grandstand), a compressor to glue the
+## layers like a real recording, and a hard limiter so two cars at full noise never clip.
+static func _engine_bus() -> StringName:
+	var bus_name := &"Engine"
+	if AudioServer.get_bus_index(bus_name) >= 0:
+		return bus_name
+	AudioServer.add_bus()
+	var idx := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(idx, bus_name)
+	AudioServer.set_bus_send(idx, &"Master")
+	var rev := AudioEffectReverb.new()
+	rev.room_size = 0.42
+	rev.damping = 0.55
+	rev.spread = 0.8
+	rev.hipass = 0.15
+	rev.wet = 0.14
+	rev.dry = 1.0
+	rev.predelay_msec = 35.0
+	AudioServer.add_bus_effect(idx, rev)
+	var comp := AudioEffectCompressor.new()
+	comp.threshold = -14.0
+	comp.ratio = 3.5
+	comp.attack_us = 2000.0
+	comp.release_ms = 120.0
+	comp.gain = 3.0
+	AudioServer.add_bus_effect(idx, comp)
+	var lim := AudioEffectHardLimiter.new()
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(idx, lim)
+	return bus_name
+
