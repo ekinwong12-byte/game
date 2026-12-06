@@ -283,6 +283,7 @@ func open() -> void:
 	panel.visible = true
 	set_tab(tab)
 	_update_info()
+	game._refresh_layout()   # the placement checks build on the current walk grid
 	(func(): Visuals.slide_up(panel)).call_deferred()
 	_build_grid()
 	if not bool(game.ui.settings.get_value("tutorial", "build_done", false)) and not game.demo:
@@ -292,7 +293,7 @@ func open() -> void:
 func close() -> void:
 	if not active:
 		return
-	if ghost and ghost_ok and (_touch or not moving.is_empty()):
+	if ghost and ghost_ok and not _auto_ghost and (_touch or not moving.is_empty()):
 		_place()   # pressing Done with an item that fits builds it rather than throwing it away
 	cancel_ghost()
 	_select({})
@@ -319,6 +320,7 @@ func _lock_speed(on: bool) -> void:
 # ===================================================================== ghost
 func start_ghost(id: String, rot := 0) -> void:
 	cancel_ghost(false)
+	_auto_ghost = false
 	_select({})
 	ghost_id = id
 	ghost_rot = rot
@@ -333,8 +335,21 @@ func start_ghost(id: String, rot := 0) -> void:
 	var centre := _ground_point(Vector2(vp.x * 0.5, (vp.y - panel.size.y) * 0.5))
 	if not moving.is_empty():
 		centre = moving.pos
+	else:
+		ghost_rot = _last_rot.get(id, rot)
+		if _last_pos != null and _on_screen(_last_pos):
+			centre = _last_pos    # start beside the last thing built (while it's in view)
 	_set_ghost(_find_spot(centre))
 	_update_buttons()
+
+
+func _on_screen(p: Vector3) -> bool:
+	var cam: Camera3D = game.camera
+	if cam.is_position_behind(p):
+		return false
+	var sp := cam.unproject_position(p)
+	var vp: Vector2 = game.get_viewport().get_visible_rect().size
+	return Rect2(Vector2.ZERO, Vector2(vp.x, vp.y - panel.size.y)).has_point(sp)
 
 
 ## Snaps to the half-metre grid, stepping back inward if rounding pushed it over an edge.
@@ -356,24 +371,83 @@ func _snap_inside(p: Vector3, fp: Vector2) -> Vector3:
 
 
 var _spot_found := true
+var _last_rot := {}              # item id -> the way the last one was turned
+var _last_pos = null             # where the last item went, so the next starts beside it
+var _auto_ghost := false         # the preview is the automatic "next one" (Done won't buy it)
+const SEARCH_BUDGET_MS := 250   # a full room can never freeze the game while searching
 
 
-## The nearest spot (in growing rings) where the current ghost item fits.
+## The nearest spot where the current ghost item fits: first in growing rings around `near`,
+## then anywhere in the build areas (nearest first), so a full room just sends it next door.
+## Overlaps are tested cheaply first; the slower walk-path test only runs on spots that pass,
+## within a time budget, so even a packed restaurant can't freeze the game.
 func _find_spot(near: Vector3, max_r := 24) -> Vector3:
 	var fp := Catalog.footprint(ghost_id, ghost_rot)
+	var it := Catalog.item(ghost_id)
 	near = _clamp_to_room(near, fp)
-	var best := near
+	var t0 := Time.get_ticks_msec()
+	var occ := _occupied_rects()
+	var tried := {}
+	var cands: Array = []
 	for r in range(0, max_r + 1):
 		for dx in range(-r, r + 1):
 			for dz in range(-r, r + 1):
-				if maxi(absi(dx), absi(dz)) != r:
-					continue
-				var c := _snap_inside(_clamp_to_room(near + Vector3(dx * GRID, 0, dz * GRID), fp), fp)
-				if game.check_placement(ghost_id, _wall_pos(c), ghost_rot, moving).ok:
-					_spot_found = true
-					return c
+				if maxi(absi(dx), absi(dz)) == r:
+					cands.append(_snap_inside(_clamp_to_room(near + Vector3(dx * GRID, 0, dz * GRID), fp), fp))
+	var far: Array = []
+	if it.kind != "wall" and max_r >= 24:
+		for area in game.build_areas():
+			var x: float = area.position.x + fp.x * 0.5
+			while x <= area.end.x - fp.x * 0.5 + 0.001:
+				var z: float = area.position.y + fp.y * 0.5
+				while z <= area.end.y - fp.y * 0.5 + 0.001:
+					far.append(_snap_inside(Vector3(x, 0, z), fp))
+					z += GRID
+				x += GRID
+		far.sort_custom(func(a, b): return a.distance_squared_to(near) < b.distance_squared_to(near))
+	cands.append_array(far)
+	for c in cands:
+		var key := Vector2i(roundi(c.x * 4), roundi(c.z * 4))
+		if tried.has(key):
+			continue
+		tried[key] = true
+		var wp := _wall_pos(c)
+		if it.kind != "wall" and _hits(occ, c, fp):
+			continue
+		if not game.check_placement(ghost_id, wp, ghost_rot, moving, true).ok:
+			continue
+		if game.check_placement(ghost_id, wp, ghost_rot, moving).ok:
+			_spot_found = true
+			return c
+		if Time.get_ticks_msec() - t0 > SEARCH_BUDGET_MS:
+			break
 	_spot_found = false
-	return best
+	return near
+
+
+## Footprints of placed items on the ghost's layer (floor items, rugs or ceiling).
+func _occupied_rects() -> Array:
+	var kind: String = Catalog.item(ghost_id).kind
+	var layer := "rug" if kind == "rug" else ("ceiling" if kind == "ceiling" else "solid")
+	var out: Array = []
+	for r in game.placed:
+		if r == moving:
+			continue
+		var rk: String = Catalog.item(r.id).kind
+		var rl := "rug" if rk == "rug" else ("ceiling" if rk == "ceiling" else ("solid" if game._blocks_walking(r.id) else "none"))
+		if rl != layer:
+			continue
+		var f: Dictionary = game._footprint(r.id, r.pos, r.rot, r.yaw)
+		out.append(Rect2(f.pos.x - f.size.x * 0.5, f.pos.z - f.size.y * 0.5, f.size.x, f.size.y))
+	return out
+
+
+func _hits(occ: Array, c: Vector3, fp: Vector2) -> bool:
+	var rect := Rect2(c.x - fp.x * 0.5, c.z - fp.y * 0.5, fp.x, fp.y).grow(-0.01)
+	for o in occ:
+		if rect.intersects(o):
+			return true
+	return false
 
 
 func _wall_pos(p: Vector3) -> Vector3:
@@ -423,6 +497,7 @@ func cancel_ghost(put_back := true) -> void:
 
 func rotate() -> void:
 	if ghost:
+		_auto_ghost = false
 		game.sfx("build_rotate")
 		ghost_rot = (ghost_rot + 1) % 4
 		_last_cell = Vector2i(-999, -999)
@@ -452,6 +527,7 @@ func _snap(v: float, size: float) -> float:
 func _update_ghost(screen: Vector2, force := false) -> void:
 	if ghost == null:
 		return
+	_auto_ghost = false
 	var p := _clamp_to_room(_ground_point(screen), Catalog.footprint(ghost_id, ghost_rot))
 	_set_ghost(p, force)
 
@@ -698,15 +774,21 @@ func _place() -> void:
 	moving = {}
 	_update_info()
 	_fill_cards()
-	if was_moving or _touch or game.money < Catalog.item(ghost_id).cost:
-		# on touch, building finishes the item; tap a card again to build another
-		var built_name: String = tr(Catalog.item(ghost_id).name)
+	if not was_moving:
+		_last_rot[ghost_id] = ghost_rot
+		_last_pos = ghost_pos
+	if was_moving or game.money < Catalog.item(ghost_id).cost:
 		cancel_ghost(false)
-		if _touch and not was_moving:
-			hint.text = tr("%s built! Tap a card to build more") % built_name
 	else:
+		# keep building the same item: the next one waits on the nearest free spot, turned the
+		# same way, so a row of tables is just Buy, Buy, Buy
+		var built_name: String = tr(Catalog.item(ghost_id).name)
 		_last_cell = Vector2i(-999, -999)
-		_set_ghost(_find_spot(ghost_pos))  # keep placing the same item, on the next free spot
+		_set_ghost(_find_spot(ghost_pos))
+		_auto_ghost = true
+		if ghost_ok:
+			hint.text = tr("%s built! Buy again for the next one, or tap Cancel") % built_name if _touch \
+				else tr("%s built! Click to place the next one, or right-click to stop") % built_name
 	_update_buttons()
 
 
@@ -854,6 +936,7 @@ func _update_buttons() -> void:
 	btn_rotate.disabled = not (has or ghost != null)
 	if btn_undo:
 		btn_undo.disabled = _history.is_empty() and ghost == null
+		btn_undo.text = tr("Cancel") if ghost != null and moving.is_empty() else tr("Undo")
 	if btn_place:
 		btn_place.visible = ghost != null and _touch
 		if ghost != null:

@@ -9,6 +9,8 @@ var menu_list: VBoxContainer
 var upgrades_panel: PanelContainer
 var upgrades_list: VBoxContainer
 var ach_panel: PanelContainer
+var staff_panel: PanelContainer
+var staff_list: VBoxContainer
 var ach_body: VBoxContainer
 var photo: PhotoStudio
 var _refresh_timer := 0.0
@@ -27,6 +29,8 @@ func setup(g) -> void:
 	upgrades_panel = _scroll_panel(tr("UPGRADES & EXPANSIONS"), 660)
 	upgrades_list = upgrades_panel.get_meta("list")
 	_tabbed(upgrades_panel, "upgrades")
+	staff_panel = _scroll_panel(tr("STAFF"), 600)
+	staff_list = staff_panel.get_meta("list")
 	ach_panel = _scroll_panel(tr("ACHIEVEMENTS & REVIEWS"), 640)
 	ach_body = ach_panel.get_meta("list")
 	photo = PhotoStudio.new()
@@ -51,7 +55,7 @@ func _scroll_panel(title: String, width: float) -> PanelContainer:
 
 
 func close_all() -> void:
-	for p in [menu_panel, upgrades_panel, ach_panel]:
+	for p in [menu_panel, upgrades_panel, ach_panel, staff_panel]:
 		Visuals.pop_out(p)
 
 
@@ -69,6 +73,10 @@ func toggle_menu() -> void:
 
 func toggle_upgrades() -> void:
 	_toggle(upgrades_panel)
+
+
+func toggle_staff() -> void:
+	_toggle(staff_panel)
 
 
 func toggle_achievements() -> void:
@@ -135,6 +143,8 @@ func refresh() -> void:
 		_refresh_upgrades()
 	if ach_panel.visible:
 		_refresh_achievements()
+	if staff_panel.visible:
+		_refresh_staff()
 
 
 ## Upgrade and expansion pictures (rendered by tools/make_upgrade_icons.gd).
@@ -632,12 +642,91 @@ func _refresh_achievements() -> void:
 		_row(ach_body, ("✓  " if done else "") + tr(a.name), tr(a.desc), tr("Done") if done else "+$%d" % a.money, false, Callable())
 
 
+# ===================================================================== staff
+## Every role in one place: who does what, how many you have, and what the restaurant needs now.
+func _refresh_staff() -> void:
+	_clear(staff_list)
+	var dirty: int = game.tables.filter(func(t): return not t.dirty.is_empty()).size()
+	var waiting: int = 0
+	for p in game.queue:
+		waiting += p.size()
+	var now: Label = game._label(tr("Right now: %d tables to clear · %d guests waiting · lost today %d") % [dirty, waiting, game.today.lost], 14, Color("fff3df"))
+	now.autowrap_mode = TextServer.AUTOWRAP_WORD
+	staff_list.add_child(now)
+	var tip := _staff_advice(dirty, waiting)
+	if tip != "":
+		var t: Label = game._label(tip, 14, Color("ffd34d"))
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD
+		staff_list.add_child(t)
+	var defs := {}
+	for d in game._shop_defs():
+		defs[d.id] = d
+	var c: Dictionary = defs.chef
+	_row(staff_list, tr("Chefs  %d / %d") % [game.chefs.size(), game.chef_capacity()],
+		tr("Cook the orders, one stove each. $20 a day."),
+		tr("Max") if c.max else tr("Hire $%d") % c.cost, not c.max, func(): game.buy("chef"), c.cost, _staff_pic("chef"))
+	var w: Dictionary = defs.waiter
+	_row(staff_list, tr("Waiters  %d / %d") % [game.waiters.size(), game.waiter_homes().size()],
+		tr("Take orders and carry plates to the tables. They only clear tables when nobody else can. $15 a day."),
+		tr("Max") if w.max else tr("Hire $%d") % w.cost, not w.max, func(): game.buy("waiter"), w.cost, _staff_pic("waiter"))
+	var cl_max: bool = game.bussers.size() >= game.cleaner_cap()
+	var cl_lock: bool = game.level < 2
+	_row(staff_list, tr("Cleaners  %d / %d") % [game.bussers.size(), game.cleaner_cap()],
+		tr("Only clear dirty tables, so new guests sit down sooner (and scrub the kitchen when it's quiet). More tables, more cleaners. $%d a day.") % game.CLEANER_WAGE,
+		tr("Level %d") % 2 if cl_lock else (tr("Max") if cl_max else tr("Hire $%d") % game.cleaner_cost()), not (cl_max or cl_lock),
+		func(): _hire_role("cleaner"), game.cleaner_cost(), _staff_pic("clean"))
+	var ca_lock: bool = game.level < 3
+	if game.has_cashier():
+		_row(staff_list, tr("Cashier  1 / 1"), tr("At the register by the door: bills are paid at once, the queue waits longer and guests tip a little more. $%d a day.") % game.CASHIER_WAGE,
+			tr("Hired"), false, Callable(), 0, _staff_pic("cash"))
+	else:
+		_row(staff_list, tr("Cashier  0 / 1"), tr("At the register by the door: bills are paid at once, the queue waits longer and guests tip a little more. $%d a day.") % game.CASHIER_WAGE,
+			tr("Level %d") % 3 if ca_lock else tr("Hire $%d") % game.cashier_cost(), not ca_lock,
+			func(): _hire_role("cashier"), game.cashier_cost(), _staff_pic("cash"))
+	if not game.runners.is_empty():
+		_row(staff_list, tr("Food runners  %d") % game.runners.size(), tr("Carry plates from the pass to the tables (more in Upgrades > Kitchen)."),
+			tr("Hired"), false, Callable(), 0, _staff_pic("serve"))
+
+
+func _staff_advice(dirty: int, waiting: int) -> String:
+	if dirty >= 3 and game.bussers.size() < game.cleaner_cap() and game.level >= 2:
+		return tr("Tip: dirty tables are piling up. Hire a Cleaner.")
+	if waiting > 0 and game.waiters.size() < game.waiter_homes().size() and game.today.lost > game.today.served / 3:
+		return tr("Tip: guests are leaving. Hire another Waiter.")
+	if game.chefs.size() < game.chef_capacity() and game.today.lost > game.today.served / 3:
+		return tr("Tip: orders are slow. Hire another Chef.")
+	if game.tables.size() > 4 * (game.waiters.size() + game.bussers.size()) + 4:
+		return tr("Tip: lots of tables for your team. More staff means fewer lost guests.")
+	return ""
+
+
+func _staff_pic(name: String) -> Texture2D:
+	var path := "res://assets/ui/icons_r2/%s.png" % name
+	return load(path) if ResourceLoader.exists(path) else game.ui_icon(name)
+
+
+func _hire_role(id: String) -> void:
+	var cost: int = game.cleaner_cost() if id == "cleaner" else game.cashier_cost()
+	if game.money < cost:
+		return
+	var ok: bool = game.hire_cleaner() if id == "cleaner" else game.hire_cashier()
+	if not ok:
+		return
+	game.money -= cost
+	game.sfx("coin")
+	game.show_toast(tr("Hired cleaner: %s") % game.bussers.back().display_name() if id == "cleaner"
+		else tr("Hired cashier: %s") % game.cashiers.back().display_name())
+	game._save_game()
+	game._refresh_hud()
+
+
 func photo_mode() -> void:
 	photo.enter()
 
 
 func _signature() -> Array:
 	return [game.level, game.unlocked.size(), game.upgrades.size(), game.expansions.size(), game.achievements.size(),
+		game.chefs.size(), game.waiters.size(), game.bussers.size(), game.cashiers.size(), game.tables.size(),
 		game.special_dish, game.style_points().hash(), game.day, game.challenges.list.map(func(x): return x.progress)]
 
 
@@ -691,7 +780,7 @@ func _process(delta: float) -> void:
 		_dock_timer = 1.0
 		_update_dock_badge()
 	_refresh_timer -= delta
-	if _refresh_timer > 0.0 or not (menu_panel.visible or upgrades_panel.visible or ach_panel.visible):
+	if _refresh_timer > 0.0 or not (menu_panel.visible or upgrades_panel.visible or ach_panel.visible or staff_panel.visible):
 		return
 	_refresh_timer = 0.3
 	if _signature() != _sig:

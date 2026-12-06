@@ -127,6 +127,7 @@ func _process(delta: float) -> void:
 		"waiter": _waiter_tick(delta)
 		"runner": _runner_tick(delta)
 		"busser": _busser_tick(delta)
+		"cashier": _cashier_tick(delta)
 		"helper": _helper_tick(delta)
 
 
@@ -392,21 +393,29 @@ func _waiter_tick(delta: float) -> void:
 		state = "to_pickup"
 		walk(game.route(position, Vector3(game.pass_x[items[0].slot], 0, game.PASS_Z + 1.3)))
 		return
-	# 2. a table ready to order
+	# 2. guests are queuing and every table is taken or dirty: clear one so they can sit down
+	if game.needs_tables():
+		var dt: Dictionary = game.claim_dirty_table(self)
+		if not dt.is_empty():
+			task = {"table": dt}
+			state = "to_clean"
+			walk(game.route(position, dt.clean_stand))
+			return
+	# 3. a table ready to order
 	var p = game.claim_order_party(self)
 	if p != null:
 		task = {"party": p}
 		state = "to_order"
 		walk(game.route(position, p.leader().seat.stand_waiter))
 		return
-	# 3. a dirty table
+	# 4. a dirty table
 	var t: Dictionary = game.claim_dirty_table(self)
 	if not t.is_empty():
 		task = {"table": t}
 		state = "to_clean"
 		walk(game.route(position, t.clean_stand))
 		return
-	# 4. nothing to do: a coffee break if tired, or tidy up a table in their area now and then
+	# 5. nothing to do: a coffee break if tired, or tidy up a table in their area now and then
 	if state == "idle" and _maybe_break():
 		return
 	if state == "idle":
@@ -671,11 +680,35 @@ func _busser_arrived() -> void:
 			rotation.y = 0.0
 
 
+# ------------------------------------------------------------- cashier
+## The cashier stays at the register by the door and rings up each bill.
+func _cashier_tick(delta: float) -> void:
+	if state == "ringing":
+		_timer -= delta
+		if _timer <= 0.0:
+			state = "idle"
+			set_pose("")
+	elif state == "idle":
+		position = position.move_toward(home, delta)
+		rotation.y = 0.0
+
+
+func ring_up() -> void:
+	if state == "on_break":
+		return
+	state = "ringing"
+	_timer = 1.1
+	rotation.y = 0.0
+	set_pose("Interact", false)
+	add_xp(1)
+
+
 # ---------------------------------------------------------- levels
 func role_title() -> String:
 	match role:
 		"chef": return tr("Chef")
-		"busser": return tr("Busser")
+		"busser": return tr("Cleaner")
+		"cashier": return tr("Cashier")
 		"runner": return tr("Food Runner")
 		"helper": return tr(game.up_info(helper_kind).name)
 	return tr("Server")

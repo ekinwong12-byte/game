@@ -660,7 +660,7 @@ func apply_ui_scale() -> void:
 		if p and p.visible:
 			_center(p)
 	if game.panels:
-		for p in [game.panels.menu_panel, game.panels.upgrades_panel, game.panels.ach_panel]:
+		for p in [game.panels.menu_panel, game.panels.upgrades_panel, game.panels.ach_panel, game.panels.staff_panel]:
 			if p.visible:
 				_center(p)
 	game._fit_hud.call_deferred()

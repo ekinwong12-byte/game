@@ -124,18 +124,35 @@ func path(a: Vector3, b: Vector3) -> Array:
 
 
 ## Cells reachable on foot from p (used to check a layout doesn't trap anyone).
-func reachable_from(p: Vector3) -> Dictionary:
+## Cells reachable from p. `extra` (Vector2i -> true) are cells treated as blocked too, so a
+## build preview can be tested without rebuilding the whole grid.
+func reachable_from(p: Vector3, extra: Dictionary = {}) -> Dictionary:
 	var start := nearest_walkable(p)
 	var seen := {}
 	if start.x < 0:
 		return seen
-	var todo: Array = [start]
+	if extra.has(start):
+		start = _nearest_open(start, extra)
+		if start.x < 0:
+			return seen
+	var todo: Array[Vector2i] = [start]
 	seen[start] = true
+	var dirs: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 	while not todo.is_empty():
 		var c: Vector2i = todo.pop_back()
-		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		for d in dirs:
 			var n: Vector2i = c + d
-			if in_grid(n) and not seen.has(n) and not astar.is_point_solid(n):
+			if not seen.has(n) and in_grid(n) and not extra.has(n) and not astar.is_point_solid(n):
 				seen[n] = true
 				todo.append(n)
 	return seen
+
+
+func _nearest_open(c: Vector2i, extra: Dictionary) -> Vector2i:
+	for r in range(1, 7):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				var n := c + Vector2i(dx, dy)
+				if in_grid(n) and not extra.has(n) and not astar.is_point_solid(n):
+					return n
+	return Vector2i(-1, -1)

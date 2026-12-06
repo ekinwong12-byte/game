@@ -97,6 +97,10 @@ var market := {}                      # today's price per portion, per group
 var kitchen_dirt := 0.0               # 0 = spotless .. 1 = filthy (slows chefs, costs a star)
 var bussers: Array = []
 var runners: Array = []         # food runners (Upgrades > Kitchen staff): pass to tables only
+var cashiers: Array = []        # the cashier at the register by the door (Staff panel)
+var cleaners_hired := 0         # cleaners hired in the Staff panel (on top of the Busser upgrades)
+var _saved_cashiers := 0
+var _cashier_desk: Node3D
 var _sfx_ms := {}
 var _pass_wait := {}                  # plate node -> time it has waited on the pass
 var groceries_today := 0              # paid for rush restocks today (shown in the summary)
@@ -301,6 +305,7 @@ func _ready() -> void:
 		buzz = 0.0
 	for u in upgrades:
 		_build_upgrade(u)
+	_hire_role_staff()
 	zones.build_all()
 	extras.build_all()
 	dining.new_day()
@@ -443,7 +448,7 @@ func all_actors() -> Array:
 	var fr := Engine.get_process_frames()
 	if fr != _actors_frame:
 		_actors_frame = fr
-		_actors = customers + chefs + waiters + bussers + runners + helpers
+		_actors = customers + chefs + waiters + bussers + runners + cashiers + helpers
 	return _actors
 
 
@@ -922,6 +927,8 @@ func _furniture(exclude: Dictionary = {}, extra: Array = []) -> Array:
 		if r == exclude or not _blocks_walking(r.id):
 			continue
 		out.append(_footprint(r.id, r.pos, r.rot, r.yaw))
+	if not cashiers.is_empty():
+		out.append({"pos": CASHIER_DESK, "size": Vector2(1.2, 0.6)})
 	out.append_array(extra)
 	return out
 
@@ -1060,7 +1067,7 @@ func wall_snap(p: Vector3, size: Vector2) -> Dictionary:
 
 
 ## Can this item go here? Returns {ok, reason}. `ignore` = the record being moved.
-func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}) -> Dictionary:
+func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}, quick := false) -> Dictionary:
 	var it := Catalog.item(id)
 	if level < it.level:
 		return {"ok": false, "reason": tr("Unlocks at restaurant level %d") % it.level}
@@ -1103,14 +1110,24 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 		var other := Rect2(f.pos.x - f.size.x * 0.5, f.pos.z - f.size.y * 0.5, f.size.x, f.size.y)
 		if rect.grow(-0.01).intersects(other):
 			return {"ok": false, "reason": tr("Overlaps %s") % tr(Catalog.item(r.id).name)}
-	if layer != "solid":
+	if layer != "solid" or quick:
 		return {"ok": true, "reason": ""}
 	# make sure nobody gets trapped: every seat, server spot and the pass must stay reachable
 	# (on the floor this goes on: the restaurant, or the rooftop / hawker court)
 	var floor_id: String = zones.zone_of(fp.pos)
 	var grid: NavGrid = zones.grid_for(fp.pos)
-	zones.rebuild_navs(_furniture(ignore, [fp]))
-	var reach := grid.reachable_from(zones.reach_start(fp.pos))
+	# fast path: the grids already hold every placed item, so only the new footprint is added
+	# (an item still standing in the world, e.g. during undo, needs the full rebuild instead)
+	var fast: bool = ignore.is_empty() or not placed.has(ignore)
+	var reach: Dictionary
+	if fast:
+		var extra := {}
+		for c in grid.rect_cells(fp.pos, fp.size):
+			extra[c] = true
+		reach = grid.reachable_from(zones.reach_start(fp.pos), extra)
+	else:
+		zones.rebuild_navs(_furniture(ignore, [fp]))
+		reach = grid.reachable_from(zones.reach_start(fp.pos))
 	var ok := true
 	var check: Array = []
 	if floor_id == "main":
@@ -1136,7 +1153,8 @@ func check_placement(id: String, pos: Vector3, rot: int, ignore: Dictionary = {}
 		if not reach.has(grid.to_cell(c)):
 			ok = false
 			break
-	zones.rebuild_navs(_furniture())
+	if not fast:
+		zones.rebuild_navs(_furniture())
 	if not ok:
 		return {"ok": false, "reason": tr("That would block a path or a seat")}
 	return {"ok": true, "reason": ""}
@@ -1482,6 +1500,115 @@ func _hire_busser(home_pos := Vector3(4.6, 0, PASS_Z + 1.3)) -> void:
 	bussers.append(b)
 
 
+# ------------------------------------------------------------- cleaners & cashier
+const CLEANER_WAGE := 12
+const CASHIER_WAGE := 14
+const CASHIER_DESK := Vector3(10.2, 0, 3.05)
+const CASHIER_SPOT := Vector3(10.2, 0, 2.45)
+const CLEANER_X := [4.6, -4.6, 7.6, -7.6, -11.5, -15.5, -19.5, -23.5, 2.2, -2.2]
+
+
+## Cleaners look after the tables only (and scrub the kitchen when it's quiet). One for every
+## five tables or so, up to ten (the Busser upgrades count too).
+func cleaner_cap() -> int:
+	return clampi(2 + tables.size() / 5, 2, 10)
+
+
+func cleaner_cost() -> int:
+	return int(160 * pow(1.4, cleaners_hired))
+
+
+func hire_cleaner() -> bool:
+	if bussers.size() >= cleaner_cap():
+		return false
+	_hire_busser(_cleaner_home(bussers.size()))
+	cleaners_hired += 1
+	return true
+
+
+## Each cleaner waits in their own part of the room, so they share the tables out.
+func _cleaner_home(i: int) -> Vector3:
+	var xs: Array = CLEANER_X.filter(func(x): return x > min_x + 1.0)
+	var x: float = xs[i % xs.size()]
+	var p := Vector3(x, 0, PASS_Z + 1.3 if absf(x) < 5.0 else -2.3)
+	if not nav.is_walkable(p):
+		var c := nav.nearest_walkable(p)
+		if c.x >= 0:
+			p = nav.to_world(c)
+	return p
+
+
+func cashier_cost() -> int:
+	return 420
+
+
+## The cashier stands at a register by the door: bills are paid at once, the queue is greeted
+## (it waits 25% longer) and happy guests tip a little more on the way out.
+func hire_cashier() -> bool:
+	if not cashiers.is_empty():
+		return false
+	var pool := factory.entries("waitstaff")
+	var used := _staff_ids(waiters + bussers + runners)
+	var fresh := pool.filter(func(e): return not e.get("id", "") in used)
+	var entry: Dictionary = (fresh if not fresh.is_empty() else pool).pick_random() if not pool.is_empty() \
+		else factory.pick_entry("waitstaff", false, used)
+	var c := Staff.new()
+	add_child(c)
+	c.begin(self, "cashier", CASHIER_SPOT, entry)
+	cashiers.append(c)
+	_build_cashier_desk()
+	_refresh_layout()
+	return true
+
+
+func has_cashier() -> bool:
+	return not cashiers.is_empty()
+
+
+func _build_cashier_desk() -> void:
+	if is_instance_valid(_cashier_desk):
+		return
+	_cashier_desk = Node3D.new()
+	add_child(_cashier_desk)
+	_cashier_desk.position = CASHIER_DESK
+	var wood := Color("8a5a3b") if not seaside() else Color("d9c4a0")
+	var top := Color("3f2a1e") if not seaside() else Color("5aa7b0")
+	_desk_box(Vector3(1.1, 0.95, 0.5), Vector3(0, 0.475, 0), wood)
+	_desk_box(Vector3(1.2, 0.05, 0.6), Vector3(0, 0.975, 0), top)
+	_desk_box(Vector3(0.36, 0.18, 0.3), Vector3(0.22, 1.09, 0.02), Color("2b2f36"))     # the till
+	_desk_box(Vector3(0.3, 0.16, 0.03), Vector3(0.22, 1.28, -0.1), Color("8fe3c0"))     # its screen
+	_desk_box(Vector3(0.16, 0.03, 0.22), Vector3(-0.3, 1.01, 0.0), Color("f4efe6"))     # receipts
+	var lbl := Label3D.new()
+	lbl.text = tr("Pay here")
+	lbl.font_size = 40
+	lbl.pixel_size = 0.004
+	lbl.outline_size = 8
+	lbl.modulate = Color("fff3d6")
+	lbl.position = Vector3(0, 1.62, 0)
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_cashier_desk.add_child(lbl)
+
+
+func _desk_box(size: Vector3, pos: Vector3, col: Color) -> void:
+	var mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = size
+	mi.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.7
+	mi.material_override = m
+	mi.position = pos
+	_cashier_desk.add_child(mi)
+
+
+func _hire_role_staff() -> void:
+	for i in cleaners_hired:
+		_hire_busser(_cleaner_home(bussers.size()))
+	if _saved_cashiers > 0:
+		hire_cashier()
+
+
 ## Food runners wait at the pass and only take plates to the tables (three at a time).
 func _hire_runner(home_pos: Vector3) -> void:
 	var pool := factory.entries("waitstaff").filter(func(e): return e.get("subcategory", "") == "runner")
@@ -1601,7 +1728,7 @@ func _process(delta: float) -> void:
 	spawn_timer -= delta
 	if spawn_timer <= 0.0:
 		spawn_timer = _spawn_interval()
-		if _parties_present() < tables.size() + extras.max_queue() and not tables.is_empty():
+		if _parties_present() < tables.size() + extras.max_queue() and not tables.is_empty() and customers.size() < MAX_GUESTS:
 			_spawn_party()
 	if demo:
 		_autopilot(delta)
@@ -1659,13 +1786,17 @@ func _parties_present() -> int:
 	return seen.size()
 
 
+const MAX_TABLE_DRAW := 30   # past this many tables, more tables don't pull in more guests
+const MAX_GUESTS := 90        # guests on screen at once (keeps phones smooth)
+
+
 func _spawn_interval() -> float:
 	var base := lerpf(17.0, 6.5, clampf((rating - 1.0) / 3.5, 0.0, 1.0)) * pow(0.82, marketing_level)
 	# more tables, more guests (closed outdoor tables on a wet day don't count)
 	var open_tables := tables.size()
 	if outdoor_closed():
 		open_tables -= tables.filter(outdoor_table).size()
-	base *= 6.0 / (4.0 + open_tables)
+	base *= 6.0 / (4.0 + mini(open_tables, MAX_TABLE_DRAW))
 	base /= 1.0 + 0.02 * mini(ambience(), 40)
 	if "awning" in upgrades:
 		base *= 0.87
@@ -1832,6 +1963,12 @@ func member_finished(c: Customer) -> void:
 	if p.tag == "takeaway":
 		_pay_party(p)
 		return
+	if has_cashier():
+		cashiers[0].ring_up()      # the cashier takes it straight away
+		get_tree().create_timer(0.3, false).timeout.connect(func():
+			if p.state == "seated":
+				_pay_party(p))
+		return
 	# waiting for the bill (a card machine makes it instant)
 	if dining.bill_wait() > 1.0 and randf() < 0.5:
 		popup_text(p.leader().global_position + Vector3(0, 2.4, 0), tr("Bill, please!"), Color("fff1c9"), 0.55)
@@ -1871,7 +2008,7 @@ func _pay_party(p: Party) -> void:
 		# every bonus multiplies, but past 1x they count only half, and a tip is never more than 60%
 		# of the bill (late-game bonuses used to push tips above food sales)
 		var boost: float = float(m.stats.tip_multiplier) * q_mult * w_mult * (1.0 + 0.01 * mini(ambience(), 40) + bonus) \
-			* weather.effect("tips") * (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult * beach_biz.tip_mult() * dining.tip_mult() * extras.tip_mult(m)
+			* weather.effect("tips") * (1.2 if "golden_service" in upgrades else 1.0) * event_tip_mult * beach_biz.tip_mult() * dining.tip_mult() * extras.tip_mult(m) * (1.04 if has_cashier() else 1.0)
 		if boost > 1.0:
 			boost = 1.0 + (boost - 1.0) * 0.5
 		var tip := mini(int(round(price * 0.24 * m.patience * boost)), int(price * 0.6))
@@ -1990,6 +2127,13 @@ func clear_guests() -> int:
 				d.queue_free()
 		t.dirty.clear()
 	return n
+
+
+## Guests are waiting in the queue but no clean table is free.
+func needs_tables() -> bool:
+	if queue.is_empty():
+		return false
+	return not tables.any(func(t): return t.party == null and t.dirty.is_empty() and not t.get("booked", false))
 
 
 ## The dirty table a waiter or busser should clear: the nearest one to their own area.
@@ -2679,6 +2823,8 @@ func queue_mult() -> float:
 		m *= 0.7
 	if waiters.any(func(w): return Staff.waiter_specialty(w.data) == "host"):
 		m *= 0.8     # a host on the floor keeps the queue happy
+	if has_cashier():
+		m *= 0.8     # the cashier greets the queue
 	return m
 
 
@@ -2943,6 +3089,7 @@ func wages() -> int:
 		if id in upgrades:
 			total += HELPER_WAGES[id]
 	total += RUNNER_WAGE * runners.size()
+	total += CLEANER_WAGE * cleaners_hired + CASHIER_WAGE * cashiers.size()
 	total += dining.wages() + extras.wages()
 	return int(total)
 
@@ -2980,7 +3127,7 @@ func _end_day() -> void:
 	var old_season := weather.season()
 	_show_summary(costs, net)
 	day += 1
-	for st in chefs + waiters + runners + bussers:
+	for st in chefs + waiters + runners + bussers + cashiers:
 		st.rest_overnight()
 	weather.begin_day()
 	_reset_today()
@@ -3943,6 +4090,7 @@ func _save_game() -> void:
 		"items_seen": items_seen.keys(), "level": level, "xp": xp, "achievements": achievements.keys(), "stats": stats,
 		"service": service_ema, "food_review": food_review, "buzz": buzz,
 		"upgrade_levels": upgrade_levels, "kitchen_layout": kitchen_layout, "dish_cooked": dish_cooked, "zones_v": 2,
+		"cleaners": cleaners_hired, "cashiers": cashiers.size(),
 		"weekly": challenges.to_save()})
 
 
@@ -3999,6 +4147,8 @@ func _load_game() -> bool:
 		for g in Kitchen.GROUPS:
 			market[g] = float(mk.get(g, Kitchen.PORTION_COST))
 	kitchen_dirt = clampf(float(data.get("kitchen_dirt", 0.0)), 0.0, 1.0)
+	cleaners_hired = clampi(int(data.get("cleaners", 0)), 0, 10)
+	_saved_cashiers = clampi(int(data.get("cashiers", 0)), 0, 1)
 	marketing_level = int(data.get("marketing_level", 0))
 	debt_days = int(data.get("debt_days", 0))
 	service_ema = float(data.get("service", 0.556))
@@ -4164,6 +4314,7 @@ func _shop_defs() -> Array:
 			"cost": int(110 * pow(1.7, chefs.size() - 1)), "max": chefs.size() >= slots},
 		{"id": "waiter", "title": tr("Hire Waiter"), "desc": tr("faster, $15/day"),
 			"cost": int(90 * pow(1.7, waiters.size() - 1)), "max": waiters.size() >= homes},
+		{"id": "staff", "title": tr("Staff"), "desc": tr("cleaners, cashier & team"), "cost": 0, "max": false},
 		{"id": "cook", "title": tr("Better Stoves"), "desc": tr("cook 20% faster"),
 			"cost": int(70 * pow(2.0, cook_level)), "max": cook_level >= 5},
 		{"id": "restock", "title": tr("Restock"), "desc": tr("pantry %d%%") % int(100.0 * stock_total() / maxf(stock_capacity(), 1)),
@@ -4185,6 +4336,9 @@ func buy(id: String) -> void:
 			return
 		"upgrades":
 			panels.toggle_upgrades()
+			return
+		"staff":
+			panels.toggle_staff()
 			return
 	for d in _shop_defs():
 		if d.id != id:
@@ -4712,7 +4866,7 @@ func _refresh_hud() -> void:
 	for d in _shop_defs():
 		var b: Button = shop_buttons[d.id]
 		b.tooltip_text = d.desc
-		if d.id in ["build", "menu", "upgrades"]:
+		if d.id in ["build", "menu", "upgrades", "staff"]:
 			b.text = d.title if d.id != "menu" else "%s\n%s" % [d.title, d.desc]
 			b.disabled = false
 			continue

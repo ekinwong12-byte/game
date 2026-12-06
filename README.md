@@ -211,7 +211,11 @@ Japanese, Old Style, Italian, French, Extras, Walls & Floors) and click to place
 green or red ghost shows whether it fits. A new item appears straight away on the nearest
 free spot as a preview, and a spot that doesn't quite fit hops to the nearest one that does.
 On touch screens, drag the preview (or tap the floor) to move it, then tap the preview or
-press **Buy** to buy it; dragging never buys anything. Pressing **Done** buys a preview
+press **Buy** to buy it; dragging never buys anything. After each purchase the next one of the
+same item waits on the nearest free spot, turned the same way, so a row of tables is just
+**Buy, Buy, Buy** (tap **Cancel** to stop; **Done** never buys that automatic next one). New items start beside the last thing you built,
+and if the room is full the preview looks in your other areas. Finding a spot is time-boxed,
+so even a packed restaurant with dozens of tables can't freeze the game. Pressing **Done** buys a preview
 that's showing green instead of throwing it away. A soft grid
 shows the buildable floor, with the item's footprint tinted green or red. **Swipe to move:**
 drag the item you're placing, or tap a placed item and drag it to move it. **R** rotates, **Move** picks an item up,
@@ -332,7 +336,25 @@ staff take a break at the same time.
 - **Upselling:** any waiter can sell a drink or dessert with a meal; better with experience.
 - **Tips:** guests tip more for good dishes and experienced waiters; each waiter's card shows
   their tips today.
-- **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen.
+- **Busser** (Upgrades > Kitchen): clears dirty tables and scrubs the kitchen (shown as a Cleaner).
+- **Clearing first when guests queue:** if guests are waiting and every table is taken or dirty,
+  waiters clear a table before taking the next order, so the queue can sit down.
+
+## Staff panel: chefs, waiters, cleaners and the cashier
+
+The **Staff** button in the dock shows every role in one place: what each one does, how many you
+have, and what the restaurant needs right now (tables to clear, guests waiting, guests lost
+today, plus a tip such as "dirty tables are piling up: hire a Cleaner").
+
+- **Chefs and Waiters:** the same hiring as the dock buttons.
+- **Cleaners** (level 2, $12/day each): only clear dirty tables, so new guests sit down sooner,
+  and scrub the kitchen when it's quiet. Each one waits in their own part of the room. You can
+  have 2 plus one for every five tables (up to 10, the Busser upgrades included).
+- **Cashier** (level 3, $420, $14/day): stands at a register by the door. Bills are paid at
+  once, the queue waits 25% longer, and guests tip 4% more.
+
+In a busy seaside test day (17 tables, 4 chefs, 4 waiters), adding cleaners and a cashier took
+the day from 95 served / 73 lost to 126 served / 0 lost.
 - **Food Runner** (Upgrades > Kitchen staff, level 5, $25/day; a Second Food Runner at level 9):
   waits at the pass and only carries plates to the tables, three at a time, so the waiters have
   more time to take orders and clear up. Helps with "Pass full!" and "Waiters busy!".
@@ -748,7 +770,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 1280x720 \
 - `assets/characters/models_catalog.json`: the 120-character catalog with gameplay stats
 - `scripts/customer.gd` and `scripts/party.gd`: guest and group behaviour, plus patience
 - `scripts/dining.gd`: the dining room and service upgrades (rank, bookings, takeaway, delivery, bar, live music)
-- `scripts/staff.gd`: chef, waiter, food runner and busser behaviour
+- `scripts/staff.gd`: chef, waiter, food runner, cleaner (busser) and cashier behaviour
 - `scripts/seaside.gd`: the Seaside Cafe's beach (sand, sea, pier, umbrellas, boats, gulls, lighthouse); `shaders/sea.gdshader` draws the water
 - `tools/make_seaside_food.py`: draws the Seaside Cafe's dish pictures (`assets/seaside/food`)
 - `scripts/zones.gd`: the extra areas (Sidewalk Cafe, East Wing, Rooftop, Private Dining, Wine Bar, Hawker Court): their buildings, walk grids and routes between floors
