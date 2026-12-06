@@ -6,3 +6,6 @@ __pycache__/
 # Godot's Android build template (Project > Install Android Build Template recreates it)
 android/
 kilometre/tests/out/
+
+# packaged copy of kilometre-godot/ (sent to the user; the folder itself is tracked)
+kilometre-godot.zip
