@@ -4,16 +4,7 @@ Build a side-view, single-player 1,000-metre drag racer for desktop and mobile b
 
 ## Start here
 
-Open Garage.html directly to inspect all 95 cars and experiment with their appearance. The catalog keeps changes while the page stays open. cars.json is the canonical roster. Use its stable string IDs for garage saves and opponent builds. The hp and kg fields are illustrative game-balance inputs. Body codes are h hatchback, s sedan, c coupe, f fastback, m mid-engine sports car, r roadster, v tall utility vehicle, w wagon and u pickup. style is a deterministic illustration index.
-
-Use renderer.js in a browser via a script tag, or require it in a CommonJS build. Call renderCar(car, options) to get a transparent SVG string. The files in assets/ are ready-to-use default sprites. The layered cars share nine stylized silhouette families. Preserve front/rear wheel anchors, glass, light clusters, door seams and rocker panels when refining individual models. For moving wheels, rotate each wheel’s inner artwork about its own translated origin. Give SVG definition IDs unique instance prefixes when two copies of the same car appear inline.
-
-| Visual option | Values |
-| --- | --- |
-| paint, rimColor | Six-digit hex colors |
-| rim | six-spoke, classic, split, mesh, disc |
-| kit | stock, wide |
-| wing, low, stripe | independent booleans |
+Use roster.json for the roster and its image field for each realistic garage card. See START-HERE.md for art and sound integration.
 
 ## Race feel
 

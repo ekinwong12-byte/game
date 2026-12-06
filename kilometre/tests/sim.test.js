@@ -1,7 +1,7 @@
 // Ship checks for the simulation. Run: node tests/sim.test.js
 const assert = require('assert');
 const KM = require('../sim.js');
-const cars = require('../cars.json');
+const cars = require('../cars.js');
 const byId = Object.fromEntries(cars.map(c => [c.id, c]));
 let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log('ok -', name); };
@@ -121,8 +121,13 @@ test('overlapping gear ratios are rejected with an explanation', () => {
 test('garage tuning values: torque, turbo mass, weight stages, tyres and shift times', () => {
   const car = byId['proton-satria-gti'], s = KM.computeSpec(car, KM.stockBuild(car));
   assert.ok(Math.abs(s.hp - car.hp) < 0.5, 'peak shaft power matches rated hp');
-  const race = KM.computeSpec(car, Object.assign(KM.stockBuild(car), { intake: 2 }));
-  assert.ok(Math.abs(race.tPeak / s.tPeak - 1.08) < 1e-6);
+  const race = KM.computeSpec(car, Object.assign(KM.stockBuild(car), { intake: 2, exhaust: 2 }));
+  assert.ok(Math.abs(race.tPeak / s.tPeak - 1.0816) < 1e-6, 'race intake + race exhaust ≈ +8%');
+  const r34 = byId['nissan-skyline-gt-r-r34'], rs = KM.computeSpec(r34, KM.stockBuild(r34));
+  assert.ok(rs.turbo && !rs.turboKit && Math.abs(rs.hp - r34.hp) < 0.5, 'factory turbo makes rated hp at stock boost');
+  assert.ok(KM.computeSpec(r34, Object.assign(KM.stockBuild(r34), { boost: 1.3 })).hp > rs.hp + 20, 'more boost, more power');
+  assert.strictEqual(KM.computeSpec(byId['perodua-kancil-850'], KM.stockBuild(byId['perodua-kancil-850'])).boost, 0, 'NA stock has no boost');
+  assert.strictEqual(rs.limit, r34.voice.redline);
   const turbo = KM.computeSpec(car, Object.assign(KM.stockBuild(car), { turbo: true, boost: 1, weight: 2 }));
   assert.ok(Math.abs(turbo.mass - (car.kg * 0.9 + 18)) < 1e-9);
   assert.strictEqual(KM.boostBlend(3200), 0); assert.strictEqual(KM.boostBlend(4500), 1);

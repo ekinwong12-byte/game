@@ -1,7 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kilometre · Garage</title><style>
-*{box-sizing:border-box}body{margin:0;background:#eeeae1;color:#202420;font:15px "Arial",sans-serif}header{background:#17221f;color:#fff;padding:20px 5vw;font-weight:900;letter-spacing:.13em}header span{color:#c6f05c}main{max-width:1280px;padding:36px 5vw;margin:auto}h1,h2{letter-spacing:-.055em;margin:0}h1{font-size:clamp(34px,6vw,76px)}h2{font-size:clamp(24px,4vw,48px)}small,label{font:700 11px monospace;text-transform:uppercase;letter-spacing:.08em}.stage{background:repeating-linear-gradient(0deg,transparent 0 35px,#2335260d 36px),repeating-linear-gradient(90deg,#d9ddcf 0 35px,#bcc4b8 36px);border:1px solid #a7b09f;margin:18px 0;padding:22px;position:relative}.stage svg{display:block;width:100%;height:clamp(140px,26vw,310px)}.controls{display:flex;align-items:end;gap:18px;flex-wrap:wrap;margin:18px 0 30px}label{display:grid;gap:7px}input,select,button{font:inherit;color:inherit}input,select{padding:8px;border:1px solid #8e9689;background:#f9f8f2;max-width:100%}input[type=color]{padding:2px;width:70px;height:35px}input[type=checkbox]{width:20px;height:20px}.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}.list button{text-align:left;border:1px solid #b4b9ac;background:#faf9f3;padding:12px;cursor:pointer}.list button[aria-pressed=true]{border:2px solid #386442;background:#e0e7ce}.list svg{width:100%;height:auto}.list strong{display:block}.stats{font:600 13px monospace}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}.bar input{width:min(300px,100%)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2a8158}</style>
-<header><span>///</span> KILOMETRE</header><main><small>1,000 m drag racing</small><h1>Build garage</h1><section class="stage"><small id="make"></small><h2 id="name"></h2><div id="art"></div><div class="stats" id="stats"></div></section><div class="controls" id="editor"><label>Body paint<input id="paint" type="color"></label><label>Wheel finish<input id="finish" type="color"></label><label>Rims<select id="rim"><option>six-spoke</option><option>classic</option><option>split</option><option>mesh</option><option>disc</option></select></label><label>Wide kit<input id="wide" type="checkbox"></label><label>Rear wing<input id="wing" type="checkbox"></label><label>Low stance<input id="low" type="checkbox"></label><label>Side stripe<input id="stripe" type="checkbox"></label></div><div class="bar"><h2>Collection</h2><input id="search" type="search" aria-label="Search cars" placeholder="Search make, model or country"></div><div class="list" id="list"></div></main>
-<script>const cars=[
+[
   {
     "id": "proton-saga-iswara-aeroback",
     "make": "Proton",
@@ -11,40 +8,48 @@
     "hp": 82,
     "kg": 940,
     "drive": "FWD",
-    "style": 0
+    "style": 0,
+    "image": "cars/proton-saga-iswara-aeroback.webp",
+    "engineProfile": "proton-saga-iswara-aeroback"
   },
   {
     "id": "proton-saga-saga-flx",
     "make": "Proton",
-    "model": "Saga Saga FLX",
+    "model": "Saga FLX",
     "origin": "Malaysia",
     "body": "s",
     "hp": 94,
     "kg": 1277,
     "drive": "FWD",
-    "style": 1
+    "style": 1,
+    "image": "cars/proton-saga-saga-flx.webp",
+    "engineProfile": "proton-saga-saga-flx"
   },
   {
     "id": "proton-saga-saga-blm",
     "make": "Proton",
-    "model": "Saga Saga BLM",
+    "model": "Saga BLM",
     "origin": "Malaysia",
     "body": "s",
     "hp": 90,
     "kg": 1294,
     "drive": "FWD",
-    "style": 2
+    "style": 2,
+    "image": "cars/proton-saga-saga-blm.webp",
+    "engineProfile": "proton-saga-saga-blm"
   },
   {
     "id": "proton-saga-saga-mc2",
     "make": "Proton",
-    "model": "Saga Saga MC2",
+    "model": "Saga MC2",
     "origin": "Malaysia",
     "body": "s",
     "hp": 98,
     "kg": 1311,
     "drive": "FWD",
-    "style": 3
+    "style": 3,
+    "image": "cars/proton-saga-saga-mc2.webp",
+    "engineProfile": "proton-saga-saga-mc2"
   },
   {
     "id": "proton-wira-1-5-gli",
@@ -55,7 +60,9 @@
     "hp": 96,
     "kg": 1328,
     "drive": "FWD",
-    "style": 4
+    "style": 4,
+    "image": "cars/proton-wira-1-5-gli.webp",
+    "engineProfile": "proton-wira-1-5-gli"
   },
   {
     "id": "proton-wira-aeroback-1-8",
@@ -66,7 +73,9 @@
     "hp": 135,
     "kg": 1025,
     "drive": "FWD",
-    "style": 5
+    "style": 5,
+    "image": "cars/proton-wira-aeroback-1-8.webp",
+    "engineProfile": "proton-wira-aeroback-1-8"
   },
   {
     "id": "proton-satria-gti",
@@ -77,7 +86,9 @@
     "hp": 138,
     "kg": 947,
     "drive": "FWD",
-    "style": 6
+    "style": 6,
+    "image": "cars/proton-satria-gti.webp",
+    "engineProfile": "proton-satria-gti"
   },
   {
     "id": "proton-satria-neo-r3",
@@ -88,7 +99,9 @@
     "hp": 145,
     "kg": 964,
     "drive": "FWD",
-    "style": 7
+    "style": 7,
+    "image": "cars/proton-satria-neo-r3.webp",
+    "engineProfile": "proton-satria-neo-r3"
   },
   {
     "id": "proton-putra-1-8",
@@ -99,7 +112,9 @@
     "hp": 140,
     "kg": 1281,
     "drive": "FWD",
-    "style": 8
+    "style": 8,
+    "image": "cars/proton-putra-1-8.webp",
+    "engineProfile": "proton-putra-1-8"
   },
   {
     "id": "proton-perdana-v6",
@@ -110,7 +125,9 @@
     "hp": 150,
     "kg": 1318,
     "drive": "FWD",
-    "style": 9
+    "style": 9,
+    "image": "cars/proton-perdana-v6.webp",
+    "engineProfile": "proton-perdana-v6"
   },
   {
     "id": "proton-waja-cps",
@@ -121,7 +138,9 @@
     "hp": 125,
     "kg": 1335,
     "drive": "FWD",
-    "style": 10
+    "style": 10,
+    "image": "cars/proton-waja-cps.webp",
+    "engineProfile": "proton-waja-cps"
   },
   {
     "id": "proton-gen-2-cps",
@@ -132,7 +151,9 @@
     "hp": 125,
     "kg": 1032,
     "drive": "FWD",
-    "style": 11
+    "style": 11,
+    "image": "cars/proton-gen-2-cps.webp",
+    "engineProfile": "proton-gen-2-cps"
   },
   {
     "id": "proton-persona-elegance",
@@ -143,7 +164,9 @@
     "hp": 112,
     "kg": 1274,
     "drive": "FWD",
-    "style": 12
+    "style": 12,
+    "image": "cars/proton-persona-elegance.webp",
+    "engineProfile": "proton-persona-elegance"
   },
   {
     "id": "proton-persona-vvt",
@@ -154,7 +177,9 @@
     "hp": 108,
     "kg": 1291,
     "drive": "FWD",
-    "style": 13
+    "style": 13,
+    "image": "cars/proton-persona-vvt.webp",
+    "engineProfile": "proton-persona-vvt"
   },
   {
     "id": "proton-iriz-1-6",
@@ -165,7 +190,9 @@
     "hp": 110,
     "kg": 988,
     "drive": "FWD",
-    "style": 14
+    "style": 14,
+    "image": "cars/proton-iriz-1-6.webp",
+    "engineProfile": "proton-iriz-1-6"
   },
   {
     "id": "proton-suprima-s",
@@ -176,7 +203,9 @@
     "hp": 138,
     "kg": 1005,
     "drive": "FWD",
-    "style": 15
+    "style": 15,
+    "image": "cars/proton-suprima-s.webp",
+    "engineProfile": "proton-suprima-s"
   },
   {
     "id": "proton-prev-cfe",
@@ -187,7 +216,9 @@
     "hp": 138,
     "kg": 1342,
     "drive": "FWD",
-    "style": 16
+    "style": 16,
+    "image": "cars/proton-prev-cfe.webp",
+    "engineProfile": "proton-prev-cfe"
   },
   {
     "id": "proton-juara",
@@ -198,7 +229,9 @@
     "hp": 70,
     "kg": 974,
     "drive": "RWD",
-    "style": 17
+    "style": 17,
+    "image": "cars/proton-juara.webp",
+    "engineProfile": "proton-juara"
   },
   {
     "id": "proton-arena",
@@ -209,7 +242,9 @@
     "hp": 82,
     "kg": 1011,
     "drive": "FWD",
-    "style": 18
+    "style": 18,
+    "image": "cars/proton-arena.webp",
+    "engineProfile": "proton-arena"
   },
   {
     "id": "perodua-kancil-850",
@@ -220,7 +255,9 @@
     "hp": 38,
     "kg": 758,
     "drive": "FWD",
-    "style": 19
+    "style": 19,
+    "image": "cars/perodua-kancil-850.webp",
+    "engineProfile": "perodua-kancil-850"
   },
   {
     "id": "perodua-kelisa-ez",
@@ -231,7 +268,9 @@
     "hp": 55,
     "kg": 775,
     "drive": "FWD",
-    "style": 20
+    "style": 20,
+    "image": "cars/perodua-kelisa-ez.webp",
+    "engineProfile": "perodua-kelisa-ez"
   },
   {
     "id": "perodua-kenari-rs",
@@ -242,7 +281,9 @@
     "hp": 55,
     "kg": 1042,
     "drive": "FWD",
-    "style": 21
+    "style": 21,
+    "image": "cars/perodua-kenari-rs.webp",
+    "engineProfile": "perodua-kenari-rs"
   },
   {
     "id": "perodua-myvi-se",
@@ -253,7 +294,9 @@
     "hp": 100,
     "kg": 1029,
     "drive": "FWD",
-    "style": 22
+    "style": 22,
+    "image": "cars/perodua-myvi-se.webp",
+    "engineProfile": "perodua-myvi-se"
   },
   {
     "id": "perodua-myvi-lagi-best",
@@ -264,7 +307,9 @@
     "hp": 102,
     "kg": 951,
     "drive": "FWD",
-    "style": 23
+    "style": 23,
+    "image": "cars/perodua-myvi-lagi-best.webp",
+    "engineProfile": "perodua-myvi-lagi-best"
   },
   {
     "id": "perodua-myvi-av",
@@ -275,7 +320,9 @@
     "hp": 102,
     "kg": 968,
     "drive": "FWD",
-    "style": 24
+    "style": 24,
+    "image": "cars/perodua-myvi-av.webp",
+    "engineProfile": "perodua-myvi-av"
   },
   {
     "id": "perodua-viva-elite",
@@ -286,7 +333,9 @@
     "hp": 60,
     "kg": 765,
     "drive": "FWD",
-    "style": 25
+    "style": 25,
+    "image": "cars/perodua-viva-elite.webp",
+    "engineProfile": "perodua-viva-elite"
   },
   {
     "id": "perodua-axia-se",
@@ -297,7 +346,9 @@
     "hp": 66,
     "kg": 782,
     "drive": "FWD",
-    "style": 26
+    "style": 26,
+    "image": "cars/perodua-axia-se.webp",
+    "engineProfile": "perodua-axia-se"
   },
   {
     "id": "perodua-bezza-av",
@@ -308,7 +359,9 @@
     "hp": 94,
     "kg": 1339,
     "drive": "FWD",
-    "style": 27
+    "style": 27,
+    "image": "cars/perodua-bezza-av.webp",
+    "engineProfile": "perodua-bezza-av"
   },
   {
     "id": "perodua-alza-1-5",
@@ -319,7 +372,9 @@
     "hp": 103,
     "kg": 1191,
     "drive": "FWD",
-    "style": 28
+    "style": 28,
+    "image": "cars/perodua-alza-1-5.webp",
+    "engineProfile": "perodua-alza-1-5"
   },
   {
     "id": "perodua-ativa-av",
@@ -330,7 +385,9 @@
     "hp": 98,
     "kg": 1208,
     "drive": "FWD",
-    "style": 29
+    "style": 29,
+    "image": "cars/perodua-ativa-av.webp",
+    "engineProfile": "perodua-ativa-av"
   },
   {
     "id": "perodua-rusa",
@@ -341,7 +398,9 @@
     "hp": 74,
     "kg": 1005,
     "drive": "RWD",
-    "style": 30
+    "style": 30,
+    "image": "cars/perodua-rusa.webp",
+    "engineProfile": "perodua-rusa"
   },
   {
     "id": "perodua-kembara",
@@ -352,7 +411,9 @@
     "hp": 85,
     "kg": 1242,
     "drive": "AWD",
-    "style": 31
+    "style": 31,
+    "image": "cars/perodua-kembara.webp",
+    "engineProfile": "perodua-kembara"
   },
   {
     "id": "nissan-skyline-gt-r-r32",
@@ -363,7 +424,9 @@
     "hp": 280,
     "kg": 1489,
     "drive": "AWD",
-    "style": 32
+    "style": 32,
+    "image": "cars/nissan-skyline-gt-r-r32.webp",
+    "engineProfile": "nissan-skyline-gt-r-r32"
   },
   {
     "id": "nissan-skyline-gt-r-r33",
@@ -374,7 +437,9 @@
     "hp": 285,
     "kg": 1506,
     "drive": "AWD",
-    "style": 33
+    "style": 33,
+    "image": "cars/nissan-skyline-gt-r-r33.webp",
+    "engineProfile": "nissan-skyline-gt-r-r33"
   },
   {
     "id": "nissan-skyline-gt-r-r34",
@@ -385,7 +450,9 @@
     "hp": 292,
     "kg": 1428,
     "drive": "AWD",
-    "style": 34
+    "style": 34,
+    "image": "cars/nissan-skyline-gt-r-r34.webp",
+    "engineProfile": "nissan-skyline-gt-r-r34"
   },
   {
     "id": "nissan-silvia-s13",
@@ -396,7 +463,9 @@
     "hp": 200,
     "kg": 1265,
     "drive": "RWD",
-    "style": 35
+    "style": 35,
+    "image": "cars/nissan-silvia-s13.webp",
+    "engineProfile": "nissan-silvia-s13"
   },
   {
     "id": "nissan-silvia-s14-k-s",
@@ -407,7 +476,9 @@
     "hp": 218,
     "kg": 1282,
     "drive": "RWD",
-    "style": 36
+    "style": 36,
+    "image": "cars/nissan-silvia-s14-k-s.webp",
+    "engineProfile": "nissan-silvia-s14-k-s"
   },
   {
     "id": "nissan-silvia-s15-spec-r",
@@ -418,7 +489,9 @@
     "hp": 250,
     "kg": 1299,
     "drive": "RWD",
-    "style": 37
+    "style": 37,
+    "image": "cars/nissan-silvia-s15-spec-r.webp",
+    "engineProfile": "nissan-silvia-s15-spec-r"
   },
   {
     "id": "nissan-180sx-type-x",
@@ -429,7 +502,9 @@
     "hp": 205,
     "kg": 1296,
     "drive": "RWD",
-    "style": 38
+    "style": 38,
+    "image": "cars/nissan-180sx-type-x.webp",
+    "engineProfile": "nissan-180sx-type-x"
   },
   {
     "id": "nissan-fairlady-z-z32",
@@ -440,7 +515,9 @@
     "hp": 278,
     "kg": 1493,
     "drive": "RWD",
-    "style": 39
+    "style": 39,
+    "image": "cars/nissan-fairlady-z-z32.webp",
+    "engineProfile": "nissan-fairlady-z-z32"
   },
   {
     "id": "nissan-fairlady-z-z33",
@@ -451,7 +528,9 @@
     "hp": 287,
     "kg": 1415,
     "drive": "RWD",
-    "style": 40
+    "style": 40,
+    "image": "cars/nissan-fairlady-z-z33.webp",
+    "engineProfile": "nissan-fairlady-z-z33"
   },
   {
     "id": "nissan-fairlady-z-z34",
@@ -462,7 +541,9 @@
     "hp": 332,
     "kg": 1432,
     "drive": "RWD",
-    "style": 41
+    "style": 41,
+    "image": "cars/nissan-fairlady-z-z34.webp",
+    "engineProfile": "nissan-fairlady-z-z34"
   },
   {
     "id": "nissan-pulsar-gti-r",
@@ -473,7 +554,9 @@
     "hp": 224,
     "kg": 989,
     "drive": "AWD",
-    "style": 42
+    "style": 42,
+    "image": "cars/nissan-pulsar-gti-r.webp",
+    "engineProfile": "nissan-pulsar-gti-r"
   },
   {
     "id": "nissan-stagea-260rs",
@@ -484,7 +567,9 @@
     "hp": 280,
     "kg": 1736,
     "drive": "AWD",
-    "style": 43
+    "style": 43,
+    "image": "cars/nissan-stagea-260rs.webp",
+    "engineProfile": "nissan-stagea-260rs"
   },
   {
     "id": "nissan-gt-r-r35",
@@ -495,7 +580,9 @@
     "hp": 480,
     "kg": 1503,
     "drive": "AWD",
-    "style": 44
+    "style": 44,
+    "image": "cars/nissan-gt-r-r35.webp",
+    "engineProfile": "nissan-gt-r-r35"
   },
   {
     "id": "toyota-sprinter-trueno-ae86",
@@ -506,7 +593,9 @@
     "hp": 128,
     "kg": 1225,
     "drive": "RWD",
-    "style": 45
+    "style": 45,
+    "image": "cars/toyota-sprinter-trueno-ae86.webp",
+    "engineProfile": "toyota-sprinter-trueno-ae86"
   },
   {
     "id": "toyota-corolla-levin-ae92",
@@ -517,7 +606,9 @@
     "hp": 135,
     "kg": 1262,
     "drive": "FWD",
-    "style": 46
+    "style": 46,
+    "image": "cars/toyota-corolla-levin-ae92.webp",
+    "engineProfile": "toyota-corolla-levin-ae92"
   },
   {
     "id": "toyota-supra-a70",
@@ -528,7 +619,9 @@
     "hp": 232,
     "kg": 1259,
     "drive": "RWD",
-    "style": 47
+    "style": 47,
+    "image": "cars/toyota-supra-a70.webp",
+    "engineProfile": "toyota-supra-a70"
   },
   {
     "id": "toyota-supra-a80",
@@ -539,7 +632,9 @@
     "hp": 320,
     "kg": 1456,
     "drive": "RWD",
-    "style": 48
+    "style": 48,
+    "image": "cars/toyota-supra-a80.webp",
+    "engineProfile": "toyota-supra-a80"
   },
   {
     "id": "toyota-gr-supra-a90",
@@ -550,7 +645,9 @@
     "hp": 335,
     "kg": 1493,
     "drive": "RWD",
-    "style": 49
+    "style": 49,
+    "image": "cars/toyota-gr-supra-a90.webp",
+    "engineProfile": "toyota-gr-supra-a90"
   },
   {
     "id": "toyota-celica-gt-four-st185",
@@ -561,7 +658,9 @@
     "hp": 220,
     "kg": 1310,
     "drive": "AWD",
-    "style": 50
+    "style": 50,
+    "image": "cars/toyota-celica-gt-four-st185.webp",
+    "engineProfile": "toyota-celica-gt-four-st185"
   },
   {
     "id": "toyota-celica-gt-four-st205",
@@ -572,7 +671,9 @@
     "hp": 250,
     "kg": 1232,
     "drive": "AWD",
-    "style": 51
+    "style": 51,
+    "image": "cars/toyota-celica-gt-four-st205.webp",
+    "engineProfile": "toyota-celica-gt-four-st205"
   },
   {
     "id": "toyota-chaser-tourer-v",
@@ -583,7 +684,9 @@
     "hp": 276,
     "kg": 1469,
     "drive": "RWD",
-    "style": 52
+    "style": 52,
+    "image": "cars/toyota-chaser-tourer-v.webp",
+    "engineProfile": "toyota-chaser-tourer-v"
   },
   {
     "id": "toyota-mark-ii-tourer-v",
@@ -594,7 +697,9 @@
     "hp": 276,
     "kg": 1486,
     "drive": "RWD",
-    "style": 53
+    "style": 53,
+    "image": "cars/toyota-mark-ii-tourer-v.webp",
+    "engineProfile": "toyota-mark-ii-tourer-v"
   },
   {
     "id": "toyota-starlet-glanza-v",
@@ -605,7 +710,9 @@
     "hp": 133,
     "kg": 1003,
     "drive": "FWD",
-    "style": 54
+    "style": 54,
+    "image": "cars/toyota-starlet-glanza-v.webp",
+    "engineProfile": "toyota-starlet-glanza-v"
   },
   {
     "id": "toyota-mr2-sw20",
@@ -616,7 +723,9 @@
     "hp": 225,
     "kg": 1210,
     "drive": "RWD",
-    "style": 55
+    "style": 55,
+    "image": "cars/toyota-mr2-sw20.webp",
+    "engineProfile": "toyota-mr2-sw20"
   },
   {
     "id": "toyota-mr-s",
@@ -627,7 +736,9 @@
     "hp": 138,
     "kg": 1132,
     "drive": "RWD",
-    "style": 56
+    "style": 56,
+    "image": "cars/toyota-mr-s.webp",
+    "engineProfile": "toyota-mr-s"
   },
   {
     "id": "toyota-gr-yaris",
@@ -638,7 +749,9 @@
     "hp": 268,
     "kg": 959,
     "drive": "AWD",
-    "style": 57
+    "style": 57,
+    "image": "cars/toyota-gr-yaris.webp",
+    "engineProfile": "toyota-gr-yaris"
   },
   {
     "id": "toyota-altezza-rs200",
@@ -649,7 +762,9 @@
     "hp": 207,
     "kg": 1296,
     "drive": "RWD",
-    "style": 58
+    "style": 58,
+    "image": "cars/toyota-altezza-rs200.webp",
+    "engineProfile": "toyota-altezza-rs200"
   },
   {
     "id": "honda-civic-sir-eg6",
@@ -660,7 +775,9 @@
     "hp": 160,
     "kg": 993,
     "drive": "FWD",
-    "style": 59
+    "style": 59,
+    "image": "cars/honda-civic-sir-eg6.webp",
+    "engineProfile": "honda-civic-sir-eg6"
   },
   {
     "id": "honda-civic-type-r-ek9",
@@ -671,7 +788,9 @@
     "hp": 182,
     "kg": 1010,
     "drive": "FWD",
-    "style": 60
+    "style": 60,
+    "image": "cars/honda-civic-type-r-ek9.webp",
+    "engineProfile": "honda-civic-type-r-ek9"
   },
   {
     "id": "honda-civic-type-r-fd2",
@@ -682,7 +801,9 @@
     "hp": 222,
     "kg": 1347,
     "drive": "FWD",
-    "style": 61
+    "style": 61,
+    "image": "cars/honda-civic-type-r-fd2.webp",
+    "engineProfile": "honda-civic-type-r-fd2"
   },
   {
     "id": "honda-civic-type-r-fk8",
@@ -693,7 +814,9 @@
     "hp": 306,
     "kg": 1129,
     "drive": "FWD",
-    "style": 62
+    "style": 62,
+    "image": "cars/honda-civic-type-r-fk8.webp",
+    "engineProfile": "honda-civic-type-r-fk8"
   },
   {
     "id": "honda-integra-type-r-dc2",
@@ -704,7 +827,9 @@
     "hp": 197,
     "kg": 1266,
     "drive": "FWD",
-    "style": 63
+    "style": 63,
+    "image": "cars/honda-integra-type-r-dc2.webp",
+    "engineProfile": "honda-integra-type-r-dc2"
   },
   {
     "id": "honda-integra-type-r-dc5",
@@ -715,7 +840,9 @@
     "hp": 217,
     "kg": 1283,
     "drive": "FWD",
-    "style": 64
+    "style": 64,
+    "image": "cars/honda-integra-type-r-dc5.webp",
+    "engineProfile": "honda-integra-type-r-dc5"
   },
   {
     "id": "honda-s2000-ap1",
@@ -726,7 +853,9 @@
     "hp": 240,
     "kg": 1000,
     "drive": "RWD",
-    "style": 65
+    "style": 65,
+    "image": "cars/honda-s2000-ap1.webp",
+    "engineProfile": "honda-s2000-ap1"
   },
   {
     "id": "honda-nsx-na1",
@@ -737,7 +866,9 @@
     "hp": 270,
     "kg": 1207,
     "drive": "RWD",
-    "style": 66
+    "style": 66,
+    "image": "cars/honda-nsx-na1.webp",
+    "engineProfile": "honda-nsx-na1"
   },
   {
     "id": "honda-cr-x-sir",
@@ -748,7 +879,9 @@
     "hp": 158,
     "kg": 1314,
     "drive": "FWD",
-    "style": 67
+    "style": 67,
+    "image": "cars/honda-cr-x-sir.webp",
+    "engineProfile": "honda-cr-x-sir"
   },
   {
     "id": "honda-beat",
@@ -759,7 +892,9 @@
     "hp": 63,
     "kg": 736,
     "drive": "RWD",
-    "style": 68
+    "style": 68,
+    "image": "cars/honda-beat.webp",
+    "engineProfile": "honda-beat"
   },
   {
     "id": "honda-accord-euro-r-cl7",
@@ -770,7 +905,9 @@
     "hp": 217,
     "kg": 1293,
     "drive": "FWD",
-    "style": 69
+    "style": 69,
+    "image": "cars/honda-accord-euro-r-cl7.webp",
+    "engineProfile": "honda-accord-euro-r-cl7"
   },
   {
     "id": "honda-cr-z-zf1",
@@ -781,7 +918,9 @@
     "hp": 122,
     "kg": 1270,
     "drive": "FWD",
-    "style": 70
+    "style": 70,
+    "image": "cars/honda-cr-z-zf1.webp",
+    "engineProfile": "honda-cr-z-zf1"
   },
   {
     "id": "mazda-savanna-rx-7-fc",
@@ -792,7 +931,9 @@
     "hp": 200,
     "kg": 1287,
     "drive": "RWD",
-    "style": 71
+    "style": 71,
+    "image": "cars/mazda-savanna-rx-7-fc.webp",
+    "engineProfile": "mazda-savanna-rx-7-fc"
   },
   {
     "id": "mazda-rx-7-spirit-r-fd",
@@ -803,7 +944,9 @@
     "hp": 276,
     "kg": 1484,
     "drive": "RWD",
-    "style": 72
+    "style": 72,
+    "image": "cars/mazda-rx-7-spirit-r-fd.webp",
+    "engineProfile": "mazda-rx-7-spirit-r-fd"
   },
   {
     "id": "mazda-rx-8-type-s",
@@ -814,7 +957,9 @@
     "hp": 247,
     "kg": 1246,
     "drive": "RWD",
-    "style": 73
+    "style": 73,
+    "image": "cars/mazda-rx-8-type-s.webp",
+    "engineProfile": "mazda-rx-8-type-s"
   },
   {
     "id": "mazda-roadster-na",
@@ -825,7 +970,9 @@
     "hp": 116,
     "kg": 963,
     "drive": "RWD",
-    "style": 74
+    "style": 74,
+    "image": "cars/mazda-roadster-na.webp",
+    "engineProfile": "mazda-roadster-na"
   },
   {
     "id": "mazda-roadster-nb",
@@ -836,7 +983,9 @@
     "hp": 140,
     "kg": 980,
     "drive": "RWD",
-    "style": 75
+    "style": 75,
+    "image": "cars/mazda-roadster-nb.webp",
+    "engineProfile": "mazda-roadster-nb"
   },
   {
     "id": "mazda-roadster-nd",
@@ -847,7 +996,9 @@
     "hp": 155,
     "kg": 997,
     "drive": "RWD",
-    "style": 76
+    "style": 76,
+    "image": "cars/mazda-roadster-nd.webp",
+    "engineProfile": "mazda-roadster-nd"
   },
   {
     "id": "mazda-familia-gt-r",
@@ -858,7 +1009,9 @@
     "hp": 207,
     "kg": 1014,
     "drive": "AWD",
-    "style": 77
+    "style": 77,
+    "image": "cars/mazda-familia-gt-r.webp",
+    "engineProfile": "mazda-familia-gt-r"
   },
   {
     "id": "mazda-autozam-az-1",
@@ -869,7 +1022,9 @@
     "hp": 63,
     "kg": 1001,
     "drive": "RWD",
-    "style": 78
+    "style": 78,
+    "image": "cars/mazda-autozam-az-1.webp",
+    "engineProfile": "mazda-autozam-az-1"
   },
   {
     "id": "mitsubishi-lancer-evolution-iii",
@@ -880,7 +1035,9 @@
     "hp": 266,
     "kg": 1273,
     "drive": "AWD",
-    "style": 79
+    "style": 79,
+    "image": "cars/mitsubishi-lancer-evolution-iii.webp",
+    "engineProfile": "mitsubishi-lancer-evolution-iii"
   },
   {
     "id": "mitsubishi-lancer-evolution-vi",
@@ -891,7 +1048,9 @@
     "hp": 276,
     "kg": 1470,
     "drive": "AWD",
-    "style": 80
+    "style": 80,
+    "image": "cars/mitsubishi-lancer-evolution-vi.webp",
+    "engineProfile": "mitsubishi-lancer-evolution-vi"
   },
   {
     "id": "mitsubishi-lancer-evolution-ix",
@@ -902,7 +1061,9 @@
     "hp": 286,
     "kg": 1487,
     "drive": "AWD",
-    "style": 81
+    "style": 81,
+    "image": "cars/mitsubishi-lancer-evolution-ix.webp",
+    "engineProfile": "mitsubishi-lancer-evolution-ix"
   },
   {
     "id": "mitsubishi-lancer-evolution-x",
@@ -913,7 +1074,9 @@
     "hp": 291,
     "kg": 1504,
     "drive": "AWD",
-    "style": 82
+    "style": 82,
+    "image": "cars/mitsubishi-lancer-evolution-x.webp",
+    "engineProfile": "mitsubishi-lancer-evolution-x"
   },
   {
     "id": "mitsubishi-eclipse-gsx",
@@ -924,7 +1087,9 @@
     "hp": 210,
     "kg": 1301,
     "drive": "AWD",
-    "style": 83
+    "style": 83,
+    "image": "cars/mitsubishi-eclipse-gsx.webp",
+    "engineProfile": "mitsubishi-eclipse-gsx"
   },
   {
     "id": "mitsubishi-gto-twin-turbo",
@@ -935,7 +1100,9 @@
     "hp": 296,
     "kg": 1403,
     "drive": "AWD",
-    "style": 84
+    "style": 84,
+    "image": "cars/mitsubishi-gto-twin-turbo.webp",
+    "engineProfile": "mitsubishi-gto-twin-turbo"
   },
   {
     "id": "mitsubishi-fto-gpx",
@@ -946,7 +1113,9 @@
     "hp": 197,
     "kg": 1260,
     "drive": "FWD",
-    "style": 85
+    "style": 85,
+    "image": "cars/mitsubishi-fto-gpx.webp",
+    "engineProfile": "mitsubishi-fto-gpx"
   },
   {
     "id": "subaru-impreza-wrx-sti-gc8",
@@ -957,7 +1126,9 @@
     "hp": 276,
     "kg": 1477,
     "drive": "AWD",
-    "style": 86
+    "style": 86,
+    "image": "cars/subaru-impreza-wrx-sti-gc8.webp",
+    "engineProfile": "subaru-impreza-wrx-sti-gc8"
   },
   {
     "id": "subaru-impreza-wrx-sti-gdb",
@@ -968,7 +1139,9 @@
     "hp": 280,
     "kg": 1494,
     "drive": "AWD",
-    "style": 87
+    "style": 87,
+    "image": "cars/subaru-impreza-wrx-sti-gdb.webp",
+    "engineProfile": "subaru-impreza-wrx-sti-gdb"
   },
   {
     "id": "subaru-impreza-wrx-sti-grb",
@@ -979,7 +1152,9 @@
     "hp": 300,
     "kg": 1191,
     "drive": "AWD",
-    "style": 88
+    "style": 88,
+    "image": "cars/subaru-impreza-wrx-sti-grb.webp",
+    "engineProfile": "subaru-impreza-wrx-sti-grb"
   },
   {
     "id": "subaru-legacy-gt-b",
@@ -990,7 +1165,9 @@
     "hp": 276,
     "kg": 1758,
     "drive": "AWD",
-    "style": 89
+    "style": 89,
+    "image": "cars/subaru-legacy-gt-b.webp",
+    "engineProfile": "subaru-legacy-gt-b"
   },
   {
     "id": "subaru-brz-zc6",
@@ -1001,7 +1178,9 @@
     "hp": 200,
     "kg": 1250,
     "drive": "RWD",
-    "style": 90
+    "style": 90,
+    "image": "cars/subaru-brz-zc6.webp",
+    "engineProfile": "subaru-brz-zc6"
   },
   {
     "id": "suzuki-cappuccino",
@@ -1012,7 +1191,9 @@
     "hp": 63,
     "kg": 747,
     "drive": "RWD",
-    "style": 91
+    "style": 91,
+    "image": "cars/suzuki-cappuccino.webp",
+    "engineProfile": "suzuki-cappuccino"
   },
   {
     "id": "suzuki-swift-sport-zc33s",
@@ -1023,7 +1204,9 @@
     "hp": 138,
     "kg": 984,
     "drive": "FWD",
-    "style": 92
+    "style": 92,
+    "image": "cars/suzuki-swift-sport-zc33s.webp",
+    "engineProfile": "suzuki-swift-sport-zc33s"
   },
   {
     "id": "daihatsu-copen-l880k",
@@ -1034,7 +1217,9 @@
     "hp": 63,
     "kg": 781,
     "drive": "FWD",
-    "style": 93
+    "style": 93,
+    "image": "cars/daihatsu-copen-l880k.webp",
+    "engineProfile": "daihatsu-copen-l880k"
   },
   {
     "id": "daihatsu-mira-tr-xx",
@@ -1045,45 +1230,8 @@
     "hp": 63,
     "kg": 798,
     "drive": "FWD",
-    "style": 94
+    "style": 94,
+    "image": "cars/daihatsu-mira-tr-xx.webp",
+    "engineProfile": "daihatsu-mira-tr-xx"
   }
-];
-// All coordinates use a right-facing 600 × 230 artboard. The tyre baseline is y=197.
-function renderCar(car, options = {}) {
-  const i = car.style, b = car.body;
-  const profiles = {h:[65,115,211,306,77],s:[35,173,254,336,83],c:[34,171,274,348,88],f:[30,137,262,337,89],m:[38,206,285,375,92],r:[40,210,281,350,98],v:[58,90,197,345,57],w:[39,99,206,345,74],u:[40,248,267,342,80]};
-  const [tail, pillar, roof, wind, height] = profiles[b];
-  const rear=tail+66+(i*7%13), front=431+(i*3%14), top=height+i*5%9-4;
-  const belt=127+i%5, rearGlass=b==='u'?pillar-4:pillar+6, rearDeck=b==='u'?pillar-8:tail+12;
-  const colors=['#db4433','#14887c','#e09a23','#5497ad','#b9c5c4','#6968bd','#71a553','#c45776'];
-  const hex=(v,def)=>/^#[\da-f]{6}$/i.test(v)?v:def;
-  const paint=hex(options.paint,colors[i%colors.length]), rim=hex(options.rimColor,'#d0c9ad');
-  const spokes=({mesh:15,split:10,classic:5,disc:4})[options.rim]||6;
-  const drop=options.low?7:0, wide=options.kit==='wide', wing=options.wing??(i%4===0);
-  const pillarX=roof+4, doorEnd=wind+17, four=['s','v','w'].includes(b)||car.model.includes('Myvi');
-  const suffix='k'+i+'-', ref=id=>'url(#'+suffix+id+')';
-  const wheel=x=>`<g transform="translate(${x} 167)"><circle r="30" fill="#13181d" stroke="#30353a" stroke-width="3"/><circle r="24" fill="#222b31" stroke="#090d10" stroke-width="3"/><circle r="19" fill="#606569"/><circle r="16" fill="#323638" stroke="#878884"/><path d="M10 -13q11 9 4 18l-5 -1z" fill="#d95730"/>${Array.from({length:spokes},(_,n)=>`<path d="M-2 -3 -3 -18 1 -20 3 -5Z" transform="rotate(${n*360/spokes})" fill="${rim}"/>`).join('')}<circle r="6" fill="${rim}" stroke="#555"/><circle r="2.4" fill="#20272c"/></g>`;
-  const shell=`M${tail} 159 L${tail+2} 135 Q${tail+4} ${belt} ${rearDeck} ${belt-2} L${pillar} ${top+8} Q${pillar+5} ${top} ${pillar+19} ${top} L${roof} ${top-1} Q${roof+11} ${top-1} ${roof+24} ${top+6} L${wind+16} ${belt-5} Q${front+12} ${belt-5} 497 ${belt+4} L515 ${belt+14} L520 160 L517 175 L${front+34} 178 Q${front+35} 139 ${front} 136 Q${front-34} 136 ${front-35} 178 L${rear+35} 178 Q${rear+34} 136 ${rear} 136 Q${rear-34} 136 ${rear-35} 176 L${tail} 169Z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 230" role="img" aria-label="${car.make} ${car.model}"><defs><linearGradient id="${suffix}body" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff"/><stop offset=".14" stop-color="${paint}"/><stop offset=".57" stop-color="${paint}"/><stop offset=".6" stop-color="#111820"/><stop offset=".63" stop-color="${paint}"/><stop offset="1" stop-color="#30343c"/></linearGradient><linearGradient id="${suffix}glass" x2=".75" y2="1"><stop stop-color="#9baeb2"/><stop offset=".35" stop-color="#425965"/><stop offset=".65" stop-color="#24343e"/><stop offset="1" stop-color="#15202b"/></linearGradient><clipPath id="${suffix}clip"><path d="${shell}"/></clipPath></defs><ellipse cx="281" cy="197" rx="251" ry="6" fill="#10141b" opacity=".22"/>${wheel(rear)}${wheel(front)}<g transform="translate(0 ${drop})">
-  ${wing?`<path d="M${tail+16} ${belt}l-5 -15h4l8 15m6 0 -4 -15h3l8 15" fill="#333b40"/><path d="M${tail-7} ${belt-19}l49 2 -7 5 -42 -1z" fill="${paint}" stroke="#212830" stroke-width="2"/>`:''}
-  <path d="${shell}" fill="${ref('body')}" stroke="#1d2731" stroke-width="2.2"/>
-  <g clip-path="${ref('clip')}"><path d="M${tail} 140 Q235 133 514 141" stroke="white" opacity=".48" fill="none"/>${options.stripe?'<path d="M0 148L545 139 545 145 0 159Z" fill="#edead8"/><path d="M0 161L545 146" stroke="#272c32" stroke-width="2"/>':''}
-  <path d="M${rearGlass} ${top+10}Q${pillar+14} ${top+3} ${roof} ${top+4}Q${roof+12} ${top+4} ${roof+22} ${top+10}L${wind+2} ${belt-8}L${b==='u'?pillar+4:Math.max(tail+17,pillar-48)} ${belt-7}Z" fill="${ref('glass')}" stroke="#222a31" stroke-width="3"/>
-  <path d="M${pillarX-11} ${top+4}l-5 ${belt-top-12}" stroke="#26303a" stroke-width="6"/>
-  <path d="M${wind+5} ${belt-5}q7 17 0 40l-5 4h-${Math.max(33,wind-pillarX+32)}q-8 -14 -7 -37" fill="none" stroke="#19242c" opacity=".66"/>
-  ${four?`<path d="M${pillarX-16} ${belt-7}l-3 46" stroke="#28333b" fill="none"/><rect x="${pillarX-43}" y="${belt+3}" width="13" height="3" rx="1"/>`:''}
-  <rect x="${pillarX-7}" y="${belt+3}" width="14" height="3" rx="1" fill="#343f44"/>
-  <path d="M${wind-5} ${belt-9}l-9 2 -3 -8q0 -4 12 -2l6 5z" fill="${paint}" stroke="#24303a" stroke-width="1.5"/>
-  <path d="M${rear+37} 170l${front-rear-73} -6 -4 7z" fill="#eef1eb" opacity=".4"/>
-  <path d="M${tail} ${belt+5}l23 1 -3 9h-23z" fill="#b63036" stroke="#262a30"/><path d="M${tail+3} ${belt+9}h15" stroke="#ffd7a8" stroke-width="2"/>
-  <path d="M476 ${belt+5}l25 3 11 8 -30 -2z" fill="#dce9df" stroke="#394951"/><path d="M501 ${belt+9}l8 4 -8 -1z" fill="#eba443"/>
-  <path d="M493 159l29 -2 -2 10 -30 2z" fill="#1b242c"/><path d="M496 161l20 -1m-21 4 20 -1" stroke="#76878d"/>
-  ${wide?[rear,front].map(x=>`<path d="M${x-39} 174q-1 -41 39 -42 33 0 40 39" fill="none" stroke="#282e35" stroke-width="6" opacity=".8"/>`).join(''):''}</g>
-  ${wide?`<path d="M${rear+34} 175h${front-rear-69}l6 6H${rear+30}zM${front+32} 175l47 -5 5 5 -53 6z" fill="#343c43"/>`:''}</g></svg>`;
-}
-if (typeof module !== 'undefined') module.exports=renderCar;
-
-const $=id=>document.getElementById(id), builds={}, palette=['#db4433','#14887c','#e09a23','#5497ad','#b9c5c4','#6968bd','#71a553','#c45776'];let current;
-function selectCar(c){current=c;const o=builds[c.id]||{};$('paint').value=o.paint||palette[c.style%8];$('finish').value=o.rimColor||'#d0c9ad';$('rim').value=o.rim||'six-spoke';$('wide').checked=o.kit==='wide';$('wing').checked=o.wing??(c.style%4===0);$('low').checked=!!o.low;$('stripe').checked=!!o.stripe;$('make').textContent=c.origin+' / '+c.make;$('name').textContent=c.model;$('stats').textContent=c.drive+'   ·   '+c.hp+' hp   ·   '+c.kg+' kg';$('art').innerHTML=renderCar(c,o);collection()}
-function collection(){const term=$('search').value.trim().toLowerCase(),list=$('list');list.replaceChildren();for(const c of cars.filter(c=>(c.make+' '+c.model+' '+c.origin).toLowerCase().includes(term))){const btn=document.createElement('button');btn.setAttribute('aria-pressed',String(c===current));btn.innerHTML=renderCar(c,builds[c.id]).replaceAll('k'+c.style+'-','thumb'+c.style+'-')+'<small>'+c.make+'</small><strong>'+c.model+'</strong>';btn.onclick=()=>{selectCar(c);document.querySelector('.stage').scrollIntoView({block:'start'})};list.append(btn)}if(!list.children.length)list.textContent='No matching cars.'}
-$('editor').oninput=()=>{const o={paint:$('paint').value,rimColor:$('finish').value,rim:$('rim').value,kit:$('wide').checked?'wide':'stock',wing:$('wing').checked,low:$('low').checked,stripe:$('stripe').checked};builds[current.id]=o;$('art').innerHTML=renderCar(current,o);collection()};$('search').oninput=collection;selectCar(cars[6]);</script></html>
+]

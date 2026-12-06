@@ -1,0 +1,876 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kilometre engine audition</title><style>body{background:#14211f;color:#f3efe6;font:18px system-ui;margin:10vh auto;padding:20px;max-width:650px}small{color:#aad4c3}h1{letter-spacing:-.055em;font-size:50px;margin:.2em 0}label{display:block}select,button{font:inherit;border:0;padding:12px;border-radius:4px;margin:8px 0}select{width:100%}button{background:#cfed92;cursor:pointer}</style><small>KILOMETRE / AUDIO</small><h1>Engine audition</h1><p>Hear idle, acceleration, a gear change and throttle lift in a four-second run.</p><label>Choose a car<select id="car"><option value="proton-saga-iswara-aeroback">Proton Saga Iswara Aeroback</option><option value="proton-saga-saga-flx">Proton Saga FLX</option><option value="proton-saga-saga-blm">Proton Saga BLM</option><option value="proton-saga-saga-mc2">Proton Saga MC2</option><option value="proton-wira-1-5-gli">Proton Wira 1.5 GLi</option><option value="proton-wira-aeroback-1-8">Proton Wira Aeroback 1.8</option><option value="proton-satria-gti">Proton Satria GTi</option><option value="proton-satria-neo-r3">Proton Satria Neo R3</option><option value="proton-putra-1-8">Proton Putra 1.8</option><option value="proton-perdana-v6">Proton Perdana V6</option><option value="proton-waja-cps">Proton Waja CPS</option><option value="proton-gen-2-cps">Proton Gen-2 CPS</option><option value="proton-persona-elegance">Proton Persona Elegance</option><option value="proton-persona-vvt">Proton Persona VVT</option><option value="proton-iriz-1-6">Proton Iriz 1.6</option><option value="proton-suprima-s">Proton Suprima S</option><option value="proton-prev-cfe">Proton Prevé CFE</option><option value="proton-juara">Proton Juara</option><option value="proton-arena">Proton Arena</option><option value="perodua-kancil-850">Perodua Kancil 850</option><option value="perodua-kelisa-ez">Perodua Kelisa EZ</option><option value="perodua-kenari-rs">Perodua Kenari RS</option><option value="perodua-myvi-se">Perodua Myvi SE</option><option value="perodua-myvi-lagi-best">Perodua Myvi Lagi Best</option><option value="perodua-myvi-av">Perodua Myvi AV</option><option value="perodua-viva-elite">Perodua Viva Elite</option><option value="perodua-axia-se">Perodua Axia SE</option><option value="perodua-bezza-av">Perodua Bezza AV</option><option value="perodua-alza-1-5">Perodua Alza 1.5</option><option value="perodua-ativa-av">Perodua Ativa AV</option><option value="perodua-rusa">Perodua Rusa</option><option value="perodua-kembara">Perodua Kembara</option><option value="nissan-skyline-gt-r-r32">Nissan Skyline GT-R R32</option><option value="nissan-skyline-gt-r-r33">Nissan Skyline GT-R R33</option><option value="nissan-skyline-gt-r-r34">Nissan Skyline GT-R R34</option><option value="nissan-silvia-s13">Nissan Silvia S13</option><option value="nissan-silvia-s14-k-s">Nissan Silvia S14 K’s</option><option value="nissan-silvia-s15-spec-r">Nissan Silvia S15 Spec-R</option><option value="nissan-180sx-type-x">Nissan 180SX Type X</option><option value="nissan-fairlady-z-z32">Nissan Fairlady Z Z32</option><option value="nissan-fairlady-z-z33">Nissan Fairlady Z Z33</option><option value="nissan-fairlady-z-z34">Nissan Fairlady Z Z34</option><option value="nissan-pulsar-gti-r">Nissan Pulsar GTI-R</option><option value="nissan-stagea-260rs">Nissan Stagea 260RS</option><option value="nissan-gt-r-r35">Nissan GT-R R35</option><option value="toyota-sprinter-trueno-ae86">Toyota Sprinter Trueno AE86</option><option value="toyota-corolla-levin-ae92">Toyota Corolla Levin AE92</option><option value="toyota-supra-a70">Toyota Supra A70</option><option value="toyota-supra-a80">Toyota Supra A80</option><option value="toyota-gr-supra-a90">Toyota GR Supra A90</option><option value="toyota-celica-gt-four-st185">Toyota Celica GT-Four ST185</option><option value="toyota-celica-gt-four-st205">Toyota Celica GT-Four ST205</option><option value="toyota-chaser-tourer-v">Toyota Chaser Tourer V</option><option value="toyota-mark-ii-tourer-v">Toyota Mark II Tourer V</option><option value="toyota-starlet-glanza-v">Toyota Starlet Glanza V</option><option value="toyota-mr2-sw20">Toyota MR2 SW20</option><option value="toyota-mr-s">Toyota MR-S</option><option value="toyota-gr-yaris">Toyota GR Yaris</option><option value="toyota-altezza-rs200">Toyota Altezza RS200</option><option value="honda-civic-sir-eg6">Honda Civic SiR EG6</option><option value="honda-civic-type-r-ek9">Honda Civic Type R EK9</option><option value="honda-civic-type-r-fd2">Honda Civic Type R FD2</option><option value="honda-civic-type-r-fk8">Honda Civic Type R FK8</option><option value="honda-integra-type-r-dc2">Honda Integra Type R DC2</option><option value="honda-integra-type-r-dc5">Honda Integra Type R DC5</option><option value="honda-s2000-ap1">Honda S2000 AP1</option><option value="honda-nsx-na1">Honda NSX NA1</option><option value="honda-cr-x-sir">Honda CR-X SiR</option><option value="honda-beat">Honda Beat</option><option value="honda-accord-euro-r-cl7">Honda Accord Euro R CL7</option><option value="honda-cr-z-zf1">Honda CR-Z ZF1</option><option value="mazda-savanna-rx-7-fc">Mazda Savanna RX-7 FC</option><option value="mazda-rx-7-spirit-r-fd">Mazda RX-7 Spirit R FD</option><option value="mazda-rx-8-type-s">Mazda RX-8 Type S</option><option value="mazda-roadster-na">Mazda Roadster NA</option><option value="mazda-roadster-nb">Mazda Roadster NB</option><option value="mazda-roadster-nd">Mazda Roadster ND</option><option value="mazda-familia-gt-r">Mazda Familia GT-R</option><option value="mazda-autozam-az-1">Mazda Autozam AZ-1</option><option value="mitsubishi-lancer-evolution-iii">Mitsubishi Lancer Evolution III</option><option value="mitsubishi-lancer-evolution-vi">Mitsubishi Lancer Evolution VI</option><option value="mitsubishi-lancer-evolution-ix">Mitsubishi Lancer Evolution IX</option><option value="mitsubishi-lancer-evolution-x">Mitsubishi Lancer Evolution X</option><option value="mitsubishi-eclipse-gsx">Mitsubishi Eclipse GSX</option><option value="mitsubishi-gto-twin-turbo">Mitsubishi GTO Twin Turbo</option><option value="mitsubishi-fto-gpx">Mitsubishi FTO GPX</option><option value="subaru-impreza-wrx-sti-gc8">Subaru Impreza WRX STI GC8</option><option value="subaru-impreza-wrx-sti-gdb">Subaru Impreza WRX STI GDB</option><option value="subaru-impreza-wrx-sti-grb">Subaru Impreza WRX STI GRB</option><option value="subaru-legacy-gt-b">Subaru Legacy GT-B</option><option value="subaru-brz-zc6">Subaru BRZ ZC6</option><option value="suzuki-cappuccino">Suzuki Cappuccino</option><option value="suzuki-swift-sport-zc33s">Suzuki Swift Sport ZC33S</option><option value="daihatsu-copen-l880k">Daihatsu Copen L880K</option><option value="daihatsu-mira-tr-xx">Daihatsu Mira TR-XX</option></select></label><button id="play">Play engine</button> <button id="stop">Stop</button><script>// Model-specific sound design values for the game.
+const voices = {
+  "proton-saga-iswara-aeroback": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6100,
+    "boostBar": 0.0,
+    "exhaustHz": 126,
+    "intakeHz": 630
+  },
+  "proton-saga-saga-flx": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6450,
+    "boostBar": 0.0,
+    "exhaustHz": 149,
+    "intakeHz": 695
+  },
+  "proton-saga-saga-blm": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6250,
+    "boostBar": 0.0,
+    "exhaustHz": 138,
+    "intakeHz": 590
+  },
+  "proton-saga-saga-mc2": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6350,
+    "boostBar": 0.0,
+    "exhaustHz": 156,
+    "intakeHz": 710
+  },
+  "proton-wira-1-5-gli": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6400,
+    "boostBar": 0.0,
+    "exhaustHz": 122,
+    "intakeHz": 640
+  },
+  "proton-wira-aeroback-1-8": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 7150,
+    "boostBar": 0.0,
+    "exhaustHz": 114,
+    "intakeHz": 790
+  },
+  "proton-satria-gti": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 7400,
+    "boostBar": 0.0,
+    "exhaustHz": 158,
+    "intakeHz": 1080
+  },
+  "proton-satria-neo-r3": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 7300,
+    "boostBar": 0.0,
+    "exhaustHz": 175,
+    "intakeHz": 1240
+  },
+  "proton-putra-1-8": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 7300,
+    "boostBar": 0.0,
+    "exhaustHz": 129,
+    "intakeHz": 950
+  },
+  "proton-perdana-v6": {
+    "family": "v6",
+    "litres": 2.0,
+    "redline": 6800,
+    "boostBar": 0.0,
+    "exhaustHz": 98,
+    "intakeHz": 730
+  },
+  "proton-waja-cps": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6950,
+    "boostBar": 0.0,
+    "exhaustHz": 132,
+    "intakeHz": 875
+  },
+  "proton-gen-2-cps": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 7100,
+    "boostBar": 0.0,
+    "exhaustHz": 147,
+    "intakeHz": 935
+  },
+  "proton-persona-elegance": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6550,
+    "boostBar": 0.0,
+    "exhaustHz": 119,
+    "intakeHz": 685
+  },
+  "proton-persona-vvt": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6500,
+    "boostBar": 0.0,
+    "exhaustHz": 130,
+    "intakeHz": 725
+  },
+  "proton-iriz-1-6": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6650,
+    "boostBar": 0.0,
+    "exhaustHz": 161,
+    "intakeHz": 815
+  },
+  "proton-suprima-s": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6150,
+    "boostBar": 0.78,
+    "exhaustHz": 139,
+    "intakeHz": 755
+  },
+  "proton-prev-cfe": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 6100,
+    "boostBar": 0.75,
+    "exhaustHz": 113,
+    "intakeHz": 680
+  },
+  "proton-juara": {
+    "family": "four",
+    "litres": 1.1,
+    "redline": 6000,
+    "boostBar": 0.0,
+    "exhaustHz": 181,
+    "intakeHz": 570
+  },
+  "proton-arena": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6200,
+    "boostBar": 0.0,
+    "exhaustHz": 103,
+    "intakeHz": 560
+  },
+  "perodua-kancil-850": {
+    "family": "triple",
+    "litres": 0.85,
+    "redline": 6600,
+    "boostBar": 0.0,
+    "exhaustHz": 193,
+    "intakeHz": 820
+  },
+  "perodua-kelisa-ez": {
+    "family": "triple",
+    "litres": 1.0,
+    "redline": 6850,
+    "boostBar": 0.0,
+    "exhaustHz": 188,
+    "intakeHz": 910
+  },
+  "perodua-kenari-rs": {
+    "family": "triple",
+    "litres": 1.0,
+    "redline": 6700,
+    "boostBar": 0.0,
+    "exhaustHz": 171,
+    "intakeHz": 790
+  },
+  "perodua-myvi-se": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6600,
+    "boostBar": 0.0,
+    "exhaustHz": 154,
+    "intakeHz": 850
+  },
+  "perodua-myvi-lagi-best": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6650,
+    "boostBar": 0.0,
+    "exhaustHz": 142,
+    "intakeHz": 930
+  },
+  "perodua-myvi-av": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6500,
+    "boostBar": 0.0,
+    "exhaustHz": 165,
+    "intakeHz": 780
+  },
+  "perodua-viva-elite": {
+    "family": "triple",
+    "litres": 1.0,
+    "redline": 6600,
+    "boostBar": 0.0,
+    "exhaustHz": 202,
+    "intakeHz": 840
+  },
+  "perodua-axia-se": {
+    "family": "triple",
+    "litres": 1.0,
+    "redline": 6500,
+    "boostBar": 0.0,
+    "exhaustHz": 213,
+    "intakeHz": 920
+  },
+  "perodua-bezza-av": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6500,
+    "boostBar": 0.0,
+    "exhaustHz": 145,
+    "intakeHz": 740
+  },
+  "perodua-alza-1-5": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6400,
+    "boostBar": 0.0,
+    "exhaustHz": 125,
+    "intakeHz": 695
+  },
+  "perodua-ativa-av": {
+    "family": "triple",
+    "litres": 1.0,
+    "redline": 6100,
+    "boostBar": 0.85,
+    "exhaustHz": 173,
+    "intakeHz": 830
+  },
+  "perodua-rusa": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 5950,
+    "boostBar": 0.0,
+    "exhaustHz": 101,
+    "intakeHz": 505
+  },
+  "perodua-kembara": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 6250,
+    "boostBar": 0.0,
+    "exhaustHz": 118,
+    "intakeHz": 555
+  },
+  "nissan-skyline-gt-r-r32": {
+    "family": "six",
+    "litres": 2.6,
+    "redline": 8000,
+    "boostBar": 0.78,
+    "exhaustHz": 123,
+    "intakeHz": 1040
+  },
+  "nissan-skyline-gt-r-r33": {
+    "family": "six",
+    "litres": 2.6,
+    "redline": 8000,
+    "boostBar": 0.83,
+    "exhaustHz": 102,
+    "intakeHz": 910
+  },
+  "nissan-skyline-gt-r-r34": {
+    "family": "six",
+    "litres": 2.6,
+    "redline": 8050,
+    "boostBar": 0.91,
+    "exhaustHz": 142,
+    "intakeHz": 1150
+  },
+  "nissan-silvia-s13": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7400,
+    "boostBar": 0.55,
+    "exhaustHz": 153,
+    "intakeHz": 960
+  },
+  "nissan-silvia-s14-k-s": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7100,
+    "boostBar": 0.64,
+    "exhaustHz": 132,
+    "intakeHz": 1010
+  },
+  "nissan-silvia-s15-spec-r": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7300,
+    "boostBar": 0.82,
+    "exhaustHz": 163,
+    "intakeHz": 1160
+  },
+  "nissan-180sx-type-x": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7350,
+    "boostBar": 0.63,
+    "exhaustHz": 146,
+    "intakeHz": 885
+  },
+  "nissan-fairlady-z-z32": {
+    "family": "v6",
+    "litres": 3.0,
+    "redline": 7000,
+    "boostBar": 0.65,
+    "exhaustHz": 97,
+    "intakeHz": 775
+  },
+  "nissan-fairlady-z-z33": {
+    "family": "v6",
+    "litres": 3.5,
+    "redline": 6650,
+    "boostBar": 0.0,
+    "exhaustHz": 117,
+    "intakeHz": 980
+  },
+  "nissan-fairlady-z-z34": {
+    "family": "v6",
+    "litres": 3.7,
+    "redline": 7500,
+    "boostBar": 0.0,
+    "exhaustHz": 144,
+    "intakeHz": 1180
+  },
+  "nissan-pulsar-gti-r": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7350,
+    "boostBar": 0.73,
+    "exhaustHz": 179,
+    "intakeHz": 1015
+  },
+  "nissan-stagea-260rs": {
+    "family": "six",
+    "litres": 2.6,
+    "redline": 7800,
+    "boostBar": 0.76,
+    "exhaustHz": 90,
+    "intakeHz": 850
+  },
+  "nissan-gt-r-r35": {
+    "family": "v6",
+    "litres": 3.8,
+    "redline": 7100,
+    "boostBar": 0.98,
+    "exhaustHz": 102,
+    "intakeHz": 970
+  },
+  "toyota-sprinter-trueno-ae86": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 7700,
+    "boostBar": 0.0,
+    "exhaustHz": 184,
+    "intakeHz": 1340
+  },
+  "toyota-corolla-levin-ae92": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 7600,
+    "boostBar": 0.0,
+    "exhaustHz": 162,
+    "intakeHz": 1190
+  },
+  "toyota-supra-a70": {
+    "family": "six",
+    "litres": 3.0,
+    "redline": 6500,
+    "boostBar": 0.52,
+    "exhaustHz": 94,
+    "intakeHz": 805
+  },
+  "toyota-supra-a80": {
+    "family": "six",
+    "litres": 3.0,
+    "redline": 7000,
+    "boostBar": 0.8,
+    "exhaustHz": 107,
+    "intakeHz": 1040
+  },
+  "toyota-gr-supra-a90": {
+    "family": "six",
+    "litres": 3.0,
+    "redline": 7000,
+    "boostBar": 1.0,
+    "exhaustHz": 121,
+    "intakeHz": 795
+  },
+  "toyota-celica-gt-four-st185": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7200,
+    "boostBar": 0.66,
+    "exhaustHz": 135,
+    "intakeHz": 900
+  },
+  "toyota-celica-gt-four-st205": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7250,
+    "boostBar": 0.83,
+    "exhaustHz": 151,
+    "intakeHz": 1020
+  },
+  "toyota-chaser-tourer-v": {
+    "family": "six",
+    "litres": 2.5,
+    "redline": 7100,
+    "boostBar": 0.73,
+    "exhaustHz": 99,
+    "intakeHz": 950
+  },
+  "toyota-mark-ii-tourer-v": {
+    "family": "six",
+    "litres": 2.5,
+    "redline": 7100,
+    "boostBar": 0.74,
+    "exhaustHz": 113,
+    "intakeHz": 1065
+  },
+  "toyota-starlet-glanza-v": {
+    "family": "four",
+    "litres": 1.3,
+    "redline": 7050,
+    "boostBar": 0.69,
+    "exhaustHz": 192,
+    "intakeHz": 1155
+  },
+  "toyota-mr2-sw20": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7250,
+    "boostBar": 0.77,
+    "exhaustHz": 183,
+    "intakeHz": 1035
+  },
+  "toyota-mr-s": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 6900,
+    "boostBar": 0.0,
+    "exhaustHz": 175,
+    "intakeHz": 1120
+  },
+  "toyota-gr-yaris": {
+    "family": "triple",
+    "litres": 1.6,
+    "redline": 7150,
+    "boostBar": 1.25,
+    "exhaustHz": 162,
+    "intakeHz": 1245
+  },
+  "toyota-altezza-rs200": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7800,
+    "boostBar": 0.0,
+    "exhaustHz": 156,
+    "intakeHz": 1290
+  },
+  "honda-civic-sir-eg6": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 8200,
+    "boostBar": 0.0,
+    "exhaustHz": 168,
+    "intakeHz": 1450
+  },
+  "honda-civic-type-r-ek9": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 8500,
+    "boostBar": 0.0,
+    "exhaustHz": 195,
+    "intakeHz": 1570
+  },
+  "honda-civic-type-r-fd2": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 8500,
+    "boostBar": 0.0,
+    "exhaustHz": 157,
+    "intakeHz": 1490
+  },
+  "honda-civic-type-r-fk8": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7000,
+    "boostBar": 1.35,
+    "exhaustHz": 147,
+    "intakeHz": 1165
+  },
+  "honda-integra-type-r-dc2": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 8500,
+    "boostBar": 0.0,
+    "exhaustHz": 183,
+    "intakeHz": 1525
+  },
+  "honda-integra-type-r-dc5": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 8400,
+    "boostBar": 0.0,
+    "exhaustHz": 169,
+    "intakeHz": 1410
+  },
+  "honda-s2000-ap1": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 9000,
+    "boostBar": 0.0,
+    "exhaustHz": 190,
+    "intakeHz": 1690
+  },
+  "honda-nsx-na1": {
+    "family": "v6",
+    "litres": 3.0,
+    "redline": 8200,
+    "boostBar": 0.0,
+    "exhaustHz": 151,
+    "intakeHz": 1455
+  },
+  "honda-cr-x-sir": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 8100,
+    "boostBar": 0.0,
+    "exhaustHz": 182,
+    "intakeHz": 1395
+  },
+  "honda-beat": {
+    "family": "triple",
+    "litres": 0.66,
+    "redline": 8500,
+    "boostBar": 0.0,
+    "exhaustHz": 247,
+    "intakeHz": 1585
+  },
+  "honda-accord-euro-r-cl7": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 8400,
+    "boostBar": 0.0,
+    "exhaustHz": 134,
+    "intakeHz": 1350
+  },
+  "honda-cr-z-zf1": {
+    "family": "four",
+    "litres": 1.5,
+    "redline": 6500,
+    "boostBar": 0.0,
+    "exhaustHz": 173,
+    "intakeHz": 975
+  },
+  "mazda-savanna-rx-7-fc": {
+    "family": "rotary",
+    "litres": 1.3,
+    "redline": 7600,
+    "boostBar": 0.57,
+    "exhaustHz": 166,
+    "intakeHz": 1200
+  },
+  "mazda-rx-7-spirit-r-fd": {
+    "family": "rotary",
+    "litres": 1.3,
+    "redline": 8000,
+    "boostBar": 0.78,
+    "exhaustHz": 193,
+    "intakeHz": 1430
+  },
+  "mazda-rx-8-type-s": {
+    "family": "rotary",
+    "litres": 1.3,
+    "redline": 9000,
+    "boostBar": 0.0,
+    "exhaustHz": 213,
+    "intakeHz": 1640
+  },
+  "mazda-roadster-na": {
+    "family": "four",
+    "litres": 1.6,
+    "redline": 7200,
+    "boostBar": 0.0,
+    "exhaustHz": 176,
+    "intakeHz": 1070
+  },
+  "mazda-roadster-nb": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 7200,
+    "boostBar": 0.0,
+    "exhaustHz": 152,
+    "intakeHz": 1010
+  },
+  "mazda-roadster-nd": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 6900,
+    "boostBar": 0.0,
+    "exhaustHz": 166,
+    "intakeHz": 1130
+  },
+  "mazda-familia-gt-r": {
+    "family": "four",
+    "litres": 1.8,
+    "redline": 7200,
+    "boostBar": 0.8,
+    "exhaustHz": 163,
+    "intakeHz": 995
+  },
+  "mazda-autozam-az-1": {
+    "family": "triple",
+    "litres": 0.66,
+    "redline": 9000,
+    "boostBar": 0.72,
+    "exhaustHz": 235,
+    "intakeHz": 1350
+  },
+  "mitsubishi-lancer-evolution-iii": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7500,
+    "boostBar": 0.91,
+    "exhaustHz": 155,
+    "intakeHz": 1030
+  },
+  "mitsubishi-lancer-evolution-vi": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7500,
+    "boostBar": 1.03,
+    "exhaustHz": 134,
+    "intakeHz": 1110
+  },
+  "mitsubishi-lancer-evolution-ix": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7600,
+    "boostBar": 1.12,
+    "exhaustHz": 166,
+    "intakeHz": 1185
+  },
+  "mitsubishi-lancer-evolution-x": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7400,
+    "boostBar": 1.17,
+    "exhaustHz": 145,
+    "intakeHz": 1050
+  },
+  "mitsubishi-eclipse-gsx": {
+    "family": "four",
+    "litres": 2.0,
+    "redline": 7000,
+    "boostBar": 0.83,
+    "exhaustHz": 121,
+    "intakeHz": 935
+  },
+  "mitsubishi-gto-twin-turbo": {
+    "family": "v6",
+    "litres": 3.0,
+    "redline": 7000,
+    "boostBar": 0.81,
+    "exhaustHz": 93,
+    "intakeHz": 865
+  },
+  "mitsubishi-fto-gpx": {
+    "family": "v6",
+    "litres": 2.0,
+    "redline": 8000,
+    "boostBar": 0.0,
+    "exhaustHz": 155,
+    "intakeHz": 1355
+  },
+  "subaru-impreza-wrx-sti-gc8": {
+    "family": "boxer",
+    "litres": 2.0,
+    "redline": 7900,
+    "boostBar": 0.96,
+    "exhaustHz": 121,
+    "intakeHz": 950
+  },
+  "subaru-impreza-wrx-sti-gdb": {
+    "family": "boxer",
+    "litres": 2.0,
+    "redline": 8100,
+    "boostBar": 1.1,
+    "exhaustHz": 138,
+    "intakeHz": 1140
+  },
+  "subaru-impreza-wrx-sti-grb": {
+    "family": "boxer",
+    "litres": 2.0,
+    "redline": 8000,
+    "boostBar": 1.12,
+    "exhaustHz": 149,
+    "intakeHz": 1200
+  },
+  "subaru-legacy-gt-b": {
+    "family": "boxer",
+    "litres": 2.0,
+    "redline": 7400,
+    "boostBar": 0.86,
+    "exhaustHz": 101,
+    "intakeHz": 840
+  },
+  "subaru-brz-zc6": {
+    "family": "boxer",
+    "litres": 2.0,
+    "redline": 7400,
+    "boostBar": 0.0,
+    "exhaustHz": 172,
+    "intakeHz": 1220
+  },
+  "suzuki-cappuccino": {
+    "family": "triple",
+    "litres": 0.66,
+    "redline": 8500,
+    "boostBar": 0.68,
+    "exhaustHz": 227,
+    "intakeHz": 1300
+  },
+  "suzuki-swift-sport-zc33s": {
+    "family": "four",
+    "litres": 1.4,
+    "redline": 6200,
+    "boostBar": 0.92,
+    "exhaustHz": 169,
+    "intakeHz": 965
+  },
+  "daihatsu-copen-l880k": {
+    "family": "four",
+    "litres": 0.66,
+    "redline": 8100,
+    "boostBar": 0.7,
+    "exhaustHz": 218,
+    "intakeHz": 1255
+  },
+  "daihatsu-mira-tr-xx": {
+    "family": "triple",
+    "litres": 0.66,
+    "redline": 8100,
+    "boostBar": 0.75,
+    "exhaustHz": 208,
+    "intakeHz": 1185
+  }
+};
+// Deterministic mono powertrain synthesizer shared by WAV generation and Web Audio.
+
+
+// Damped band-pass sections approximate exhaust and intake resonances.
+class Resonance {
+  constructor(rate,hz,q){
+    const w=2*Math.PI*hz/rate, alpha=Math.sin(w)/(2*q);
+    this.b=alpha/(1+alpha); this.a=2*Math.cos(w)/(1+alpha);
+    this.c=(1-alpha)/(1+alpha); this.x1=this.x2=this.y1=this.y2=0;
+  }
+  run(x){
+    const y=this.b*(x-this.x2)+this.a*this.y1-this.c*this.y2;
+    this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y;
+  }
+}
+const profiles = {
+  triple: [3, 0.93, 800], four: [4, 1, 850], boxer: [4, 0.86, 800],
+  five: [5, 1.02, 850], six: [6, 1.14, 800], v6: [6, 0.90, 780],
+  rotary: [2, 1.43, 950]
+};
+class Motor {
+  constructor(rate, profile='four') {
+    this.rate=rate; this.voice=voices[profile]||{family:profile,litres:1.6,redline:7000,boostBar:0,exhaustHz:150,intakeHz:900};
+    this.profile=profiles[this.voice.family]||profiles.four;
+    const v=this.voice;
+    this.tail=new Resonance(rate,v.exhaustHz,1.8);
+    this.collector=new Resonance(rate,v.exhaustHz*2.67,1.15);
+    this.intake=new Resonance(rate,v.intakeHz,2.1);
+    this.response=35+v.redline/420-v.litres*4;
+    this.spoolRate=10-v.litres; this.unequal=this.voice.family==='boxer' && /gc8|legacy/.test(profile);
+    this.bass=.75+.16*v.litres; this.stepCam=/honda-.*(type-r|s2000|sir|nsx|euro-r)|mivec|fto|altezza/.test(profile);
+    this.prevInput=0; this.ac=0;
+    this.phase=0; this.spoolPhase=0; this.whine=0; this.seed=73561;
+    this.rpm=this.profile[2]; this.load=0; this.boost=0; this.road=0;
+    this.noiseLow=0; this.smooth=0; this.pipeA=0; this.pipeB=0; this.release=0;
+    this.shift=0; this.launch=0; this.beep=0; this.beepHz=600; this.time=0;
+    this.inputs={rpm:this.rpm,throttle:0,boostBar:0,speedKmh:0,slip:0};
+  }
+  update(state) {
+    const previous=this.inputs;
+    const next={...previous,...state};
+    if(previous.throttle-next.throttle>.42 && previous.boostBar>.18)
+      this.event('lift', Math.min(1,previous.boostBar));
+    this.inputs=next;
+  }
+  event(type, strength=1) {
+    if(type==='lift') this.release=Math.max(this.release,strength);
+    if(type==='shift'){this.shift=.12;if(this.boost>.18)this.release=Math.min(.95,this.boost);}
+    if(type==='launch') this.launch=.16;
+    if(type==='amber'||type==='green'){this.beep=.12;this.beepHz=type==='green'?1040:590;}
+  }
+  sample() {
+    const dt=1/this.rate, s=this.inputs, tau=Math.PI*2;
+    this.time+=dt; this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;
+    const noise=this.seed/2147483648-1;
+    this.noiseLow+=.14*(noise-this.noiseLow);
+    this.rpm+=(Math.max(0,Math.min(13000,s.rpm))-this.rpm)*Math.min(1,dt*this.response);
+    this.load+=(Math.max(0,Math.min(1,s.throttle))-this.load)*Math.min(1,dt*40);
+    this.boost+=(Math.max(0,Math.min(3,s.boostBar))-this.boost)*Math.min(1,dt*this.spoolRate);
+    this.road+=(Math.max(0,s.speedKmh)/260-this.road)*Math.min(1,dt*10);
+    const wobble=.005*Math.sin(tau*5.7*this.time)*(1-this.load);
+    const rev=this.rpm/60; this.phase=(this.phase+rev*dt*(1+wobble)/2)%1;
+    const cut=this.shift>.055?.30:1, load=this.load*cut;
+    let pulse=0;
+    const [count,tone]=this.profile;
+    for(let j=0;j<count;j++){
+      const skew=this.unequal?(j%2)*.047:this.profile===profiles.v6?(j%2)*.019:0;
+      const cycles=this.profile===profiles.rotary?2:1;
+      const p=(this.phase*cycles-j/count-skew+2)%1*count;
+      pulse+=(1+.035*Math.sin(8*j))*Math.exp(-p*(4.4+load*1.8))*Math.sin(p*(8.1+this.voice.intakeHz*.0018));
+    }
+    const valveLift=this.stepCam?1+.65*Math.min(1,Math.max(0,(this.rpm/this.voice.redline-.65)*8)):1;
+    const input=pulse*(.52+.79*load)+this.noiseLow*.055*load;
+    this.pipeA+=Math.min(.91,dt*(1450+rev*6)*tone)*(input-this.pipeA);
+    this.pipeB+=Math.min(.90,dt*870*tone)*(this.pipeA-this.pipeB);
+    this.spoolPhase=(this.spoolPhase+(850+this.boost*(2600+this.voice.intakeHz)+this.rpm*.06)*dt)%1;
+    this.whine=(this.whine+(90+rev*4.6)*dt)%1;
+    const turbo=Math.min(1,this.boost)*(.044*Math.sin(tau*this.spoolPhase)+.05*this.noiseLow);
+    const dump=this.release*(noise-this.noiseLow)*(.20+.06*Math.sin(this.time*(68+this.voice.exhaustHz*.2)));
+    this.release*=Math.exp(-dt*9);
+    const shiftHit=this.shift>.095?this.noiseLow*.40:0;
+    this.shift=Math.max(0,this.shift-dt);this.launch=Math.max(0,this.launch-dt);
+    const slip=Math.min(1,Math.max(0,s.slip)+this.launch*2);
+    const tyre=slip*(.08*Math.sin(tau*(1260*this.time+.52*Math.sin(this.time*71)))+.2*this.noiseLow);
+    const beep=this.beep>0?.14*Math.min(1,this.beep*80,(.12-this.beep)*100)*Math.sin(tau*this.beepHz*this.time):0;
+    this.beep=Math.max(0,this.beep-dt);
+    const exhaust=this.tail.run(input)*this.bass+this.collector.run(input)*(.35+.28*load);
+    const intake=this.intake.run(pulse+.33*this.noiseLow)*load*valveLift;
+    const mix=this.pipeA*.68+this.pipeB*.35+exhaust*.85+intake*.58;
+    this.ac=.997*this.ac+mix-this.prevInput;this.prevInput=mix;
+    return Math.tanh(1.65*(this.ac+turbo+dump+shiftHit+tyre+beep+
+      this.road*(.14*this.noiseLow+.025*Math.sin(tau*this.whine))))*.86;
+  }
+}
+function audition(id,rate){
+  const v=voices[id],m=new Motor(rate,id),out=new Float32Array(Math.ceil(rate*4.5));
+  for(let i=0;i<out.length;i++){
+    const t=i/rate;
+    if(i%128===0){
+      const first=t<2.65,full=t>.55 && t<3.9,ratio=first?Math.max(0,(t-.55)/2.1):.52+Math.min(.36,(t-2.65)*.25);
+      const rpm=t<.55?m.profile[2]:t>3.9?v.redline*(.81-(t-3.9)*.63):m.profile[2]+ratio*(v.redline-m.profile[2]);
+      m.update({rpm,throttle:full?.95:.08,boostBar:full?v.boostBar*Math.min(1,ratio*1.4):0,speedKmh:Math.max(0,(t-.55)*22)});
+      if(t>=2.65 && (i-128)/rate<2.65)m.event('shift');
+    }
+    out[i]=m.sample()*Math.min(1,i/(rate*.025),(out.length-i)/(rate*.09));
+  }
+  return out;
+}
+
+let ctx,source;const selector=document.getElementById('car');
+function halt(){if(source){source.stop();source=null;}}
+document.getElementById('play').onclick=async()=>{ctx??=new AudioContext();await ctx.resume();halt();const data=audition(selector.value,32000),buffer=ctx.createBuffer(1,data.length,32000);buffer.copyToChannel(data,0);source=ctx.createBufferSource();source.buffer=buffer;source.connect(ctx.destination);source.start();};
+selector.onchange=halt;document.getElementById('stop').onclick=halt;</script></html>

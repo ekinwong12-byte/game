@@ -5,7 +5,7 @@
 
   const DT = 1 / 120;                 // physics step
   const R = 0.31;                     // tyre radius, m
-  const LIMIT = 7800, LIMIT_RESUME = 7600, IDLE = 900, BOG_FLOOR = 1100;
+  const LIMIT = 7800, IDLE = 900, BOG_FLOOR = 1100;   // LIMIT is the reference ceiling; each car uses its own (voice redline)
   const G = 9.81, RHO = 1.2, CRR = 0.013;
   const RPM2W = Math.PI / 30;         // rpm -> rad/s
   const CLUTCH_TIME = 0.30;           // s to fully blend the clutch in on launch
@@ -30,21 +30,23 @@
     }
     return CURVE_T[CURVE_T.length - 1];
   }
-  // Peak of curve(rpm)*omega, so that tScale * that peak == rated power.
-  const CURVE_PEAK_POWER = (() => { let m = 0; for (let r = 800; r <= LIMIT; r += 5) m = Math.max(m, curve(r) * r * RPM2W); return m; })();
+  // Per-car curve: the reference shape is stretched to the engine's own rev ceiling.
+  const curveFor = (spec, rpm) => curve(rpm * LIMIT / spec.limit);
+  const carLimit = car => Math.min(9500, Math.max(5800, (car.voice && car.voice.redline) || LIMIT));
+  const factoryBoost = car => { const b = (car.voice && car.voice.boostBar) || 0; return b > 0 ? Math.round(Math.min(1.6, Math.max(0.2, b)) * 20) / 20 : 0; };
 
   const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
   const boostBlend = rpm => smooth(3200, 4500, rpm);
 
   const OPTIONS = {
-    intake: [{ id: 0, name: 'Stock', mul: 1 }, { id: 1, name: 'Street', mul: 1.04 }, { id: 2, name: 'Race', mul: 1.08 }],
+    intake: [{ id: 0, name: 'Stock', mul: 1 }, { id: 1, name: 'Street', mul: 1.02 }, { id: 2, name: 'Race', mul: 1.04 }],
+    exhaust: [{ id: 0, name: 'Stock', mul: 1 }, { id: 1, name: 'Street', mul: 1.02 }, { id: 2, name: 'Race', mul: 1.04 }],
     tyres: { street: { name: 'Street', mu: 0.95 }, semi: { name: 'Semi-slick', mu: 1.15 }, drag: { name: 'Drag radial', mu: 1.4 } },
     weight: [{ id: 0, name: 'Stock', cut: 0 }, { id: 1, name: 'Stage 1', cut: 0.05 }, { id: 2, name: 'Stage 2', cut: 0.10 }],
     trans: { street: { name: 'Street', shift: 0.300 }, sport: { name: 'Sport', shift: 0.210 }, race: { name: 'Race', shift: 0.120 } },
-    rims: ['six-spoke', 'classic', 'split', 'mesh', 'disc']
+    rims: ['stock', 'six-spoke', 'classic', 'split', 'mesh', 'disc']
   };
   const STOCK_GEARS = [3.10, 2.05, 1.45, 1.10, 0.90, 0.76];
-  const PALETTE = ['#db4433', '#14887c', '#e09a23', '#5497ad', '#b9c5c4', '#6968bd', '#71a553', '#c45776'];
   const CDA = { h: 0.66, s: 0.68, c: 0.62, f: 0.60, m: 0.58, r: 0.64, v: 0.95, w: 0.72, u: 0.92 };
   const EFF = { FWD: 0.88, RWD: 0.86, AWD: 0.80 };
 
@@ -55,17 +57,19 @@
     return car.hp < 90 ? 4.15 : car.hp < 160 ? 4.05 : car.hp < 240 ? 3.90 : 3.70;
   }
   function stockLook(car) {
-    return { paint: PALETTE[car.style % 8], rimColor: '#d0c9ad', rim: 'six-spoke', kit: 'stock', wing: car.style % 4 === 0, low: false, stripe: false };
+    // paint null = the card's factory paint; rim 'stock' = the photographed wheel
+    return { paint: null, rimColor: '#c8ccd0', rim: 'stock', kit: 'stock', wing: false, low: false, stripe: false, stripeColor: '#f2f2ea' };
   }
   function stockBuild(car) {
-    return { intake: 0, turbo: false, boost: 0.8, tyres: 'street', weight: 0, trans: 'street', fd: stockFinalDrive(car), gears: STOCK_GEARS.slice(), launch: 4000, look: stockLook(car) };
+    const fb = factoryBoost(car);
+    return { intake: 0, exhaust: 0, turbo: fb > 0, boost: fb > 0 ? round2(snap(fb, 0.05, 0.2, 1.6)) : 0.8, tyres: 'street', weight: 0, trans: 'street', fd: stockFinalDrive(car), gears: STOCK_GEARS.slice(), launch: 4000, look: stockLook(car) };
   }
 
   // Quick builds (seeded on first run). The stock entry always stays behind them.
   const PRESETS = {
-    'perodua-myvi-se': { label: 'Street Myvi', patch: { intake: 1, tyres: 'semi', fd: 4.55, launch: 4300, look: { paint: '#e8e4d8', rim: 'split', rimColor: '#2b2f33', low: true, stripe: true } } },
-    'proton-satria-gti': { label: 'Turbo Satria', patch: { turbo: true, boost: 1.0, tyres: "drag", intake: 1, launch: 4500, look: { paint: '#fa773e', rim: 'mesh', kit: 'wide', wing: true } } },
-    'nissan-skyline-gt-r-r34': { label: 'Long-legged R34', patch: { trans: 'sport', fd: 3.55, gears: [3.05, 1.98, 1.42, 1.10, 0.90, 0.76], launch: 4500, look: { paint: '#78cccc', kit: 'wide' } } }
+    'perodua-myvi-se': { label: 'Street Myvi', patch: { intake: 1, exhaust: 1, tyres: 'semi', fd: 4.55, launch: 4300, look: { paint: '#e8e4d8', rim: 'split', rimColor: '#2b2f33', low: true, stripe: true } } },
+    'proton-satria-gti': { label: 'Turbo Satria', patch: { turbo: true, boost: 1.0, tyres: "drag", intake: 1, exhaust: 1, launch: 4500, look: { paint: '#fa773e', rim: 'mesh', kit: 'wide', wing: true } } },
+    'nissan-skyline-gt-r-r34': { label: 'Long-legged R34', patch: { trans: 'sport', fd: 3.55, gears: [3.05, 1.98, 1.42, 1.10, 0.90, 0.76], launch: 4500, look: { kit: 'wide', rim: 'six-spoke', rimColor: '#d9b64a' } } }
   };
   function presetBuild(car) {
     const p = PRESETS[car.id]; if (!p) return null;
@@ -82,8 +86,9 @@
     const gears = Array.isArray(b.gears) && b.gears.length === 6 && b.gears.every(g => isFinite(g) && g > 0) ? b.gears.map(round2) : s.gears;
     return {
       intake: [0, 1, 2].includes(b.intake) ? b.intake : 0,
-      turbo: !!b.turbo,
-      boost: isFinite(b.boost) ? round2(snap(+b.boost, 0.05, 0.2, 1.4)) : s.boost,
+      exhaust: [0, 1, 2].includes(b.exhaust) ? b.exhaust : 0,
+      turbo: factoryBoost(car) > 0 ? true : !!b.turbo,
+      boost: isFinite(b.boost) ? round2(snap(+b.boost, 0.05, 0.2, 1.6)) : s.boost,
       tyres: OPTIONS.tyres[b.tyres] ? b.tyres : 'street',
       weight: [0, 1, 2].includes(b.weight) ? b.weight : 0,
       trans: OPTIONS.trans[b.trans] ? b.trans : 'street',
@@ -91,9 +96,9 @@
       gears,
       launch: isFinite(b.launch) ? snap(+b.launch, 100, 2000, 6500) : s.launch,
       look: {
-        paint: hex(look.paint, s.look.paint), rimColor: hex(look.rimColor, s.look.rimColor),
-        rim: OPTIONS.rims.includes(look.rim) ? look.rim : 'six-spoke', kit: look.kit === 'wide' ? 'wide' : 'stock',
-        wing: !!look.wing, low: !!look.low, stripe: !!look.stripe
+        paint: hex(look.paint, null), rimColor: hex(look.rimColor, s.look.rimColor),
+        rim: OPTIONS.rims.includes(look.rim) ? look.rim : 'stock', kit: look.kit === 'wide' ? 'wide' : 'stock',
+        wing: !!look.wing, low: !!look.low, stripe: !!look.stripe, stripeColor: hex(look.stripeColor, s.look.stripeColor)
       }
     };
   }
@@ -112,11 +117,12 @@
 
   function computeSpec(car, rawBuild) {
     const b = normalizeBuild(car, rawBuild);
-    const mass = car.kg * (1 - OPTIONS.weight[b.weight].cut) + (b.turbo ? 18 : 0);
+    const fb = factoryBoost(car), kit = b.turbo && fb === 0;
+    const mass = car.kg * (1 - OPTIONS.weight[b.weight].cut) + (kit ? 18 : 0);
     const spec = {
-      car, build: b, mass,
-      tScale: car.hp * 745.7 / CURVE_PEAK_POWER,
-      torqueMul: OPTIONS.intake[b.intake].mul,
+      car, build: b, mass, limit: carLimit(car), factoryBoost: fb, turboKit: kit,
+      tScale: 1,
+      torqueMul: OPTIONS.intake[b.intake].mul * OPTIONS.exhaust[b.exhaust].mul,
       turbo: b.turbo, boost: b.turbo ? b.boost : 0,
       mu: OPTIONS.tyres[b.tyres].mu,
       shiftTime: OPTIONS.trans[b.trans].shift,
@@ -128,9 +134,13 @@
       Ie: 0.10 + car.hp * 0.00035,
       mw: (car.drive === 'AWD' ? 4 : 2) * 1.1 / (R * R)
     };
+    // Scale the curve so the stock engine (factory boost included) makes its rated hp.
+    { let m = 0; const ref = { limit: spec.limit, tScale: 1, torqueMul: 1 };
+      for (let r = 800; r <= spec.limit; r += 5) m = Math.max(m, engineTorque(ref, r, fb * boostBlend(r)) * r * RPM2W);
+      spec.tScale = car.hp * 745.7 / m; }
     // Peak torque, power and optimal shift points (with steady-state boost).
     let tPk = 0, pPk = 0, pRpm = 0;
-    for (let r = 1000; r <= LIMIT; r += 10) {
+    for (let r = 1000; r <= spec.limit; r += 10) {
       const t = engineTorque(spec, r, spec.boost * boostBlend(r));
       tPk = Math.max(tPk, t); if (t * r * RPM2W > pPk) { pPk = t * r * RPM2W; pRpm = r; }
     }
@@ -138,8 +148,8 @@
     spec.shiftPoints = [];
     for (let g = 0; g < 5; g++) {
       const ratio = spec.gears[g + 1] / spec.gears[g];
-      let sp = LIMIT - 150;
-      for (let r = 4000; r <= LIMIT - 150; r += 25) {
+      let sp = spec.limit - 150;
+      for (let r = 3500; r <= spec.limit - 150; r += 25) {
         const fNow = engineTorque(spec, r, spec.boost * boostBlend(r)) * spec.gears[g];
         const r2 = r * ratio;
         const fNext = engineTorque(spec, r2, spec.boost * boostBlend(r2)) * spec.gears[g + 1];
@@ -147,11 +157,13 @@
       }
       spec.shiftPoints.push(sp);
     }
-    spec.gearSpeeds = spec.gears.map(g => LIMIT / (g * spec.fd) * RPM2W * R * 3.6);
+    spec.gearSpeeds = spec.gears.map(g => spec.limit / (g * spec.fd) * RPM2W * R * 3.6);
+    // road speed at each shift point (a shorter final drive shifts sooner, at lower speed)
+    spec.shiftSpeeds = spec.shiftPoints.map((sp, g) => sp / (spec.gears[g] * spec.fd) * RPM2W * R * 3.6);
     return spec;
   }
   function engineTorque(spec, rpm, boostNow) {
-    return curve(rpm) * spec.tScale * spec.torqueMul * (1 + TURBO_GAIN * boostNow);
+    return curveFor(spec, rpm) * spec.tScale * spec.torqueMul * (1 + TURBO_GAIN * boostNow);
   }
 
   // Deterministic RNG.
@@ -166,7 +178,7 @@
   class Lane {
     constructor(spec, opts = {}) {
       this.spec = spec; this.ai = opts.ai || null; this.autoShift = !!opts.autoShift;
-      this.launchTarget = opts.launchTarget || spec.launch;
+      this.launchTarget = Math.min(spec.limit - 400, opts.launchTarget || spec.launch);
       this.x = 0; this.v = 0; this.vw = 0; this.a = 0; this.rpm = IDLE; this.gear = 1;
       this.held = false; this.launched = false; this.launchT = null; this.runT = 0;
       this.clutch = 0; this.locked = false; this.slipping = false;
@@ -200,7 +212,7 @@
       }
       this.runT += dt;
       const G_ = s.gears[this.gear - 1] * s.fd;
-      if (this.rpm >= LIMIT) this.cut = true; else if (this.rpm < LIMIT_RESUME) this.cut = false;
+      if (this.rpm >= s.limit) this.cut = true; else if (this.rpm < s.limit - 200) this.cut = false;
       let throttle = (this.finished || this.cut || this.shiftT > 0) ? 0 : 1;
       this.throttle = throttle;
       this.updateBoost(dt);
@@ -273,8 +285,8 @@
       this.boostNow += (target - this.boostNow) * Math.min(1, dt / 0.15);
     }
     updateSensors(dt) {
-      const load = this.throttle, r = this.rpm / LIMIT;
-      const egtT = 380 + 470 * load * (0.35 + 0.65 * r) + 60 * this.boostNow;
+      const load = this.throttle, r = this.rpm / this.spec.limit;
+      const egtT = 380 + 470 * load * (0.35 + 0.65 * Math.min(1, this.rpm / this.spec.limit)) + 60 * this.boostNow;
       const iatT = 32 + (this.spec.turbo ? 22 * this.boostNow : 4 * load * r);
       const afrT = load === 0 ? (this.launched ? 15.8 : 14.7) : 13.4 - 1.6 * load * r - 0.9 * this.boostNow;
       this.egt += (egtT - this.egt) * Math.min(1, dt / 0.8);
@@ -293,7 +305,7 @@
   function makeAI(spec, difficulty, rand) {
     const d = DIFFICULTY[difficulty] || DIFFICULTY.medium;
     const reaction = Math.max(d.react[2], d.react[0] + rand.gauss() * d.react[1]);
-    const shiftAt = spec.shiftPoints.map(sp => Math.min(LIMIT - 20, Math.max(3500, sp + d.shiftBias + rand.gauss() * d.shiftSd)));
+    const shiftAt = spec.shiftPoints.map(sp => Math.min(spec.limit - 20, Math.max(3500, sp + d.shiftBias + rand.gauss() * d.shiftSd)));
     const launchTarget = Math.round(Math.min(6800, Math.max(2000, spec.launch + rand.gauss() * d.launchSd)));
     return { reaction, shiftAt, launchTarget, difficulty };
   }
@@ -354,7 +366,7 @@
       for (const l of this.lanes) {
         if (l.launched && !l.finished && l.shiftT === 0 && l.locked && l.gear < 6) {
           const at = l.ai ? l.ai.shiftAt[l.gear - 1] : l.autoShift ? l.shiftPoint : null;
-          if (at != null && l.rpm >= at && (!l.spinning || l.groundRpmNext() > 0.55 * LIMIT)) l.shift();
+          if (at != null && l.rpm >= at && (!l.spinning || l.groundRpmNext() > 0.55 * l.spec.limit)) l.shift();
         }
       }
       this.prev = this.lanes.map(l => l.snapshot());
@@ -395,13 +407,13 @@
     const l = new Lane(spec, { autoShift: true });
     l.held = true; l.rpm = spec.launch; l.launch(0);
     for (let i = 0; i < 120 * 120 && !l.finished; i++) {
-      if (l.shiftT === 0 && l.locked && l.gear < 6 && l.rpm >= l.shiftPoint && (!l.spinning || l.groundRpmNext() > 0.55 * LIMIT)) l.shift();
+      if (l.shiftT === 0 && l.locked && l.gear < 6 && l.rpm >= l.shiftPoint && (!l.spinning || l.groundRpmNext() > 0.55 * l.spec.limit)) l.shift();
       l.step(DT);
     }
     return { splits: l.splits, finishSpeed: l.finishSpeed, spin: l.spinTicks * DT, spec };
   }
 
-  const KM = { DT, R, LIMIT, IDLE, FINISH, SPLITS, OPTIONS, PRESETS, DIFFICULTY, STOCK_GEARS, PALETTE,
+  const KM = { DT, R, LIMIT, IDLE, FINISH, SPLITS, OPTIONS, PRESETS, DIFFICULTY, STOCK_GEARS, carLimit, factoryBoost,
     curve, computeSpec, engineTorque, boostBlend, stockBuild, stockLook, presetBuild, normalizeBuild, validateGears, rng, Lane, Race, soloRun };
   if (typeof module !== 'undefined' && module.exports) module.exports = KM; else root.KM = KM;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,35 +28,19 @@
   const installed = car => builds[car.id] ? KM.normalizeBuild(car, builds[car.id]) : KM.stockBuild(car);
   const isTuned = car => !!builds[car.id];
 
-  let settings = { player: 'proton-satria-gti', opponent: 'nissan-skyline-gt-r-r34', difficulty: 'medium', autoShift: false, sound: true };
+  let settings = { player: 'proton-satria-gti', opponent: 'nissan-skyline-gt-r-r34', difficulty: 'medium', autoShift: false, volume: 0.8, muted: false };
   try { Object.assign(settings, JSON.parse(storage.getItem(SETTINGS)) || {}); } catch (e) { /* defaults */ }
   if (!byId[settings.player]) settings.player = 'proton-satria-gti';
   if (!byId[settings.opponent]) settings.opponent = 'nissan-skyline-gt-r-r34';
+  if (!(settings.volume >= 0 && settings.volume <= 1)) settings.volume = 0.8;
+  settings.muted = !!settings.muted; delete settings.sound;
   const saveSettings = () => storage.setItem(SETTINGS, JSON.stringify(settings));
 
   /* =========================================================
-     Car artwork via renderer.js
+     Car artwork: layered sprites (sprite.js) built from cars/ photos
      ========================================================= */
-  // Unique definition-ID prefix per inline copy, so two copies of one car never share gradients/clips.
-  const carMarkup = (car, look, prefix) => renderCar(car, look).replace(/(id="|url\(#)k\d+-/g, '$1' + prefix + '-');
-  function carNode(car, look, prefix) {
-    const doc = new DOMParser().parseFromString(carMarkup(car, look, prefix), 'image/svg+xml');
-    const svg = document.importNode(doc.documentElement, true);
-    svg.setAttribute('width', '600'); svg.setAttribute('height', '230'); svg.setAttribute('overflow', 'visible');
-    const spins = [], wheelX = [];
-    let body = null;
-    for (const g of Array.from(svg.children)) {
-      if (g.tagName !== 'g') continue;
-      const t = g.getAttribute('transform') || '';
-      const m = /^translate\(([\d.]+) 167\)$/.exec(t);
-      if (m) { // wrap each wheel's artwork so it can rotate about its own translated origin
-        const spin = document.createElementNS(SVGNS, 'g');
-        while (g.firstChild) spin.appendChild(g.firstChild);
-        g.appendChild(spin); spins.push(spin); wheelX.push(+m[1]);
-      } else if (/^translate\(0 /.test(t)) body = { el: g, base: t };
-    }
-    return { svg, spins, body, rearX: Math.min(...wheelX), frontX: Math.max(...wheelX) };
-  }
+  const SP = window.KMSprite;
+  const lookOf = (car, look) => Object.assign({}, look, { paint: look.paint || null });
 
   /* =========================================================
      Dials (geometry from the HUD prototype)
@@ -101,7 +85,6 @@
      Scene
      ========================================================= */
   const NEAR = 85, FAR = 51, MID = 68, BARRIER = 40, TOWER = 28;  // pixels per metre per depth
-  const NEAR_S = 0.75, FAR_S = 0.45, NOSE = 520;                // renderer artboard → screen
   const NEAR_BASE = 266.75, FAR_BASE = 196.6;                    // tyre baseline y per lane
   const PLAYER_NOSE_X = 700;
   const skyline = Array.from({ length: 48 }, (_, i) => { const h = 9 + ((i * 37) % 33); return `<rect x="${i * 25}" y="${146 - h}" width="${10 + i % 17}" height="${h}" fill="#283b45"/><path d="M${i * 25 + 2} ${150 - h}h4" stroke="#e9ac77"/>`; }).join('');
@@ -154,12 +137,15 @@
     S.smoke = [S.smokeNear, S.smokeFar].map(g => Array.from({ length: 26 }, () => { const c = document.createElementNS(SVGNS, 'circle'); c.setAttribute('fill', '#d9dbd5'); c.setAttribute('r', '0'); g.appendChild(c); return c; }));
     computeVisible();
   }
-  function mountCar(groupEl, car, look, prefix) {
-    groupEl.textContent = '';
-    const node = carNode(car, look, prefix);
-    groupEl.appendChild(node.svg);
-    node.pitch = 0;
-    return node;
+  let mountGen = 0;
+  function mountCars() {
+    const gen = ++mountGen, r = race;
+    artP = artO = null; S.playerCar.textContent = ''; S.oppCar.textContent = '';
+    Promise.all([SP.compose(r.player.spec.car, lookOf(r.player.spec.car, r.player.spec.build.look)), SP.compose(r.opponent.spec.car, lookOf(r.opponent.spec.car, r.opponent.spec.build.look))]).then(([a, b]) => {
+      if (gen !== mountGen) return;
+      artP = SP.mountSVG(S.playerCar, a); artP.pitch = 0;
+      artO = SP.mountSVG(S.oppCar, b); artO.pitch = 0;
+    }, e => console.error(e));
   }
   let visible = { l: 0, r: 1200 };
   function computeVisible() {
@@ -171,32 +157,48 @@
   addEventListener('resize', computeVisible);
 
   /* =========================================================
-     Sound (optional, WebAudio)
+     Engine voices (audio.js wraps the supplied AudioWorklet)
      ========================================================= */
-  const sound = {
-    ctx: null, gain: null, osc: [], filt: null,
-    init() {
-      if (this.ctx || !settings.sound) return;
-      const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      try {
-        const ctx = this.ctx = new AC();
-        this.gain = ctx.createGain(); this.gain.gain.value = 0;
-        this.filt = ctx.createBiquadFilter(); this.filt.type = 'lowpass'; this.filt.frequency.value = 900; this.filt.Q.value = 3;
-        this.filt.connect(this.gain); this.gain.connect(ctx.destination);
-        for (const [type, mul, vol] of [['sawtooth', 1, 0.5], ['square', 0.5, 0.35]]) {
-          const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = vol; o.connect(g); g.connect(this.filt); o.start(); this.osc.push({ o, mul });
-        }
-      } catch (e) { this.ctx = null; }
-    },
-    update(rpm, throttle, on) {
-      if (!this.ctx) return;
-      const t = this.ctx.currentTime, f = Math.max(20, rpm / 30);
-      for (const { o, mul } of this.osc) o.frequency.setTargetAtTime(f * mul, t, 0.02);
-      this.filt.frequency.setTargetAtTime(500 + rpm * 0.25 + throttle * 900, t, 0.05);
-      this.gain.gain.setTargetAtTime(on && settings.sound ? 0.05 + 0.09 * throttle : 0, t, 0.05);
-    },
-    silence() { if (this.ctx) this.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03); }
-  };
+  const AU = window.KMAudio;
+  AU.volume = settings.volume; AU.muted = settings.muted;
+  const voices = { p: null, o: null, gen: 0 };
+  function startVoices() {
+    if (view !== 'race' || !race) return;
+    const gen = ++voices.gen, pc = race.player.spec.car, oc = race.opponent.spec.car;
+    AU.ensure().then(ok => {
+      if (!ok || gen !== voices.gen || view !== 'race') { audioNote(); return; }
+      stopVoices(true);
+      voices.p = AU.voice(pc.engineProfile, 0.5, false);
+      voices.o = AU.voice(oc.engineProfile, 0.2, true); // the other lane: its own, quieter voice
+      voices.state = [{}, {}];
+      if (paused) AU.suspend(); else AU.resume();
+      audioNote();
+    });
+  }
+  function stopVoices(keepGen) { if (!keepGen) voices.gen++; for (const k of ['p', 'o']) if (voices[k]) { voices[k].stop(); voices[k] = null; } }
+  function audioNote() { const n = $('audioNote'); if (n) { n.hidden = !AU.failed; n.textContent = AU.failed || ''; } }
+  // Per-frame telemetry: RPM, throttle, boost (bar), road speed and tyre slip, plus discrete events.
+  function feedVoices(P, O) {
+    if (!voices.p) return;
+    [[voices.p, race.player, P], [voices.o, race.opponent, O]].forEach(([v, l, pose], i) => {
+      if (!v) return;
+      const st = voices.state[i];
+      const slip = l.launched ? Math.max(0, Math.min(1, (pose.vw - pose.v) / Math.max(pose.vw, 0.5))) : 0;
+      v.set({ rpm: pose.rpm, throttle: l.throttle, boostBar: l.spec.turbo ? Math.max(0, pose.boost) : 0, speedKmh: pose.v * 3.6, slip });
+      if (l.launched && !st.launched) v.event('launch');
+      if (l.shifts !== (st.shifts || 0)) v.event('shift');
+      st.launched = l.launched; st.shifts = l.shifts;
+    });
+    // start-tree beeps through the player's voice
+    const tr = race.tree, vs = voices.state[0];
+    if (tr) {
+      const n = tr.amber.filter(a => race.t >= a).length;
+      if (n > (vs.amber || 0)) voices.p.event('amber');
+      if (race.t >= tr.green && !vs.green) voices.p.event('green');
+      vs.amber = n; vs.green = race.t >= tr.green;
+    } else { vs.amber = 0; vs.green = false; }
+  }
+  addEventListener('pagehide', () => { stopVoices(); AU.close(); });
 
   /* =========================================================
      Race state
@@ -205,7 +207,8 @@
   const clock = { start: 0, pausedAt: 0, pausedTotal: 0 };
   let artP = null, artO = null, pressed = false, doneShownAt = null, alpha = 1, lastFrame = 0, bannerUntil = 0, evIndex = 0;
   let pitchP = 0, pitchO = 0;
-  const dials = { rpm: makeDial($('rpm'), { max: 8, step: 1, label: 'RPM × 1,000', color: ORANGE, redStart: 7 }), speed: makeDial($('speed'), { max: 320, step: 40, label: 'KM/H', color: MINT, redStart: 999 }) };
+  const tachFor = limit => makeDial($('rpm'), { max: Math.ceil(limit / 1000 + 0.6), step: 1, label: 'RPM × 1,000', color: ORANGE, redStart: Math.round(limit / 500) / 2 - 0.4 });
+  const dials = { rpm: tachFor(7500), speed: makeDial($('speed'), { max: 320, step: 40, label: 'KM/H', color: MINT, redStart: 999 }) };
   $('leds').innerHTML = '<i></i>'.repeat(7);
   const leds = Array.from($('leds').children);
   const simNow = ts => (ts - clock.start - clock.pausedTotal) / 1000;
@@ -215,8 +218,9 @@
     race = new KM.Race({ player: { car: pc, build: installed(pc) }, opponent: { car: oc, build: installed(oc) }, difficulty: settings.difficulty, autoShift: settings.autoShift, seed: (Math.random() * 2 ** 32) >>> 0 });
     clock.start = performance.now(); clock.pausedTotal = 0; paused = false; pressed = false; doneShownAt = null; evIndex = 0; bannerUntil = 0; greenShown = false; hideBanner();
     if (!S) buildScene();
-    artP = mountCar(S.playerCar, pc, race.player.spec.build.look, 'p');
-    artO = mountCar(S.oppCar, oc, race.opponent.spec.build.look, 'o');
+    mountCars();
+    if (dials.limit !== race.player.spec.limit) { dials.rpm = tachFor(race.player.spec.limit); dials.limit = race.player.spec.limit; }
+    startVoices();
     $('order').innerHTML = [0, 1].map(() => '<div class="order"><b></b><strong></strong><span></span><span></span></div>').join('');
     orderRows = Array.from($('order').children).map(r => ({ pos: r.children[0], name: r.children[1], spd: r.children[2], gap: r.children[3], key: '' }));
     smokeParts.length = 0;
@@ -229,7 +233,7 @@
 
   /* ---------- input ---------- */
   function press(ts) {
-    sound.init();
+    if (!voices.p) startVoices();
     if (view !== 'race' || !race) return;
     if (paused) { resume(); return; }
     if (race.phase === 'done') { if (!$('slipDialog').open) newRace(); return; }
@@ -278,13 +282,13 @@
     if (pressed) { pressed = false; act.classList.remove('held'); }
     race.inputs.length = 0;
     race.applyInput({ type: 'cancel', t: race.t }); // a held throttle on the line is cancelled, never treated as a launch
-    sound.silence();
+    AU.suspend();
     showBanner(reason || 'Paused — press P or tap Resume', 'pause', Infinity);
     updateActionButton(true);
   }
   function resume() {
     if (!paused) return;
-    clock.pausedTotal += performance.now() - clock.pausedAt; paused = false;
+    clock.pausedTotal += performance.now() - clock.pausedAt; paused = false; AU.resume();
     hideBanner(); updateActionButton(true);
   }
   const togglePause = () => paused ? resume() : pause();
@@ -373,26 +377,23 @@
     S.tree.setAttribute('transform', `translate(${sx(1.5, MID).toFixed(1)} 215)`);
     drawTree();
     // cars
-    placeCar(artP, P, p, sx(P.x, NEAR) - NOSE * NEAR_S, NEAR_BASE - 197 * NEAR_S, NEAR_S, 0, fdt);
-    const ox = sx(O.x, FAR) - NOSE * FAR_S;
-    placeCar(artO, O, o, ox, FAR_BASE - 197 * FAR_S, FAR_S, 1, fdt);
+    if (artP) placeCar(artP, P, p, sx(P.x, NEAR), NEAR_BASE, NEAR, fdt);
+    if (artO) placeCar(artO, O, o, sx(O.x, FAR), FAR_BASE, FAR, fdt);
+    const ox = sx(O.x, FAR), oLen = artO ? artO.out.lengthM * FAR : 200;
     drawSmoke(fdt, sx);
     // off-screen opponent indicator
     const gap = O.x - P.x, eL = $('edgeL'), eR = $('edgeR');
-    const oNose = ox + NOSE * FAR_S, oTail = ox + 40 * FAR_S;
+    const oNose = ox, oTail = ox - oLen;
     if (oTail > visible.r - 10) { eR.hidden = false; eR.textContent = `${byId[settings.opponent].model} +${gap.toFixed(1)} m ▶`; } else eR.hidden = true;
     if (oNose < visible.l + 10) { eL.hidden = false; eL.textContent = `◀ ${byId[settings.opponent].model} −${Math.abs(gap).toFixed(1)} m`; } else eL.hidden = true;
     drawHUD(P, O);
-    sound.update(P.rpm, p.throttle, !paused && race.phase !== 'pre' || p.held);
+    if (!paused) feedVoices(P, O);
   }
-  function placeCar(art, pose, lane, x, y, s, idx, fdt) {
-    art.svg.parentNode.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${s})`);
-    const deg = (pose.wheel * 180 / Math.PI) % 360;
-    for (const sp of art.spins) sp.setAttribute('transform', `rotate(${deg.toFixed(1)})`);
+  function placeCar(art, pose, lane, noseX, baseY, ppm, fdt) {
     // body squat under acceleration (nose up), settles under braking
-    const targetPitch = Math.max(-1.5, Math.min(3, (lane.a || 0) / 9.81 * 3.2));
+    const targetPitch = Math.max(-1.5, Math.min(2.4, (lane.a || 0) / 9.81 * 2.4));
     art.pitch += (targetPitch - art.pitch) * Math.min(1, fdt * 8);
-    if (art.body) art.body.el.setAttribute('transform', `${art.body.base} rotate(${(-art.pitch).toFixed(2)} ${art.rearX} 167)`);
+    art.place(noseX, baseY, ppm, pose.wheel, art.pitch);
   }
   function drawTree() {
     const tr = race.tree, t = race.t;
@@ -410,8 +411,8 @@
     for (let i = 0; i < 2; i++) {
       const l = race.lanes[i], art = i ? artO : artP;
       if (!paused && l.slipping && l.vw - l.v > 0.6 && Math.random() < 0.85) {
-        const wheelArt = l.spec.drive === 'FWD' ? art.frontX : art.rearX;
-        smokeParts.push({ lane: i, d: l.x - (NOSE - wheelArt) * (i ? FAR_S / FAR : NEAR_S / NEAR), age: 0, life: 0.9 + Math.random() * 0.6, drift: Math.random() * 0.8 });
+        if (!art) continue;
+        smokeParts.push({ lane: i, d: l.x - art.wheelBack(l.spec.drive), age: 0, life: 0.9 + Math.random() * 0.6, drift: Math.random() * 0.8 });
       }
     }
     for (const sp of smokeParts) { sp.age += paused ? 0 : fdt; sp.d -= paused ? 0 : fdt * sp.drift; }
@@ -465,7 +466,7 @@
     dials.rpm.set(rpm / 1000, fmtInt(rpm));
     dials.speed.set(P.v * 3.6, String(kmh));
     const sp = p.launched ? p.shiftPoint : null;
-    if (sp) dials.rpm.band((sp - 600) / 1000, KM.LIMIT / 1000, rpm >= sp - 600); else dials.rpm.band(null);
+    if (sp) dials.rpm.band((sp - 600) / 1000, p.spec.limit / 1000, rpm >= sp - 600); else dials.rpm.band(null);
     dials.rpm.marker(!p.launched ? p.launchTarget / 1000 : null);
     const gearEl = $('gear');
     const gtxt = String(p.gear);
@@ -506,7 +507,7 @@
     }
     if (p.red && race.t - p.launchT < 2) return ['bad', 'cross', 'Red light'];
     if (p.shiftT > 0) return ['idle', 'tri', 'Shifting'];
-    if (p.spinning) return ['warn', 'wave', p.groundRpmNext() > 0.55 * KM.LIMIT ? 'Wheelspin · shift' : 'Wheelspin · wait to hook'];
+    if (p.spinning) return ['warn', 'wave', p.groundRpmNext() > 0.55 * p.spec.limit ? 'Wheelspin · shift' : 'Wheelspin · wait to hook'];
     if (p.cut) return ['bad', 'square', 'Limiter — shift!'];
     if (!sp) return ['', 'circle', 'Top gear · flat out'];
     if (rpm >= sp) return ['now', 'tri2', 'Shift now'];
@@ -563,7 +564,8 @@
         <dt>1,000 m ET</dt><dd>${fmt(ln.et, 3)}</dd>
         <dt>Finish speed</dt><dd>${ln.finishSpeed != null ? ln.finishSpeed.toFixed(1) + ' km/h' : '—'}</dd>
         <dt>Line to beam</dt><dd>${isFinite(ln.crossing) ? ln.crossing.toFixed(3) : '—'}</dd>
-        <dt>Build</dt><dd>${Math.round(b.hp)} hp · ${Math.round(b.mass)} kg</dd></dl>`;
+        <dt>Winning margin</dt><dd>${r.outcome === 'win' || r.outcome === 'foul' ? (r.winner === i ? (r.margin != null ? r.margin.toFixed(3) + ' s' : 'by foul') : '—') : r.outcome === 'tie' ? '0.000 s' : '—'}</dd>
+        <dt>Build</dt><dd>${Math.round(b.hp)} hp · ${Math.round(b.mass)} kg${b.turbo ? ' · ' + b.boost.toFixed(2) + ' bar' : ''}</dd></dl>`;
       art.querySelector('h3').textContent = carName(ln.car);
       $('slips').appendChild(art);
     });
@@ -588,12 +590,13 @@
     }
     sel.value = value;
   }
-  function refreshSelectors() { fillCarSelect($('pCar'), settings.player); fillCarSelect($('oCar'), settings.opponent); $('diff').value = settings.difficulty; $('autoShift').checked = settings.autoShift; $('sound').checked = settings.sound; }
+  function refreshSelectors() { fillCarSelect($('pCar'), settings.player); fillCarSelect($('oCar'), settings.opponent); $('diff').value = settings.difficulty; $('autoShift').checked = settings.autoShift; $('mute').checked = settings.muted; $('volume').value = Math.round(settings.volume * 100); }
+  $('matchup').addEventListener('input', e => { if (e.target.id === 'volume') { settings.volume = +e.target.value / 100; AU.setVolume(settings.volume); } });
   $('matchup').addEventListener('change', e => {
     settings.player = $('pCar').value; settings.opponent = $('oCar').value; settings.difficulty = $('diff').value;
-    settings.autoShift = $('autoShift').checked; settings.sound = $('sound').checked; saveSettings();
-    if (settings.sound) sound.init(); else sound.silence();
-    if (e.target.id === 'sound') return;
+    settings.autoShift = $('autoShift').checked; settings.muted = $('mute').checked; settings.volume = +$('volume').value / 100; saveSettings();
+    AU.setMuted(settings.muted); AU.setVolume(settings.volume);
+    if (e.target.id === 'mute' || e.target.id === 'volume') { if (!voices.p) startVoices(); return; }
     if (race && (race.phase === 'pre' || race.phase === 'done')) newRace();
     if (e.target.tagName === 'SELECT') e.target.blur();
   });
@@ -611,7 +614,7 @@
       refreshSelectors();
       if (!race || race.phase === 'pre' || race.phase === 'done') newRace();
       requestAnimationFrame(computeVisible);
-    } else { sound.silence(); gRender(); }
+    } else { stopVoices(); gRender(); }
     scrollTo(0, 0);
   }
   document.querySelectorAll('.nav').forEach(b => b.onclick = () => showView(b.dataset.view));
@@ -636,27 +639,30 @@
   })();
 
   function writeForm(b) {
-    radio('intake', b.intake); val('turbo').checked = b.turbo; val('boost').value = b.boost;
+    radio('intake', b.intake); radio('exhaust', b.exhaust); val('turbo').checked = b.turbo; val('boost').value = b.boost;
+    const fb = KM.factoryBoost(gCar); val('turbo').disabled = fb > 0;
+    $('turboLbl').textContent = fb > 0 ? `Factory turbo (stock ${fb.toFixed(2)} bar)` : 'Turbo kit (+18 kg)';
     radio('tyres', b.tyres); radio('weight', b.weight); radio('trans', b.trans);
     val('fd').value = b.fd; val('launch').value = b.launch;
     b.gears.forEach((g, i) => { gearRows[i].input.value = g.toFixed(2); });
-    const L = b.look; val('paint').value = L.paint; val('rimColor').value = L.rimColor; val('rim').value = L.rim;
-    val('wide').checked = L.kit === 'wide'; val('wing').checked = L.wing; val('low').checked = L.low; val('stripe').checked = L.stripe;
+    const L = b.look; val('factoryPaint').checked = !L.paint; val('paint').value = L.paint || SP.factoryPaint(gCar); val('rimColor').value = L.rimColor; val('rim').value = L.rim;
+    val('wide').checked = L.kit === 'wide'; val('wing').checked = L.wing; val('low').checked = L.low; val('stripe').checked = L.stripe; val('stripeColor').value = L.stripeColor;
   }
   function readForm() {
     return {
-      intake: +radioVal('intake'), turbo: val('turbo').checked, boost: +val('boost').value,
+      intake: +radioVal('intake'), exhaust: +radioVal('exhaust'), turbo: val('turbo').checked, boost: +val('boost').value,
       tyres: radioVal('tyres'), weight: +radioVal('weight'), trans: radioVal('trans'),
       fd: +val('fd').value, launch: +val('launch').value,
       gears: gearRows.map(r => parseFloat(r.input.value)),
-      look: { paint: val('paint').value, rimColor: val('rimColor').value, rim: val('rim').value, kit: val('wide').checked ? 'wide' : 'stock', wing: val('wing').checked, low: val('low').checked, stripe: val('stripe').checked }
+      look: { paint: val('factoryPaint').checked ? null : val('paint').value, rimColor: val('rimColor').value, rim: val('rim').value, kit: val('wide').checked ? 'wide' : 'stock', wing: val('wing').checked, low: val('low').checked, stripe: val('stripe').checked, stripeColor: val('stripeColor').value }
     };
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   function describe(car, b) {
     const s = KM.stockBuild(car), out = [];
-    if (b.intake) out.push(KM.OPTIONS.intake[b.intake].name + ' intake/exhaust');
-    if (b.turbo) out.push(`Turbo ${b.boost.toFixed(2)} bar`);
+    if (b.intake) out.push(KM.OPTIONS.intake[b.intake].name + ' intake');
+    if (b.exhaust) out.push(KM.OPTIONS.exhaust[b.exhaust].name + ' exhaust');
+    if (b.turbo && (b.boost !== s.boost || !s.turbo)) out.push(`${s.turbo ? 'Boost' : 'Turbo kit'} ${b.boost.toFixed(2)} bar`);
     if (b.tyres !== 'street') out.push(KM.OPTIONS.tyres[b.tyres].name + ' tyres');
     if (b.weight) out.push('Weight ' + KM.OPTIONS.weight[b.weight].name.toLowerCase());
     if (b.trans !== 'street') out.push(KM.OPTIONS.trans[b.trans].name + ' transmission');
@@ -668,7 +674,7 @@
   }
   function diffList(a, b) {
     const out = [];
-    const names = { intake: 'intake', turbo: 'turbo', boost: 'boost', tyres: 'tyres', weight: 'weight', trans: 'transmission', fd: 'final drive', launch: 'launch rpm', gears: 'gear ratios', look: 'appearance' };
+    const names = { intake: 'intake', exhaust: 'exhaust', turbo: 'turbo', boost: 'boost', tyres: 'tyres', weight: 'weight', trans: 'transmission', fd: 'final drive', launch: 'launch rpm', gears: 'gear ratios', look: 'appearance' };
     for (const k of Object.keys(names)) if (!same(a[k], b[k])) out.push(names[k]);
     return out;
   }
@@ -692,10 +698,12 @@
     const car = gCar, inst = installed(car), stock = KM.stockBuild(car);
     $('gMake').textContent = `${car.origin} / ${car.make} · ${car.drive} · ${({ h: 'hatchback', s: 'sedan', c: 'coupe', f: 'fastback', m: 'mid-engine', r: 'roadster', v: 'tall utility', w: 'wagon', u: 'pickup' })[car.body]}`;
     $('gName').textContent = car.model;
+    const fam = { triple: 'inline-3', four: 'inline-4', boxer: 'flat-4', five: 'inline-5', six: 'inline-6', v6: 'V6', rotary: 'twin-rotor rotary' }[car.voice.family] || car.voice.family;
+    $('gVoice').textContent = `Voice: ${car.voice.litres.toFixed(1)} L ${fam}${car.voice.boostBar ? ' turbo' : ''} · redline ${fmtInt(car.voice.redline)} rpm`;
     $('gStatus').textContent = isTuned(car) ? 'Saved build' : 'Stock';
     $('gStatus').className = 'badge' + (isTuned(car) ? ' tuned' : '');
     const gearErr = KM.validateGears(gDraft.gears);
-    $('gArt').innerHTML = carMarkup(car, gDraft.look, 'g');
+    gPreview(car, gDraft);
     const inst1 = describe(car, inst);
     $('gInstalled').textContent = 'Installed: ' + (inst1.length ? inst1.join(' · ') : 'stock — no modifications');
     const pend = diffList(inst, KM.normalizeBuild(car, gDraft));
@@ -731,12 +739,14 @@
       r.inst.textContent = Math.round(instSpec.gearSpeeds[i]) + ' km/h';
       r.prev.textContent = prevSpec ? Math.round(prevSpec.gearSpeeds[i]) + ' km/h' : '—';
       r.prev.className = prevSpec && Math.round(prevSpec.gearSpeeds[i]) !== Math.round(instSpec.gearSpeeds[i]) ? (prevSpec.gearSpeeds[i] > instSpec.gearSpeeds[i] ? 'up' : 'down') : '';
-      r.shift.textContent = i < 5 && prevSpec ? fmtInt(prevSpec.shiftPoints[i]) : '—';
+      r.shift.textContent = i < 5 && prevSpec ? `${fmtInt(prevSpec.shiftPoints[i])} · ${Math.round(prevSpec.shiftSpeeds[i])} km/h` : '—';
       const bad = gearErr && (!(r.input.valueAsNumber >= 0.5 && r.input.valueAsNumber <= 5) || (i > 0 && gDraft.gears[i] >= gDraft.gears[i - 1]));
       r.input.setAttribute('aria-invalid', bad ? 'true' : 'false');
     });
     $('gearErr').hidden = !gearErr; $('gearErr').textContent = gearErr ? gearErr + ' Fix this to save.' : '';
     $('boostOut').textContent = (+val('boost').value).toFixed(2) + ' bar';
+    $('gGearsCap').textContent = `Gear ratios & predicted speed at the ${fmtInt(specs[1].limit)} rpm limiter`;
+    val('paint').disabled = val('factoryPaint').checked; val('stripeColor').disabled = !val('stripe').checked;
     val('boost').disabled = !val('turbo').checked;
     $('fdOut').textContent = (+val('fd').value).toFixed(2);
     $('launchOut').textContent = fmtInt(+val('launch').value) + ' rpm';
@@ -763,9 +773,42 @@
   $('gRace').onclick = () => { settings.player = gCar.id; saveSettings(); if (race && race.phase !== 'pre' && race.phase !== 'done') race = null; showView('race'); };
   $('gOpp').onclick = () => { settings.opponent = gCar.id; saveSettings(); gRender(); };
 
-  // collection list
+  // the same composite the race uses, on a canvas
+  let gPrevGen = 0;
+  function gPreview(car, draft) {
+    const gen = ++gPrevGen, cv = $('gCanvas');
+    SP.compose(car, lookOf(car, KM.normalizeBuild(car, draft).look)).then(out => {
+      if (gen !== gPrevGen) return;
+      SP.drawPreview(cv, out, 0); cv.setAttribute('aria-label', carName(car) + ' preview');
+      $('gArtNote').hidden = SP.canvasOK !== false;
+    }, e => console.error(e));
+  }
+  // Rev the selected car's own engine voice: blip to the limiter and back, with its boost if turbocharged.
+  let gRevVoice = null, gRevRaf = 0;
+  $('gRev').onclick = () => {
+    const car = gCar, b = KM.normalizeBuild(car, gDraft), spec = KM.computeSpec(car, b);
+    AU.ensure().then(ok => {
+      audioNote(); $('gAudioNote').textContent = ok ? '' : AU.failed; $('gAudioNote').hidden = ok;
+      if (!ok) return;
+      AU.resume();
+      if (gRevVoice) gRevVoice.stop(); cancelAnimationFrame(gRevRaf);
+      const v = gRevVoice = AU.voice(car.engineProfile, 0.5, false), t0 = performance.now();
+      let rpm = 900, boost = 0, lastT = t0;
+      const tick = now => {
+        const t = (now - t0) / 1000, dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+        const thr = (t > 0.4 && t < 1.5) || (t > 2.1 && t < 2.6) ? 1 : 0;
+        rpm += thr ? Math.min(spec.limit - 80 - rpm, (spec.limit / 1.0) * dt) : -Math.min(rpm - 900, 3800 * dt);
+        boost += ((spec.turbo && thr ? spec.boost * KM.boostBlend(rpm) : 0) - boost) * Math.min(1, dt / 0.15);
+        v.set({ rpm, throttle: thr, boostBar: boost, speedKmh: 0, slip: 0 });
+        if (t < 4 && gRevVoice === v && view === 'garage') gRevRaf = requestAnimationFrame(tick); else { v.stop(); if (gRevVoice === v) gRevVoice = null; }
+      };
+      gRevRaf = requestAnimationFrame(tick);
+    });
+  };
+
+  // collection list: the photographed garage cards
   const thumbs = new Map();
-  function thumbHTML(c) { return carMarkup(c, installed(c).look, 't' + c.style); }
+  function thumbHTML(c) { return `<img src="${c.image}" alt="" loading="lazy" decoding="async" width="160" height="120">`; }
   function gList() {
     const term = $('gSearch').value.trim().toLowerCase(), f = $('gFilter').value, list = $('gList');
     let n = 0;
@@ -792,7 +835,6 @@
   }
   function gListUpdateOne(c) {
     const btn = thumbs.get(c.id); if (!btn) return;
-    btn.querySelector('svg').outerHTML = thumbHTML(c);
     gList();
   }
   $('gSearch').oninput = gList; $('gFilter').onchange = gList;
@@ -806,5 +848,7 @@
   gSelect(gCar);
   requestAnimationFrame(frame);
   // test hooks (used by tests/e2e.js)
-  window.__km = { get race() { return race; }, settings, builds, newRace, showView };
+  window.__km = { get race() { return race; }, settings, builds, newRace, showView,
+    get voices() { return voices; }, get art() { return { p: artP, o: artO }; },
+    finishNow() { race.fastForward(); clock.start = performance.now() - race.t * 1000 - clock.pausedTotal; } };
 })();

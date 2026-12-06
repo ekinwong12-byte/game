@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+"""Prepare race/customisation layers from the flat garage cards.
+
+For every cars/<id>.webp card this writes art/<id>.webp, an RGBA atlas laid out as
+
+    [ body cutout | paint shade mask | rear wheel | front wheel ]
+
+and art/manifest.json (+ art/manifest.js for script loading) with the anchors the game needs:
+car bounding box, wheel centres/radii, tyre baseline, rear-deck point for the wing, belt and sill
+lines for the stripe, and the factory paint colour.
+
+  body   transparent cutout of the car (wheel discs filled dark so a spinning wheel layer can sit on top)
+  paint  grey = paint luminance relative to the median panel (128 = median), alpha = paint mask
+  wheel  circular tyre+rim crops, rotated at runtime about their own centre
+
+Usage: python3 tools/prepare_art.py <cards dir> <out dir> [--sheet qa.png]
+Requires: numpy, pillow, opencv-python-headless.
+"""
+import json, os, sys, glob
+import numpy as np
+import cv2
+from PIL import Image
+
+def trim_margins(rgb):
+    """Remove white letterbox margins some cards carry."""
+    g = rgb.mean(axis=2)
+    rows = np.where((g < 240).mean(axis=1) > 0.2)[0]
+    cols = np.where((g < 240).mean(axis=0) > 0.2)[0]
+    rgb = rgb[rows[0]:rows[-1] + 1, cols[0]:cols[-1] + 1]
+    # some cards carry a thin dark frame inside the white margin: step inside it
+    g = rgb.mean(axis=2); k = 0
+    while k < 6 and (abs(g[k, 10:-10].mean() - g[8, 10:-10].mean()) > 6 or abs(g[10:-10, k].mean() - g[10:-10, 8].mean()) > 6): k += 1
+    return rgb[k:rgb.shape[0] - k, k:rgb.shape[1] - k] if k else rgb
+
+def caption_top(rgb):
+    """y where the caption band starts: lowest rows with dark text strokes in the centre."""
+    h, w = rgb.shape[:2]
+    g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY).astype(np.float32)
+    band = g[:, int(w * 0.2):int(w * 0.8)]
+    bg = cv2.GaussianBlur(band, (0, 0), 6)
+    dark = ((bg - band) > 35).mean(axis=1)
+    y = h - 1
+    # walk up from the bottom through the text rows
+    found = False
+    for yy in range(h - 1, int(h * 0.7), -1):
+        if dark[yy] > 0.01:
+            found = True; y = yy
+        elif found and yy < y - 6:
+            break
+    return y - 4 if found else int(h * 0.86)
+
+def background_model(rgb, cap_y):
+    """Fit a smooth quadratic background per channel from the card's border bands."""
+    h, w = rgb.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    sel = np.zeros((h, w), bool)
+    sel[:int(h * 0.1), :] = True
+    sel[:int(h * 0.55), :3] = True; sel[:int(h * 0.55), -3:] = True
+    sel[cap_y - 6:cap_y, :int(w * 0.04)] = True; sel[cap_y - 6:cap_y, -int(w * 0.04):] = True
+    X = np.stack([np.ones(sel.sum()), xx[sel] / w, yy[sel] / h, (xx[sel] / w) ** 2, (yy[sel] / h) ** 2, xx[sel] * yy[sel] / (w * h)], 1)
+    Xa = np.stack([np.ones(h * w), xx.ravel() / w, yy.ravel() / h, (xx.ravel() / w) ** 2, (yy.ravel() / h) ** 2, (xx * yy).ravel() / (w * h)], 1)
+    out = np.zeros_like(rgb, dtype=np.float32)
+    for c in range(3):
+        coef, *_ = np.linalg.lstsq(X, rgb[..., c][sel].astype(np.float32), rcond=None)
+        out[..., c] = (Xa @ coef).reshape(h, w)
+    return out
+
+def find_wheels(rgb, mask, cap_y):
+    h, w = rgb.shape[:2]
+    g = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    g = cv2.medianBlur(g, 3)
+    ys, xs = np.where(mask)
+    top, bottom = ys.min(), ys.max()
+    left, right = xs.min(), xs.max()
+    L = right - left
+    rmin, rmax = int(L * 0.055), int(L * 0.11)
+    best = None
+    for p2 in (30, 24, 18, 14):
+        circles = cv2.HoughCircles(g, cv2.HOUGH_GRADIENT, dp=1, minDist=L * 0.3, param1=110, param2=p2, minRadius=rmin, maxRadius=rmax)
+        if circles is None: continue
+        cs = [c for c in circles[0] if c[1] > top + (bottom - top) * 0.45 and c[1] + c[2] * 0.6 < cap_y]
+        rear = [c for c in cs if c[0] < left + L * 0.45]
+        front = [c for c in cs if c[0] > left + L * 0.55]
+        for a in rear:
+            for b in front:
+                score = abs(a[1] - b[1]) + abs(a[2] - b[2]) * 2 - (a[2] + b[2]) * 0.3
+                if best is None or score < best[0]: best = (score, a, b)
+        if best and best[0] < 12: break
+    if best is None:
+        # fallback: geometry guess from the silhouette
+        r = L * 0.085; cy = bottom - r
+        return [(left + L * 0.2, cy, r), (left + L * 0.8, cy, r)], False
+    _, a, b = best
+    r = (a[2] + b[2]) / 2
+    # tyres sit on a common floor: align centres to the lower of the two
+    cy = max(a[1], b[1])
+    return [(float(a[0]), float(cy), float(r)), (float(b[0]), float(cy), float(r))], True
+
+def segment(rgb):
+    h, w = rgb.shape[:2]
+    cap_y = caption_top(rgb)
+    bg = background_model(rgb, cap_y)
+    lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    lab_bg = cv2.cvtColor(np.clip(bg, 0, 255).astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
+    d = np.sqrt(((lab - lab_bg) ** 2 * np.array([0.6, 1.4, 1.4])).sum(axis=2))
+    # local texture helps light cars on a light backdrop
+    edges = cv2.Canny(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), 40, 110)
+    edge_d = cv2.GaussianBlur(edges.astype(np.float32), (0, 0), 2.0)
+    gc = np.full((h, w), cv2.GC_BGD, np.uint8)
+    roi = (slice(1, cap_y), slice(0, w))
+    gc[roi] = cv2.GC_PR_BGD
+    gc[roi][(d[roi] > 14) | (edge_d[roi] > 40)] = cv2.GC_PR_FGD
+    gc[roi][d[roi] > 40] = cv2.GC_FGD
+    gc[roi][(d[roi] < 4) & (edge_d[roi] < 5)] = cv2.GC_BGD
+    bgm, fgm = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    cv2.grabCut(rgb[..., ::-1].copy(), gc, None, bgm, fgm, 6, cv2.GC_INIT_WITH_MASK)
+    m = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)).astype(np.uint8)
+    if m[:max(2, int(h * 0.06))].mean() > 0.3 or m.mean() > 0.6:
+        # background model failed (unusual backdrop): seed GrabCut from the car's likely rectangle instead
+        gc = np.zeros((h, w), np.uint8); bgm[:] = 0; fgm[:] = 0
+        rect = (2, int(h * 0.08), w - 4, cap_y - int(h * 0.08) - 2)
+        cv2.grabCut(rgb[..., ::-1].copy(), gc, rect, bgm, fgm, 8, cv2.GC_INIT_WITH_RECT)
+        m = ((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD)).astype(np.uint8)
+    # biggest component, holes filled
+    n, lbl, stats, _ = cv2.connectedComponentsWithStats(m, 8)
+    if n > 1:
+        k = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA]); m = (lbl == k).astype(np.uint8)
+    wheels, hough = find_wheels(rgb, m.astype(bool), cap_y)
+    floor = int(round(max(c[1] + c[2] for c in wheels))) + 1
+    # nothing below the tyre contact line; floor shadow between the wheels removed by the background test
+    m[floor:, :] = 0
+    under = np.zeros_like(m); (rx, ry, rr), (fx, fy, fr) = wheels
+    sill = int(ry - rr * 0.15)
+    under[sill:floor, int(rx + rr):int(fx - fr)] = 1
+    m[(under == 1) & (d < 22) & (lab[..., 0] < lab_bg[..., 0] + 4)] = 0  # shadow: darker, colourless
+    # wheel discs are always solid
+    yy, xx = np.mgrid[0:h, 0:w]
+    for cx, cy, r in wheels:
+        m[(xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 1.02) ** 2] = 1
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)))
+    filled = m.copy(); ff = np.zeros((h + 2, w + 2), np.uint8); cv2.floodFill(filled, ff, (0, 0), 1)
+    m = m | (1 - filled)
+    n, lbl, stats, _ = cv2.connectedComponentsWithStats(m, 8)
+    if n > 1:
+        k = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA]); m = (lbl == k).astype(np.uint8)
+    return m, wheels, hough, lab, cap_y
+
+def paint_layer(rgb, lab, m, wheels):
+    h, w = m.shape
+    ys, xs = np.where(m)
+    top = ys.min()
+    (rx, ry, rr), (fx, fy, fr) = wheels
+    wheel_cy = (ry + fy) / 2
+    yy, xx = np.mgrid[0:h, 0:w]
+    not_wheel = np.ones((h, w), bool)
+    for cx, cy, r in wheels:
+        not_wheel &= (xx - cx) ** 2 + (yy - cy) ** 2 > (r * 1.12) ** 2
+    # door band between the wheels, below the windows, above the sill
+    y0 = int(top + (wheel_cy - top) * 0.55); y1 = int(wheel_cy - rr * 0.45)
+    band = np.zeros((h, w), bool); band[y0:y1, int(rx + rr * 1.3):int(fx - fr * 1.3)] = True
+    band &= m.astype(bool) & not_wheel
+    L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
+    Lm, Am, Bm = np.median(L[band]), np.median(A[band]), np.median(B[band])
+    chroma = np.hypot(Am - 128, Bm - 128)
+    tol_ab = 10 + chroma * 0.35
+    dab = np.hypot(A - Am, B - Bm)
+    cand = m.astype(bool) & not_wheel & (dab < tol_ab)
+    if chroma > 18:   # coloured paint: hue does the work, allow deep shadows and highlights
+        hue_m = np.arctan2(Bm - 128, Am - 128); hue = np.arctan2(B - 128, A - 128)
+        dh = np.abs(np.angle(np.exp(1j * (hue - hue_m))))
+        pc = np.hypot(A - 128, B - 128)
+        sheen = m.astype(bool) & not_wheel & (L > Lm) & (dh < 0.6) & (pc > 5)   # desaturated reflections on the panel
+        cand = (cand | sheen) & (L > Lm * 0.35) & (L < 252)
+    else:             # white / silver / grey / black: luminance window, kept below the glass line for dark cars
+        cand &= (L > Lm - 55) & (L < Lm + 70)
+        if Lm < 70:
+            belt = int(top + (wheel_cy - top) * 0.47)
+            cand[:belt, :] = False
+            cand &= L < Lm + 45
+    cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    # keep only regions connected to the door band (drops lights, chrome, glass reflections elsewhere)
+    n, lbl = cv2.connectedComponents(cand, 8)
+    keep = np.unique(lbl[band & (cand == 1)]); keep = keep[keep > 0]
+    pm = np.isin(lbl, keep)
+    pm = cv2.morphologyEx(pm.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    # fill small holes (reflection spots, badges); leave big ones (glass) alone
+    inv = (1 - pm).astype(np.uint8)
+    n, lbl, stats, _ = cv2.connectedComponentsWithStats(inv, 4)
+    limit = m.sum() * 0.012
+    for k in range(1, n):
+        if stats[k, cv2.CC_STAT_AREA] < limit and stats[k, cv2.CC_STAT_LEFT] > 0 and stats[k, cv2.CC_STAT_TOP] > 0:
+            pm[lbl == k] = 1
+    pm = pm.astype(bool) & m.astype(bool) & not_wheel
+    # shade = Lab lightness offset from the median panel (128 = median); recolouring maps it around the new paint
+    shade = np.clip(128 + (L - Lm), 0, 255)
+    alpha = cv2.GaussianBlur(pm.astype(np.float32), (0, 0), 0.7) * 255
+    rgb_med = cv2.cvtColor(np.uint8([[[Lm, Am, Bm]]]), cv2.COLOR_LAB2RGB)[0, 0]
+    global lab_med; lab_med = (Lm, Am, Bm)
+    belt_y = int(top + (wheel_cy - top) * 0.47)
+    return shade.astype(np.uint8), alpha.astype(np.uint8), '#%02x%02x%02x' % tuple(int(v) for v in rgb_med), float(Lm), belt_y, float(chroma)
+
+def rear_deck(m, wheels):
+    """Point on the upper body near the tail, for mounting a wing."""
+    ys, xs = np.where(m)
+    left = xs.min(); (rx, ry, rr) = wheels[0]
+    x = int(left + (rx - left) * 0.45)
+    col = np.where(m[:, x])[0]
+    return (float(x), float(col.min()) if len(col) else float(ry - rr * 2))
+
+def process(path, out_dir):
+    cid = os.path.splitext(os.path.basename(path))[0]
+    rgb = np.array(Image.open(path).convert('RGB'))
+    rgb = trim_margins(rgb)
+    m, wheels, hough, lab, cap_y = segment(rgb)
+    h, w = m.shape
+    shade, palpha, paint_hex, paint_L, belt_y, chroma = paint_layer(rgb, lab, m, wheels)
+    ys, xs = np.where(m)
+    x0, x1, y0, y1 = int(xs.min()), int(xs.max()) + 1, int(ys.min()), int(ys.max()) + 1
+    # soft alpha edge
+    alpha = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.6) * 255
+    alpha[m == 0] *= 0.6
+    body = np.dstack([rgb, alpha.astype(np.uint8)])
+    # wheel crops, then dark wheel wells in the body underneath them
+    yy, xx = np.mgrid[0:h, 0:w]
+    r_out = max(c[2] for c in wheels) * 1.06
+    d = int(np.ceil(r_out * 2)) + 2
+    crops = []
+    for cx, cy, r in wheels:
+        rr = r * 1.06
+        crop = np.zeros((d, d, 4), np.uint8)
+        gy, gx = np.mgrid[0:d, 0:d]
+        sx = np.clip((gx - d / 2 + cx).round().astype(int), 0, w - 1)
+        sy = np.clip((gy - d / 2 + cy).round().astype(int), 0, h - 1)
+        crop[..., :3] = rgb[sy, sx]
+        dist = np.hypot(gx + 0.5 - d / 2, gy + 0.5 - d / 2)
+        crop[..., 3] = (np.clip(rr - dist + 0.5, 0, 1) * 255).astype(np.uint8)
+        crops.append(crop)
+        well = (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 1.0) ** 2
+        body[well, :3] = (18, 20, 22)
+    # crop everything to the car's box
+    body = body[y0:y1, x0:x1]
+    paint = np.dstack([shade, shade, shade, palpha])[y0:y1, x0:x1]
+    bw, bh = x1 - x0, y1 - y0
+    H = max(bh, d)
+    atlas = np.zeros((H, bw * 2 + d * 2, 4), np.uint8)
+    atlas[:bh, :bw] = body; atlas[:bh, bw:bw * 2] = paint
+    atlas[:d, bw * 2:bw * 2 + d] = crops[0]; atlas[:d, bw * 2 + d:] = crops[1]
+    Image.fromarray(atlas, 'RGBA').save(os.path.join(out_dir, cid + '.webp'), 'WEBP', quality=92, alpha_quality=100, method=6)
+    deck = rear_deck(m, wheels)
+    rel = lambda x, y: [round(x - x0, 1), round(y - y0, 1)]
+    return cid, {
+        'w': bw, 'h': bh, 'wheelSize': d,
+        'wheels': [rel(cx, cy) + [round(r, 1)] for cx, cy, r in wheels],
+        'floor': round(max(c[1] + c[2] for c in wheels) - y0, 1),
+        'deck': rel(*deck), 'belt': round(belt_y - y0, 1),
+        'paint': paint_hex, 'paintL': round(paint_L, 1), 'lab': [round(float(v), 1) for v in lab_med], 'chroma': round(chroma, 1),
+        'paintCover': round(float((paint[..., 3] > 127).sum()) / max(1, (body[..., 3] > 127).sum()), 3),
+        'hough': bool(hough)
+    }
+
+def recolour(paint, Lm, rgb):
+    """Python twin of the game's recolour: keep the panel's lightness offsets, swap in the new hue."""
+    t = cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2LAB)[0, 0].astype(np.float32)
+    off = paint[..., 0] - 128
+    lo, hi = t[0] / max(Lm, 1), (255 - t[0]) / max(255 - Lm, 1)
+    Lnew = t[0] + np.where(off < 0, off * lo, off * hi)
+    sat = np.clip(1 - np.maximum(0, Lnew - 200) / 70, 0.15, 1)
+    lab = np.dstack([Lnew, 128 + (t[1] - 128) * sat, 128 + (t[2] - 128) * sat]).clip(0, 255).astype(np.uint8)
+    return np.dstack([cv2.cvtColor(lab, cv2.COLOR_LAB2RGB), paint[..., 3].astype(np.uint8)])
+
+def qa_sheet(out_dir, manifest, path):
+    """Contact sheet: each car's layers over a dark strip, wheels marked, paint recoloured red."""
+    ids = sorted(manifest); cols = 5; cw, ch = 440, 380
+    sheet = Image.new('RGB', (cw * cols, ch * ((len(ids) + cols - 1) // cols)), (40, 44, 48))
+    for i, cid in enumerate(ids):
+        mf = manifest[cid]; a = Image.open(os.path.join(out_dir, cid + '.webp')).convert('RGBA')
+        bw, bh, d = mf['w'], mf['h'], mf['wheelSize']
+        body = a.crop((0, 0, bw, bh)); paint = np.array(a.crop((bw, 0, bw * 2, bh))).astype(np.float32)
+        tile = Image.new('RGBA', (cw, ch), (66, 61, 92, 255))
+        tile.alpha_composite(body, (10, 10))
+        wl = [a.crop((bw * 2, 0, bw * 2 + d, d)), a.crop((bw * 2 + d, 0, bw * 2 + 2 * d, d))]
+        for (cx, cy, r), wimg in zip(mf['wheels'], wl):
+            tile.alpha_composite(wimg.rotate(30), (int(10 + cx - d / 2), int(10 + cy - d / 2)))
+        # recoloured version below
+        rec = recolour(paint, mf['paintL'], (40, 110, 230))
+        y2 = 10 + bh + 6
+        tile.alpha_composite(body, (10, y2)); tile.alpha_composite(Image.fromarray(rec, 'RGBA'), (10, y2))
+        for (cx, cy, r), wimg in zip(mf['wheels'], wl):
+            tile.alpha_composite(wimg, (int(10 + cx - d / 2), int(y2 + cy - d / 2)))
+        sheet.paste(tile.convert('RGB'), ((i % cols) * cw, (i // cols) * ch))
+        from PIL import ImageDraw
+        ImageDraw.Draw(sheet).text(((i % cols) * cw + 4, (i // cols) * ch + ch - 14), f"{cid} {'H' if mf['hough'] else 'GUESS'} cover {mf['paintCover']}", fill=(255, 255, 255))
+    sheet.save(path)
+
+if __name__ == '__main__':
+    src, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    mpath = os.path.join(out, 'manifest.json')
+    only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
+    manifest = json.load(open(mpath)) if only and os.path.exists(mpath) else {}
+    for p in sorted(glob.glob(os.path.join(src, '*.webp'))):
+        if only and os.path.basename(p)[:-5] not in only: continue
+        cid, info = process(p, out); manifest[cid] = info
+        if not info['hough']: print('wheel fallback:', cid)
+    with open(os.path.join(out, 'manifest.json'), 'w') as f: json.dump(manifest, f, separators=(',', ':'))
+    with open(os.path.join(out, 'manifest.js'), 'w') as f: f.write('window.KM_ART=' + json.dumps(manifest, separators=(',', ':')) + ';\n')
+    if '--sheet' in sys.argv: qa_sheet(out, {k: manifest[k] for k in (only or manifest)}, sys.argv[sys.argv.index('--sheet') + 1])
+    print(len(manifest), 'cars prepared')

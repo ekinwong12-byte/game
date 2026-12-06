@@ -121,7 +121,7 @@ dialog::backdrop{background:#050808b8}
 .badge{font:700 10px monospace;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--muted);padding:3px 7px;color:var(--muted)}
 .badge.tuned{border-color:var(--orange);color:var(--orange)}
 .g-stage{background:repeating-linear-gradient(0deg,transparent 0 35px,#ffffff08 36px),repeating-linear-gradient(90deg,#1f2a29 0 35px,#243130 36px);border:1px solid var(--line);margin:10px 0;padding:10px}
-.g-stage svg{display:block;width:100%;height:clamp(130px,22vw,260px)}
+.g-stage canvas{display:block;width:100%;height:clamp(130px,22vw,260px);object-fit:contain}
 .note{margin:6px 0;font-size:14px;color:var(--ice)}
 .note.pending{color:var(--orange)}
 .tablewrap{overflow-x:auto}
@@ -156,7 +156,7 @@ input[type=color]{width:54px;height:34px;padding:2px;border:1px solid #4a5753;ba
 .list{overflow:auto;display:grid;grid-auto-rows:max-content;gap:6px;padding-right:4px;min-height:0}
 .list button{min-height:66px;display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:center;text-align:left;padding:6px 8px;text-transform:none;letter-spacing:0;font:14px Arial;background:#202a29}
 .list button[aria-pressed=true]{border:2px solid var(--orange);background:#2b2622}
-.list svg{width:96px;height:auto;display:block}
+.list img{width:96px;height:72px;object-fit:cover;display:block;border-radius:2px;background:#2a3332}
 .list strong{display:block;font-size:14px}
 .list small{color:var(--muted);font-size:10px}
 .list .dot{color:var(--orange)}
@@ -232,3 +232,9 @@ input[type=color]{width:54px;height:34px;padding:2px;border:1px solid #4a5753;ba
   .controls output{display:none}
 }
 @media (prefers-reduced-motion:reduce){.leds.flash i{animation:none}}
+
+.vol{display:flex;align-items:center;gap:6px}
+.vol input{width:90px;accent-color:var(--orange)}
+.matchup .vol{flex-direction:row}
+#gRev{margin-right:8px}
+.inline small.muted{font-size:11px}

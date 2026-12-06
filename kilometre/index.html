@@ -28,7 +28,8 @@
         <label>Opponent<select id="oCar"></select></label>
         <label>Difficulty<select id="diff"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
         <label class="chk"><input type="checkbox" id="autoShift"> Auto-shift</label>
-        <label class="chk"><input type="checkbox" id="sound"> Sound</label>
+        <label class="chk"><input type="checkbox" id="mute"> Mute</label>
+        <label class="vol">Volume<input type="range" id="volume" min="0" max="100" step="1" aria-label="Engine volume"></label>
       </form>
     </div>
 
@@ -72,6 +73,7 @@
         <output id="time">0.00 s</output>
       </div>
     </div>
+    <p class="note" id="audioNote" hidden></p>
     <p class="help"><b>Keyboard:</b> hold <kbd>Space</kbd> (or <kbd>↑</kbd>) to stage and build revs · release on green · press again to shift up · <kbd>P</kbd>/<kbd>Esc</kbd> pause · <kbd>R</kbd> restart. <b>Touch:</b> hold the big button, release on green, tap to shift.</p>
     <div class="sr-only" aria-live="assertive" id="live"></div>
   </main>
@@ -83,7 +85,9 @@
       <section class="g-detail board" aria-labelledby="gName">
         <div class="row"><small id="gMake"></small><span class="badge" id="gStatus"></span></div>
         <h2 id="gName"></h2>
-        <div class="g-stage" id="gArt"></div>
+        <div class="g-stage" id="gArt"><canvas id="gCanvas" role="img" aria-label="Car preview"></canvas></div>
+        <p class="note" id="gArtNote" hidden>Paint, stripe and rim finish previews need the game served over http (see README) — the factory photo is shown instead.</p>
+        <div class="inline"><button type="button" id="gRev">▶ Rev engine</button><small class="muted" id="gVoice"></small><span class="note" id="gAudioNote" hidden></span></div>
         <p class="note" id="gInstalled"></p>
         <p class="note pending" id="gPending"></p>
 
@@ -95,10 +99,13 @@
 
         <form id="gForm" onsubmit="return false">
           <fieldset><legend>Engine</legend>
-            <div class="seg" role="radiogroup" aria-label="Intake and exhaust"><span class="lbl">Intake + exhaust</span>
-              <label><input type="radio" name="intake" value="0">Stock</label><label><input type="radio" name="intake" value="1">Street +4%</label><label><input type="radio" name="intake" value="2">Race +8%</label></div>
-            <div class="inline"><label class="chk"><input type="checkbox" name="turbo"> Turbo kit (+18 kg)</label>
-              <label class="range">Boost <input type="range" name="boost" min="0.2" max="1.4" step="0.05"><output id="boostOut"></output></label></div>
+            <div class="seg" role="radiogroup" aria-label="Intake"><span class="lbl">Intake</span>
+              <label><input type="radio" name="intake" value="0">Stock</label><label><input type="radio" name="intake" value="1">Street +2%</label><label><input type="radio" name="intake" value="2">Race +4%</label></div>
+            <div class="seg" role="radiogroup" aria-label="Exhaust"><span class="lbl">Exhaust</span>
+              <label><input type="radio" name="exhaust" value="0">Stock</label><label><input type="radio" name="exhaust" value="1">Street +2%</label><label><input type="radio" name="exhaust" value="2">Race +4%</label></div>
+            <div class="inline"><label class="chk"><input type="checkbox" name="turbo"> <span id="turboLbl">Turbo kit (+18 kg)</span></label>
+              <label class="range">Boost <input type="range" name="boost" min="0.2" max="1.6" step="0.05"><output id="boostOut"></output></label></div>
+            <p class="muted small">More boost means more torque — and on street tyres, more wheelspin.</p>
           </fieldset>
           <fieldset><legend>Chassis</legend>
             <div class="seg" role="radiogroup" aria-label="Tyres"><span class="lbl">Tyres</span>
@@ -109,10 +116,10 @@
           <fieldset><legend>Drivetrain</legend>
             <div class="seg" role="radiogroup" aria-label="Transmission"><span class="lbl">Transmission</span>
               <label><input type="radio" name="trans" value="street">Street 300 ms</label><label><input type="radio" name="trans" value="sport">Sport 210 ms</label><label><input type="radio" name="trans" value="race">Race 120 ms</label></div>
-            <label class="range">Final drive <input type="range" name="fd" min="3" max="5" step="0.05"><output id="fdOut"></output></label>
+            <label class="range">Final drive <small class="muted">(higher = shorter: quicker, shifts sooner)</small><input type="range" name="fd" min="3" max="5" step="0.05"><output id="fdOut"></output></label>
             <div class="tablewrap"><table class="gears" id="gGears">
-              <caption>Gear ratios &amp; predicted speed at the 7,800 rpm limiter</caption>
-              <thead><tr><th scope="col">Gear</th><th scope="col">Ratio</th><th scope="col">Installed</th><th scope="col">Preview</th><th scope="col">Shift at</th></tr></thead>
+              <caption id="gGearsCap">Gear ratios &amp; predicted speed at the limiter</caption>
+              <thead><tr><th scope="col">Gear</th><th scope="col">Ratio</th><th scope="col">Installed</th><th scope="col">Preview</th><th scope="col">Shift at · speed</th></tr></thead>
               <tbody></tbody>
             </table></div>
             <p class="error" id="gearErr" role="alert" hidden></p>
@@ -123,13 +130,15 @@
           </fieldset>
           <fieldset><legend>Appearance</legend>
             <div class="inline">
+              <label class="chk"><input type="checkbox" name="factoryPaint"> Factory paint</label>
               <label>Body paint <input type="color" name="paint"></label>
               <label>Wheel finish <input type="color" name="rimColor"></label>
-              <label>Rims <select name="rim"><option>six-spoke</option><option>classic</option><option>split</option><option>mesh</option><option>disc</option></select></label>
+              <label>Rims <select name="rim"><option value="stock">stock (photo)</option><option>six-spoke</option><option>classic</option><option>split</option><option>mesh</option><option>disc</option></select></label>
               <label class="chk"><input type="checkbox" name="wide"> Wide kit</label>
               <label class="chk"><input type="checkbox" name="wing"> Rear wing</label>
               <label class="chk"><input type="checkbox" name="low"> Low stance</label>
               <label class="chk"><input type="checkbox" name="stripe"> Side stripe</label>
+              <label>Stripe <input type="color" name="stripeColor"></label>
             </div>
           </fieldset>
         </form>
@@ -168,7 +177,9 @@
 </dialog>
 
 <script src="cars.js"></script>
-<script src="renderer.js"></script>
+<script src="art/manifest.js"></script>
+<script src="sprite.js"></script>
+<script src="audio.js"></script>
 <script src="sim.js"></script>
 <script src="app.js"></script>
 </body>
