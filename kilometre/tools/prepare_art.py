@@ -306,10 +306,52 @@ def wheels_keyed(rgb, m):
         x0, x1 = int(max(0, cx - r * 0.5)), int(min(w, cx + r * 0.5))
         rows = np.where(m[:, x0:x1].any(axis=1))[0]
         bottom = float(rows.max() + 1) if len(rows) else cy + r
-        out.append((cx, bottom - r, r))
-    # a common floor for both tyres
+        cx2, r2 = tyre_from_silhouette(m, cx, r, int(bottom))
+        out.append((cx2, bottom - r2, r2))
+    # both tyres share a radius (same wheels front and rear) and a common floor
+    r = float(np.mean([c[2] for c in out]))
     floor = max(c[1] + c[2] for c in out)
-    return [(cx, floor - r, r) for cx, cy, r in out], hough
+    return [(cx, floor - r, r) for cx, cy, _ in out], hough
+
+def tyre_from_silhouette(m, cx0, r0, bottom):
+    """Below the sill only the tyre is solid, so each row's solid run is a chord of the tyre circle.
+    A chord of half-width c at height h above the contact point gives r = (c^2 + h^2) / (2h).
+    Hough often locks onto the rim instead of the tyre; this measures the real tyre."""
+    h_img, w_img = m.shape
+    rs, mids = [], []
+    for hgt in range(3, int(r0 * 1.6)):
+        y = bottom - hgt
+        if y < 0:
+            break
+        row = m[y]
+        xs = int(round(cx0))
+        if not row[max(0, min(w_img - 1, xs))]:
+            near = np.where(row[max(0, xs - int(r0)):min(w_img, xs + int(r0))])[0]
+            if not len(near):
+                continue
+            xs = max(0, xs - int(r0)) + int(near[np.argmin(np.abs(near + max(0, xs - int(r0)) - xs))])
+        a = xs
+        while a > 0 and row[a - 1]:
+            a -= 1
+        b = xs
+        while b < w_img - 1 and row[b + 1]:
+            b += 1
+        width = b - a + 1
+        if width > r0 * 3.2:      # reached the sill / bumper: the run is no longer just the tyre
+            break
+        c = width / 2.0
+        rs.append((hgt, (c * c + hgt * hgt) / (2.0 * hgt)))
+        mids.append((a + b + 1) / 2.0)
+    if len(rs) < 3:
+        return cx0, r0
+    # the contact patch bulges (overestimates) and the arch lip joins higher up (overestimates too):
+    # trust the band 0.2r..0.55r above the ground
+    band = [v for hgt, v in rs if r0 * 0.2 <= hgt <= r0 * 0.55 * 1.5] or [v for _, v in rs[len(rs) // 2:]]
+    r = float(np.percentile(band, 40))
+    cx = float(np.median(mids))
+    if not (r0 * 0.75 < r < r0 * 1.8):
+        return cx0, r0
+    return cx, r
 
 def process_keyed(path, out_dir):
     cid = os.path.splitext(os.path.basename(path))[0]
