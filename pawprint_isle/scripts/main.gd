@@ -398,6 +398,7 @@ func remove_decor(node: Node) -> void:
 ## Turns placed furniture a quarter turn.
 func rotate_decor(node: Node3D) -> void:
 	node.rotation.y = wrapf(node.rotation.y + PI / 2.0, -PI, PI)
+	Sound.play("place", -6.0, 1.3)
 	var e := _decor_entry(node)
 	if not e.is_empty():
 		e["r"] = node.rotation.y
@@ -471,6 +472,7 @@ func use_from_bag(what: String, id: String) -> void:
 			else:
 				Game.placed.append(e)
 			_spawn_decor(e)
+			Sound.play("place")
 			hud.show_toast("Placed the %s!" % it["name"])
 		"plant":
 			if is_inside():
@@ -496,6 +498,7 @@ func use_from_bag(what: String, id: String) -> void:
 				hud.show_toast("You planted a %s!" % Data.item_name(flower))
 			Game.planted.append(e2)
 			_spawn_planted(e2)
+			Sound.play("place", -4.0, 1.4)
 		"drop":
 			if not island.is_walkable(spot.x, spot.z):
 				spot = player.global_position

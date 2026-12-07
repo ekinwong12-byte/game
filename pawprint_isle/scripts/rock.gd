@@ -26,9 +26,11 @@ func get_prompt() -> String:
 
 func interact(_player) -> void:
 	if Game.did_today("rock_" + key):
+		Sound.play("tap", -8.0, 0.8)
 		Game.toast.emit("It's just a rock. Come back tomorrow!")
 		return
 	Game.mark_today("rock_" + key)
+	Sound.play("tap", -2.0)
 	var tw := create_tween()
 	tw.tween_property(_model, "scale", Vector3(1.12, 0.88, 1.12), 0.06)
 	tw.tween_property(_model, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_ELASTIC)

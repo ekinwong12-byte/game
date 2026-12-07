@@ -20,6 +20,7 @@ var _t := 0.0
 var _exclaim: Label3D
 var _rod: Node3D
 var _net: Node3D
+var _step := 0.0
 
 
 func _ready() -> void:
@@ -115,7 +116,25 @@ func _physics_process(delta: float) -> void:
 		facing = facing.slerp(dir.normalized(), clampf(delta * 14.0, 0.0, 1.0)).normalized()
 	model.rotation.y = atan2(facing.x, facing.z)
 	Models.animate(model, _t, moving)
+	_footsteps(delta)
 	_find_target()
+
+
+func _footsteps(delta: float) -> void:
+	if moving < 0.2:
+		_step = 0.12
+		return
+	_step -= delta * (1.0 + moving * 0.6)
+	if _step > 0.0:
+		return
+	_step = 0.34
+	var p := global_position
+	var snd := "step_grass"
+	if Game.island.in_interior(p.x, p.z):
+		snd = "step_wood"
+	elif Game.island.inland(p.x, p.z) < Island.BEACH or Game.island.path_distance(p.x, p.z) < 1.1:
+		snd = "step_sand"
+	Sound.play(snd, -10.0, 1.0, 0.12)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -193,6 +212,7 @@ func _face(p: Vector3) -> void:
 
 
 func swing_net() -> void:
+	Sound.play("swoosh", -4.0)
 	_net.visible = true
 	var arm := model.get_node("ArmR") as Node3D
 	var tw := create_tween()
@@ -223,6 +243,8 @@ func _cast() -> void:
 	fish_state = "waiting"
 	_wait_time = 0.0
 	_rod.visible = true
+	Sound.play("cast", -4.0)
+	get_tree().create_timer(0.4).timeout.connect(Sound.play.bind("plop", -8.0))
 	bobber = Models.build_bobber()
 	get_parent().add_child(bobber)
 	bobber.global_position = global_position + Vector3(0, 1.2, 0)
@@ -257,6 +279,7 @@ func _update_fishing(delta: float) -> void:
 func on_nibble() -> void:
 	if bobber == null:
 		return
+	Sound.play("plip", -6.0)
 	var tw := create_tween()
 	var y := Island.WATER_Y
 	tw.tween_property(bobber, "global_position:y", y - 0.06, 0.07)
@@ -267,6 +290,7 @@ func on_nibble() -> void:
 func on_bite() -> void:
 	fish_state = "bite"
 	_bite_time = 0.75
+	Sound.play("splash", -2.0)
 	_exclaim.visible = true
 
 

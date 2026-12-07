@@ -30,6 +30,8 @@ var daily := {}                     # things done today: rocks tapped, gifts giv
 var day_key := ""
 var time_offset := 0.0              # debug: hours skipped with F2
 var intro_done := false
+var music_on := true
+var sfx_on := true
 ## Your character's look, chosen in the creator at the start and changed any time at the wardrobe.
 ## Colours are stored as html strings so the save file stays plain JSON.
 var look := {
@@ -140,6 +142,7 @@ func add_item(id: String, quiet := false) -> bool:
 	if bag.size() >= BAG_SLOTS:
 		if not quiet:
 			toast.emit("Your pockets are full!")
+			Sound.play("error")
 		return false
 	bag.append({"id": id, "n": 1})
 	_after_add(id)
@@ -177,6 +180,8 @@ func remove_item(id: String, n := 1) -> bool:
 func add_coins(n: int) -> void:
 	coins = maxi(0, coins + n)
 	coins_changed.emit()
+	if n != 0:
+		Sound.play("coin")
 
 
 func sell(id: String, n := 1) -> int:
@@ -230,6 +235,7 @@ func save_game() -> void:
 		"friendship": friendship, "rewards_given": rewards_given, "trees": trees, "placed": placed,
 		"planted": planted, "daily": daily, "day_key": day_key, "time_offset": time_offset,
 		"intro_done": intro_done, "look": look,
+		"music_on": music_on, "sfx_on": sfx_on,
 		"home_placed": home_placed, "home_style": home_style, "home_init": home_init,
 	}
 	if player != null and is_instance_valid(player):
@@ -269,6 +275,8 @@ func load_game() -> void:
 	day_key = str(d.get("day_key", ""))
 	time_offset = float(d.get("time_offset", 0.0))
 	intro_done = bool(d.get("intro_done", false))
+	music_on = bool(d.get("music_on", true))
+	sfx_on = bool(d.get("sfx_on", true))
 	home_placed = d.get("home_placed", [])
 	home_init = bool(d.get("home_init", false))
 	var hs = d.get("home_style", null)

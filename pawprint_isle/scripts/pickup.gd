@@ -30,6 +30,7 @@ func get_prompt() -> String:
 func interact(player) -> void:
 	if not Game.add_item(item_id):
 		return
+	Sound.play("pickup", -3.0)
 	if save_key != "":
 		Game.mark_today(save_key)
 	if has_meta("planted_key") and Game.world != null:
@@ -44,5 +45,6 @@ func interact(player) -> void:
 ## Drops in from [code]from[/code] (e.g. a tree crown) to [code]to[/code] on the ground with a bounce.
 func drop(from: Vector3, to: Vector3) -> void:
 	global_position = from
+	get_tree().create_timer(0.3).timeout.connect(Sound.play.bind("pop", -8.0))
 	var tw := create_tween()
 	tw.tween_property(self, "global_position", to + Vector3(0, 0.05, 0), 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)

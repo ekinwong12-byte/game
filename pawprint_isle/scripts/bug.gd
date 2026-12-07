@@ -110,6 +110,7 @@ func interact(player) -> void:
 		chance = 0.82
 	if randf() > chance:
 		flee()
+		Sound.play("error", -8.0)
 		Game.toast.emit("Whoosh! It got away...")
 		return
 	if not Game.add_item(species):

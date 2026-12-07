@@ -112,6 +112,7 @@ func interact(_player) -> void:
 
 func _shake() -> void:
 	_shaking = true
+	Sound.play("rustle", -3.0)
 	var tw := create_tween()
 	for i in range(4):
 		tw.tween_property(_crown, "rotation:z", 0.08 if i % 2 == 0 else -0.08, 0.07)

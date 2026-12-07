@@ -30,6 +30,8 @@ var dlg_opts: Array = []
 var dlg_cb: Callable
 var dlg_sel := 0
 var _dlg_opened_at := 0
+var _voice := 1.0
+var _blip_chars := 0
 
 # Catch popup
 var catch_panel: PanelContainer
@@ -55,6 +57,8 @@ var journal_win: PanelContainer
 var journal_box: VBoxContainer
 
 var help_win: PanelContainer
+var music_btn: Button
+var sfx_btn: Button
 
 var creator_win: PanelContainer
 var creator_first := false
@@ -197,6 +201,7 @@ func _button(text: String, cb: Callable, size := 19) -> Button:
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", size)
+	b.pressed.connect(Sound.play.bind("click", -6.0))
 	b.pressed.connect(cb)
 	return b
 
@@ -369,6 +374,7 @@ func show_toast(text: String) -> void:
 	var l := _label(text, 19)
 	p.add_child(l)
 	toast_box.add_child(p)
+	Sound.play("chime", -12.0)
 	while toast_box.get_child_count() > 4:
 		toast_box.get_child(0).free()
 	var tw := p.create_tween()
@@ -429,6 +435,7 @@ func show_dialogue(speaker: String, color: Color, lines: Array, options: Array, 
 	dlg_name_panel.add_theme_stylebox_override("panel", tag)
 	dlg.visible = true
 	_dlg_opened_at = Time.get_ticks_msec()
+	_voice = 0.9 + float(abs(hash(speaker)) % 60) / 100.0 if speaker != "" else 1.0
 	_next_line()
 
 
@@ -437,12 +444,17 @@ func _next_line() -> void:
 		c.queue_free()
 	dlg_text.text = str(dlg_lines.pop_front())
 	dlg_text.visible_ratio = 0.0
+	_blip_chars = 0
 
 
 func _tick_dialogue() -> void:
 	if dlg_text.visible_ratio < 1.0:
 		var n := maxi(1, dlg_text.text.length())
 		dlg_text.visible_ratio = minf(1.0, dlg_text.visible_ratio + get_process_delta_time() * 40.0 / n)
+		var shown := int(dlg_text.visible_ratio * n)
+		if shown - _blip_chars >= 3:
+			_blip_chars = shown
+			Sound.blip(_voice * randf_range(0.95, 1.1))
 		if dlg_text.visible_ratio >= 1.0:
 			_show_options_if_last()
 
@@ -537,6 +549,7 @@ func show_catch(id: String, title := "") -> void:
 	var first: bool = int(Game.journal.get(id, 0)) <= 1 and str(it["kind"]) in ["bug", "fish"]
 	catch_quip.text = str(it.get("quip", "")) + ("\n(New in your journal!)" if first else "")
 	catch_panel.visible = true
+	Sound.play("fanfare" if str(it["kind"]) in ["bug", "fish"] else "catch", -2.0, 1.0, 0.0)
 	_center(catch_panel)
 	catch_panel.pivot_offset = catch_panel.size * 0.5
 	catch_panel.scale = Vector2(0.6, 0.6)
@@ -585,6 +598,7 @@ func open_bag(mode := "bag", cb := Callable()) -> void:
 	bag_title.text = {"bag": "Your Pockets", "sell": "Sell to Hazel", "gift": "Choose a Gift"}[mode]
 	shop_win.visible = false
 	bag_win.visible = true
+	Sound.play("open", -6.0)
 	_refresh_bag()
 
 
@@ -638,6 +652,7 @@ func _refresh_bag() -> void:
 
 
 func _select_slot(i: int) -> void:
+	Sound.play("click", -6.0)
 	bag_sel = i
 	_refresh_bag()
 
@@ -760,6 +775,8 @@ func open_shop() -> void:
 		b.disabled = Game.coins < int(it.get("buy", 0))
 		r.add_child(b)
 		shop_list.add_child(r)
+	if not shop_win.visible:
+		Sound.play("open", -6.0)
 	shop_win.visible = true
 	_center(shop_win)
 
@@ -834,6 +851,7 @@ func open_journal() -> void:
 				cell.tooltip_text = "Not found yet!"
 			g.add_child(cell)
 	journal_win.visible = true
+	Sound.play("open", -6.0)
 	_center(journal_win)
 
 
@@ -863,12 +881,38 @@ Sell your finds to Hazel at the Acorn Market, buy decor,
 and make friends with your neighbours. Change your look
 at the Wardrobe next to your house.""", 18)
 	v.add_child(t)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	v.add_child(row)
+	music_btn = _button("Music: On", _toggle_music)
+	sfx_btn = _button("Sounds: On", _toggle_sfx)
+	row.add_child(music_btn)
+	row.add_child(sfx_btn)
 	var close := _button("Got it!", func(): help_win.visible = false)
-	close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(close)
+	row.add_child(close)
+
+
+func _refresh_sound_buttons() -> void:
+	music_btn.text = "Music: " + ("On" if Game.music_on else "Off")
+	sfx_btn.text = "Sounds: " + ("On" if Game.sfx_on else "Off")
+
+
+func _toggle_music() -> void:
+	Game.music_on = not Game.music_on
+	_refresh_sound_buttons()
+	Game.save_game()
+
+
+func _toggle_sfx() -> void:
+	Game.sfx_on = not Game.sfx_on
+	_refresh_sound_buttons()
+	Game.save_game()
 
 
 func open_help() -> void:
+	_refresh_sound_buttons()
+	Sound.play("open", -6.0)
 	help_win.visible = true
 	_center(help_win)
 
@@ -1156,6 +1200,7 @@ func set_touch_mode(on: bool) -> void:
 func fade_through(cb: Callable) -> void:
 	if fade_rect.visible:
 		return
+	Sound.play("door", -3.0)
 	fade_rect.visible = true
 	var tw := fade_rect.create_tween()
 	tw.tween_property(fade_rect, "color:a", 1.0, 0.25)

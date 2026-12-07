@@ -38,6 +38,11 @@ Godot 4.7.x and press Play.
   a big paw button to interact, and round Bag / Journal / Help buttons. They switch on by
   themselves on touch screens; press F3 on a computer to try them with the mouse.
 - **Journal**: every bug, fish and find you've collected.
+- **Music and sound**: three original music loops that follow the clock and crossfade
+  ("Sunny Paws" by day, "Starry Pond" at night, "Cozy Corner" inside your house), plus sound
+  effects for footsteps (grass, sand, wood), tree shakes, pickups, the bug net, fishing (cast,
+  nibbles, the big splash), catches, coins, doors, buttons and little talking blips for
+  every character. Music and sounds can be switched off in Help.
 - Autosaves every 30 seconds and when you quit (`user://pawprint_save.json`).
 
 ## Controls
@@ -73,6 +78,8 @@ Almost everything is built in code, so there are hardly any asset files:
 | `scripts/touch_controls.gd` | Joystick and buttons for phones and tablets |
 | `scripts/home_interior.gd` | Your house's room: walls, wallpaper, floors, window, Paint Kit, doormat |
 | `scripts/sky_clock.gd` | Real-time day and night lighting |
+| `scripts/sound.gd` | Autoload `Sound`: sound effects and music crossfades |
+| `tools/make_audio.py` | Synthesizes every sound and music loop into `assets/audio/` (numpy + ffmpeg) |
 
 The furniture and outdoor decor are **KayKit** models by Kay Lousberg (CC0), copied from the
 Furniture Bits and City Builder Bits packs into `assets/kaykit/`. The UI font is **Nunito**
@@ -82,4 +89,4 @@ Quaternius, Tiny Treats) are on the Godot Asset Store at https://store.godotengi
 ## Ideas for next steps
 
 Hanging pictures on walls and putting things on tables, a museum, seasons and weather, more neighbours moving in,
-touch controls for mobile, music and sound effects.
+more music.

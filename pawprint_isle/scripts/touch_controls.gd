@@ -24,7 +24,7 @@ var _stick_id := -99          # finger index holding the joystick, -99 = none, -
 var _stick_origin := Vector2.ZERO
 var _stick_vec := Vector2.ZERO
 var _flash := {}              # button name -> msec when tapped (for a little squish)
-var _use_touch := true
+var _last_touch_ms := -10000   # when we last saw a real touch (to ignore its fake mouse copy)
 
 
 func _ready() -> void:
@@ -32,7 +32,6 @@ func _ready() -> void:
 	# our old (zero) size, putting every button off-screen.
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_use_touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 
 
 func _buttons() -> Dictionary:
@@ -60,9 +59,18 @@ func release_all() -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
+	# Real touches and mouse clicks both work. Some setups (like the game view inside Godot's
+	# Android editor) only send mouse events; others send a touch AND a copy as a mouse event,
+	# so mouse events right after a touch are ignored.
 	var touch := event is InputEventScreenTouch or event is InputEventScreenDrag
 	var mouse := event is InputEventMouseButton or event is InputEventMouseMotion
-	if (_use_touch and not touch) or (not _use_touch and not mouse):
+	if not touch and not mouse:
+		return
+	if touch:
+		_last_touch_ms = Time.get_ticks_msec()
+	elif Time.get_ticks_msec() - _last_touch_ms < 800:
+		return
+	if mouse and _stick_id >= 0:
 		return
 	var idx := -2
 	var pos := Vector2.ZERO
