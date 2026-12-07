@@ -362,12 +362,13 @@ class Lane:
 		var aw := 0.0
 		if finished:
 			acc = -minf(7.0 + fres / m, v0 / dt); aw = acc; slipping = false
-			# past the line the driver brakes and the gearbox drops a gear each time the revs fall
-			# below 2,400, down to 1st, with a throttle blip on every downshift; below walking pace it idles
+			# past the line the driver brakes and the gearbox drops a gear as soon as the next one down
+			# fits under ~72% of the redline, down to 1st, with a throttle blip on every downshift
 			var road_rpm := (v0 / R) * gr / RPM2W
 			coast_t -= dt
-			if gear > 1 and road_rpm < 2400.0 and coast_t <= 0.0 and v0 > 3.0:
-				gear -= 1; shifts += 1; coast_t = 0.45
+			var lower_rpm := road_rpm * s.gears[maxi(gear - 2, 0)] / s.gears[gear - 1]
+			if gear > 1 and coast_t <= 0.0 and v0 > 2.0 and (lower_rpm < 0.72 * s.limit or road_rpm < 2000.0):
+				gear -= 1; shifts += 1; coast_t = 0.38
 				gr = s.gears[gear - 1] * s.fd
 				road_rpm = (v0 / R) * gr / RPM2W
 			var want := maxf(IDLE, road_rpm) if v0 > 3.0 else IDLE

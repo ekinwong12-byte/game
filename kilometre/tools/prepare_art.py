@@ -167,6 +167,28 @@ def segment(rgb):
         k = 1 + np.argmax(stats[1:, cv2.CC_STAT_AREA]); m = (lbl == k).astype(np.uint8)
     return m, wheels, hough, lab, cap_y
 
+def window_mask(m, L, Lm, solid, yy, belt, size, spans=True):
+    """Windows above the belt line: grow the glass-like pixels (see-through, or lighter than the paint)
+    and fill what they enclose, so dark tinted parts of a window stay glass."""
+    h, w = m.shape
+    seed = (m.astype(bool) & (yy < belt) & (~solid | (L > Lm + 32))).astype(np.uint8)
+    k = max(9, int(size * 0.12)) | 1
+    glass = cv2.morphologyEx(seed, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    ff = glass.copy(); pad = np.zeros((h + 2, w + 2), np.uint8)
+    cv2.floodFill(ff, pad, (0, 0), 1)
+    glass = (glass | (1 - ff)).astype(bool)
+    # seats and headrests seen through the glass are solid: everything between the first and last
+    # see-through pixel of a row (above the belt) is window or pillar, never body paint
+    see = m.astype(bool) & (yy < belt) & ~solid
+    see = cv2.morphologyEx(see.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)).astype(bool)
+    for y in (range(min(belt, h)) if spans else ()):
+        xs = np.where(see[y])[0]
+        if len(xs) >= 3:
+            glass[y, xs[0]:xs[-1] + 1] = True
+    return cv2.dilate(glass.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+
+SOLID = None   # fully opaque body pixels of the car being processed (keyed path), used for black paint
+
 def paint_layer(rgb, lab, m, wheels):
     h, w = m.shape
     tinted = False
@@ -203,6 +225,12 @@ def paint_layer(rgb, lab, m, wheels):
             in_tyre |= (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.97) ** 2
         tinted = m.astype(bool) & ~in_tyre & (dh < 0.5) & (pc > max(6.0, chroma * 0.22)) & (pc < chroma * 1.7 + 8) & (L < 252)
         cand |= tinted
+        if Lm < 35 and chroma < 15:   # near-black green/blue paint: its tinted glass has the same hue, keep windows out
+            belt = int(top + (wheel_cy - top) * 0.47)
+            solid = SOLID if SOLID is not None else m.astype(bool)
+            win = window_mask(m, L, Lm, solid, yy, belt, wheel_cy - top, spans=False)
+            cand &= ~win
+            tinted = tinted & ~win
     elif Lm >= 55:    # white / silver / grey: any near-neutral body pixel in a wide brightness range.
         # Reflections make silver panels much lighter or darker than the door band and tint them slightly,
         # so a tight window left fenders, bumpers and upper panels unpainted. Above the window line the
@@ -217,11 +245,17 @@ def paint_layer(rgb, lab, m, wheels):
         cand = m.astype(bool) & ~in_tyre & (pc < 14 + chroma) & (L > floor_l) & (L < 253)
         tinted = cand & ~not_wheel
     else:             # black / dark grey: luminance window, kept below the glass line
-        cand &= (L > Lm - 55) & (L < Lm + 70)
-        if Lm < 70:
-            belt = int(top + (wheel_cy - top) * 0.47)
-            cand[:belt, :] = False
-            cand &= L < Lm + 45
+        # Black glass and black paint look alike, so the window line splits the rules.
+        # Below it: any near-neutral pixel up to bright reflections (chrome / silver cladding stay out).
+        # Above it (roof, pillars, bonnet, boot): only very dark, fully opaque pixels; glass is lighter
+        # (interior, haze) or semi-transparent.
+        pc = np.hypot(A - 128, B - 128)
+        belt = int(top + (wheel_cy - top) * 0.47)
+        solid = SOLID if SOLID is not None else m.astype(bool)
+        low = m.astype(bool) & not_wheel & (yy >= belt) & (pc < 14 + chroma) & (L < Lm + 80)
+        high = m.astype(bool) & solid & (yy < belt) & (pc < 10 + chroma) & (L < Lm + 32)
+        high &= ~window_mask(m, L, Lm, solid, yy, belt, wheel_cy - top)
+        cand = low | high
     cand = cv2.morphologyEx(cand.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     # keep only regions connected to the door band (drops lights, chrome, glass reflections elsewhere)
     n, lbl = cv2.connectedComponents(cand, 8)
@@ -397,7 +431,10 @@ def process_keyed(path, out_dir):
     m = a > 0.5
     rgb = bleed_fill(rgb, a)
     lab = cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB).astype(np.float32)
+    global SOLID
+    SOLID = a > 0.98
     shade, palpha, paint_hex, paint_L, belt_y, chroma = paint_layer(rgb, lab, m.astype(np.uint8), wheels)
+    SOLID = None
     palpha = (palpha.astype(np.float32) * a).astype(np.uint8)
     h, w = m.shape
     os.makedirs(os.path.join(out_dir, 'full'), exist_ok=True)
@@ -500,7 +537,7 @@ def recolour(paint, Lm, rgb):
     """Python twin of the game's recolour: keep the panel's lightness offsets, swap in the new hue."""
     t = cv2.cvtColor(np.uint8([[rgb]]), cv2.COLOR_RGB2LAB)[0, 0].astype(np.float32)
     off = paint[..., 0] - 128
-    lo, hi = t[0] / max(Lm, 1), (255 - t[0]) / max(255 - Lm, 1)
+    lo, hi = min(3.0, t[0] / max(Lm, 1)), (255 - t[0]) / max(255 - Lm, 1)
     Lnew = t[0] + np.where(off < 0, off * lo, off * hi)
     sat = np.clip(1 - np.maximum(0, Lnew - 200) / 70, 0.15, 1)
     lab = np.dstack([Lnew, 128 + (t[1] - 128) * sat, 128 + (t[2] - 128) * sat]).clip(0, 255).astype(np.uint8)

@@ -685,9 +685,14 @@ func _process(delta: float) -> void:
 			_tick(); n += 1
 		alpha = clampf((sim_time - race.t()) / KMSim.DT, 0.0, 1.0)
 		if race.phase == "done":
+			# stay on the track while the player's car brakes and drops down the gears (watch the
+			# gear readout count down), then a short hold; capped so a slow stop never stalls the flow
 			if done_timer < 0.0:
-				done_timer = 1.4
+				done_timer = 9.0
 			done_timer -= delta
+			var pl: KMSim.Lane = race.player
+			if (pl.dns or pl.gear <= 1 or pl.v < 2.0) and done_timer > 1.2:
+				done_timer = 1.2
 			if done_timer <= 0.0 and not _fading:
 				done_timer = 999.0
 				_fade(show_photo)

@@ -75,7 +75,7 @@ static func lab2rgb(L: float, a: float, b: float) -> Array:
 static func paint_lut(hex: String, Lm: float) -> PackedByteArray:
 	var c := Color.html(hex)
 	var t := rgb2lab(c.r8, c.g8, c.b8)
-	var lo := t.x / maxf(Lm, 1.0)
+	var lo := minf(3.0, t.x / maxf(Lm, 1.0))   # black base paint: cap the stretch so light colours stay smooth
 	var hi := (255.0 - t.x) / maxf(255.0 - Lm, 1.0)
 	var lut := PackedByteArray()
 	lut.resize(256 * 3)

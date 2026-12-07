@@ -32,7 +32,7 @@
   // panel median, rescaled into the new colour's headroom, and fade chroma out in the highlights.
   function paintLUT(hex, Lm) {
     const [tL, ta, tb] = rgb2lab(...hexRgb(hex));
-    const lo = tL / Math.max(Lm, 1), hi = (255 - tL) / Math.max(255 - Lm, 1), lut = new Uint8ClampedArray(256 * 3);
+    const lo = Math.min(3, tL / Math.max(Lm, 1)), hi = (255 - tL) / Math.max(255 - Lm, 1), lut = new Uint8ClampedArray(256 * 3);
     for (let s = 0; s < 256; s++) {
       const off = s - 128, Ln = Math.max(0, Math.min(255, tL + (off < 0 ? off * lo : off * hi)));
       const sat = Math.min(1, Math.max(0.15, 1 - Math.max(0, Ln - 200) / 70));
