@@ -18,6 +18,10 @@ var name_lbl: Label
 var make_lbl: Label
 var voice_lbl: Label
 var status_lbl: Label
+var money_lbl: Label
+var cost_lbl: Label
+var class_lbl: Label
+var save_btn: Button
 var stage: Control
 var sprite: CarSprite
 var stats_lbl: Label
@@ -77,7 +81,11 @@ func _ready() -> void:
 	make_lbl = UI.label("", 13, UI.MUTED); hv.add_child(make_lbl)
 	name_lbl = UI.label("", 28); hv.add_child(name_lbl)
 	voice_lbl = UI.label("", 13, UI.MUTED); hv.add_child(voice_lbl)
-	status_lbl = UI.label("", 14, UI.AMBER); hdr.add_child(status_lbl)
+	class_lbl = UI.label("", 13, UI.GREEN); hv.add_child(class_lbl)
+	var mv := VBoxContainer.new()
+	hdr.add_child(mv)
+	money_lbl = UI.label("", 22, UI.GREEN, HORIZONTAL_ALIGNMENT_RIGHT); mv.add_child(money_lbl)
+	status_lbl = UI.label("", 14, UI.AMBER, HORIZONTAL_ALIGNMENT_RIGHT); mv.add_child(status_lbl)
 	var rev := UI.button("▶ REV ENGINE", 15); rev.pressed.connect(_rev); hdr.add_child(rev)
 	var race_btn := UI.button("RACE THIS CAR ▶", 18, true); race_btn.pressed.connect(_race); hdr.add_child(race_btn)
 
@@ -130,14 +138,19 @@ func _ready() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 10)
 	dv.add_child(bar)
-	var save := UI.button("SAVE BUILD", 18, true); save.pressed.connect(_save); bar.add_child(save)
+	save_btn = UI.button("SAVE BUILD", 18, true); save_btn.pressed.connect(_save); bar.add_child(save_btn)
 	var reset := UI.button("RESET TO STOCK", 16); reset.pressed.connect(_reset); bar.add_child(reset)
 	var preset := UI.button("QUICK BUILD", 16); preset.pressed.connect(_preset); bar.add_child(preset)
 	f.preset_btn = preset
+	cost_lbl = UI.label("", 15, UI.TEXT)
+	cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	bar.add_child(cost_lbl)
 	_fill_list()
 
 
 func open() -> void:
+	_fill_list()
 	_select(KM.car(KM.settings.player))
 
 
@@ -217,7 +230,10 @@ func _fill_list() -> void:
 		if term != "" and not hay.contains(term):
 			continue
 		var tex := load("res://art/full/%s.webp" % c.id) as Texture2D
-		var idx := list.add_item("%s %s%s\n%d hp · %d kg · %s" % [c.make, c.model, " •" if KM.is_tuned(c) else "", int(c.hp), int(c.kg), c.drive], tex)
+		var ok := KM.car_allowed(c, int(KM.career.stage))
+		var idx := list.add_item("%s %s%s\n%d hp · %d kg · %s%s" % [c.make, c.model, " •" if KM.is_tuned(c) else "", int(c.hp), int(c.kg), c.drive, "" if ok else " · over class"], tex)
+		if not ok:
+			list.set_item_custom_fg_color(idx, Color("#7d879a"))
 		_ids.append(c.id)
 		if not car.is_empty() and c.id == car.id:
 			list.select(idx)
@@ -307,6 +323,25 @@ func _render(now: bool) -> void:
 	var fam: String = {"triple": "inline-3", "four": "inline-4", "boxer": "flat-4", "five": "inline-5", "six": "inline-6", "v6": "V6", "rotary": "twin-rotor rotary"}.get(c.voice.family, c.voice.family)
 	voice_lbl.text = "Voice: %.1f L %s%s · redline %s rpm" % [c.voice.litres, fam, " turbo" if float(c.voice.boostBar) > 0.0 else "", UI.fmt_int(c.voice.redline)]
 	status_lbl.text = "SAVED BUILD" if KM.is_tuned(c) else "STOCK"
+	money_lbl.text = KM.money(int(KM.career.money))
+	var st := int(KM.career.stage)
+	class_lbl.text = ("✓ Eligible for " if KM.car_allowed(c, st) else "✕ Over the class of ") + KM.stage_title(st).to_lower().capitalize() + " (" + KM.stage_class(st).to_lower() + ")"
+	class_lbl.add_theme_color_override("font_color", UI.GREEN if KM.car_allowed(c, st) else UI.RED)
+	var cost := KM.build_cost(c, draft)
+	var money := int(KM.career.money)
+	if cost == 0:
+		cost_lbl.text = "No new parts to buy · tuning is free"
+		cost_lbl.add_theme_color_override("font_color", UI.MUTED)
+		save_btn.text = "SAVE BUILD"
+	elif cost <= money:
+		cost_lbl.text = "New parts %s · balance after %s" % [KM.money(cost), KM.money(money - cost)]
+		cost_lbl.add_theme_color_override("font_color", UI.TEXT)
+		save_btn.text = "BUY %s & FIT" % KM.money(cost)
+	else:
+		cost_lbl.text = "New parts %s · you need %s more · win races to earn it" % [KM.money(cost), KM.money(cost - money)]
+		cost_lbl.add_theme_color_override("font_color", UI.RED)
+		save_btn.text = "NOT ENOUGH MONEY"
+	save_btn.disabled = cost > money
 	var gerr := KMSim.validate_gears(draft.gears)
 	err_lbl.text = gerr
 	if gerr == "":
@@ -392,11 +427,16 @@ func _save() -> void:
 	if gerr != "":
 		err_lbl.text = gerr
 		return
-	KM.save_build(car, draft)
+	if not KM.buy_build(car, draft):
+		err_lbl.text = "Not enough money for these parts yet."
+		return
 	draft = KM.installed(car).duplicate(true)
 	drafts.erase(car.id)
 	_render(false)
 	_fill_list()
+	# a short flash on the balance so the purchase is felt
+	money_lbl.modulate = Color(1.6, 1.6, 1.6)
+	create_tween().tween_property(money_lbl, "modulate", Color.WHITE, 0.5)
 
 
 func _reset() -> void:
@@ -419,8 +459,9 @@ func _preset() -> void:
 
 func _race() -> void:
 	if KMSim.validate_gears(draft.gears) == "" and JSON.stringify(KMSim.normalize_build(car, draft)) != JSON.stringify(KM.installed(car)):
-		KM.save_build(car, draft)
-		drafts.erase(car.id)
+		# fit the draft if it is paid for or affordable; otherwise race the build already fitted
+		if KM.buy_build(car, draft):
+			drafts.erase(car.id)
 	KM.settings.player = car.id
 	KM.save()
 	go_race.emit()

@@ -19,7 +19,7 @@ class Resonance:
 	var y2 := 0.0
 
 	func _init(rate: float, hz: float, q: float) -> void:
-		var w := TAU * hz / rate
+		var w := TAU * minf(hz, rate * 0.45) / rate   # stay below Nyquist at the CPU cars' lower rate
 		var alpha := sin(w) / (2.0 * q)
 		b = alpha / (1.0 + alpha)
 		a = 2.0 * cos(w) / (1.0 + alpha)

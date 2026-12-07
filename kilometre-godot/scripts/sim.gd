@@ -270,6 +270,7 @@ class Lane:
 	var cut := false
 	var boost_now := 0.0
 	var throttle := 0.0
+	var gas := true            # pedal: bots and the garage run keep it floored; the player's follows the GAS pedal
 	var wheel_angle := 0.0
 	var finished := false
 	var dns := false
@@ -299,6 +300,16 @@ class Lane:
 		if not launched or finished or gear >= 6 or shift_t > 0.0:
 			return false
 		gear += 1; shift_t = spec.shiftTime; shift_from = rpm; shifts += 1
+		return true
+
+	## Down one gear. Refused if it would over-rev the engine (a "money shift").
+	func downshift() -> bool:
+		if not launched or finished or gear <= 1 or shift_t > 0.0:
+			return false
+		var after: float = (v / R) * spec.gears[gear - 2] * spec.fd / RPM2W
+		if after > spec.limit + 250.0:
+			return false
+		gear -= 1; shift_t = spec.shiftTime; shift_from = rpm; shifts += 1
 		return true
 
 	func ground_rpm_next() -> float:
@@ -331,7 +342,7 @@ class Lane:
 			cut = true
 		elif rpm < s.limit - 200.0:
 			cut = false
-		throttle = 0.0 if (finished or cut or shift_t > 0.0) else 1.0
+		throttle = 0.0 if (finished or cut or shift_t > 0.0 or not gas) else 1.0
 		_update_boost(dt)
 		var te: float = KMSim.engine_torque(s, rpm, boost_now) if throttle > 0.0 else -(6.0 + rpm * 0.004)
 		var v0 := v
@@ -435,13 +446,13 @@ class Lane:
 		return {"x": x, "v": v, "vw": vw, "rpm": rpm, "wheel": wheel_angle, "a": a, "boost": boost_now}
 
 
-## ---------------------------------------------------------------- a race between two lanes
+## ---------------------------------------------------------------- a race: the player (lane 0) and CPU bots
 class Race:
 	var rng := RandomNumberGenerator.new()
 	var difficulty := "medium"
 	var lanes: Array = []
 	var player: Lane
-	var opponent: Lane
+	var bots: Array = []
 	var tick := 0
 	var phase := "pre"
 	var inputs: Array = []
@@ -453,21 +464,31 @@ class Race:
 		rng.seed = int(cfg.get("seed", 1))
 		difficulty = cfg.get("difficulty", "medium")
 		var ps := KMSim.compute_spec(cfg.player.car, cfg.player.build)
-		var os := KMSim.compute_spec(cfg.opponent.car, cfg.opponent.build)
-		var ai := _make_ai(os)
 		player = Lane.new(ps, {"autoShift": cfg.get("autoShift", false)})
-		opponent = Lane.new(os, {"ai": ai, "launchTarget": ai.launchTarget})
-		lanes = [player, opponent]
-		prev = [player.snapshot(), opponent.snapshot()]
+		player.gas = false
+		lanes = [player]
+		for b in cfg.get("bots", []):
+			var bs := KMSim.compute_spec(b.car, b.build)
+			var ai := _make_ai(bs, String(b.get("difficulty", difficulty)))
+			var l := Lane.new(bs, {"ai": ai, "launchTarget": ai.launchTarget})
+			bots.append(l)
+			lanes.append(l)
+		prev = snapshots()
 
-	func _make_ai(spec: Dictionary) -> Dictionary:
-		var d: Dictionary = DIFFICULTY.get(difficulty, DIFFICULTY.medium)
+	func snapshots() -> Array:
+		var out := []
+		for l in lanes:
+			out.append(l.snapshot())
+		return out
+
+	func _make_ai(spec: Dictionary, diff: String) -> Dictionary:
+		var d: Dictionary = DIFFICULTY.get(diff, DIFFICULTY.medium)
 		var reaction := maxf(d.react[2], d.react[0] + KMSim.gauss(rng) * d.react[1])
 		var shift_at := []
 		for sp in spec.shiftPoints:
 			shift_at.append(clampf(sp + d.shiftBias + KMSim.gauss(rng) * d.shiftSd, 3500.0, spec.limit - 20.0))
 		var lt := roundf(clampf(spec.launch + KMSim.gauss(rng) * d.launchSd, 2000.0, 6800.0))
-		return {"reaction": reaction, "shiftAt": shift_at, "launchTarget": lt}
+		return {"reaction": reaction, "shiftAt": shift_at, "launchTarget": lt, "difficulty": diff}
 
 	func t() -> float:
 		return tick * DT
@@ -480,33 +501,43 @@ class Race:
 		var gap := roundi(0.4 / DT)
 		var a0 := tick + delay
 		tree = {"stage": t(), "amber": [a0 * DT, (a0 + gap) * DT, (a0 + 2 * gap) * DT], "green": (a0 + 3 * gap) * DT}
-		phase = "staged"; opponent.held = true
+		phase = "staged"
+		for b in bots:
+			b.held = true
 		events.append({"t": t(), "type": "stage"})
 
-	func unstage() -> void:
-		phase = "pre"; tree = {}; player.held = false; opponent.held = false
-		events.append({"t": t(), "type": "unstage"})
-
+	## Player controls. gas / lift: the GAS pedal (before the start it holds launch-control revs).
+	## upshift: drops the clutch to launch (before green = red light), then shifts up. downshift: one gear down.
 	func apply_input(ev: Dictionary) -> void:
 		var p := player
-		if ev.type == "down":
-			if phase == "pre":
-				stage(); p.held = true; return
-			if not p.launched and not p.dns:
-				p.held = true; return
-			if p.launched and not p.finished and p.shift():
-				events.append({"t": t(), "type": "shift", "lane": 0, "gear": p.gear})
-		elif ev.type == "up" or ev.type == "cancel":
-			if p.launched or not p.held:
-				return
-			if phase == "staged" and t() < tree.amber[0]:
-				unstage(); return
-			if ev.type == "cancel":
-				p.held = false; return
-			launch_lane(p)
+		match String(ev.type):
+			"gas":
+				p.gas = true
+				if phase == "pre":
+					stage()
+				if not p.launched and not p.dns:
+					p.held = true
+			"lift", "cancel":
+				p.gas = false
+				if not p.launched:
+					p.held = false
+			"upshift":
+				if phase == "pre":
+					stage(); return
+				if p.dns or p.finished:
+					return
+				if not p.launched:
+					launch_lane(p); return
+				if p.shift():
+					events.append({"t": t(), "type": "shift", "lane": 0, "gear": p.gear})
+			"downshift":
+				if p.downshift():
+					events.append({"t": t(), "type": "shift", "lane": 0, "gear": p.gear})
 
 	func launch_lane(l: Lane) -> void:
+		var revs := l.rpm
 		l.launch(t())
+		l.rpm = revs
 		l.reaction = t() - tree.green
 		l.has_reaction = true
 		if l.reaction < 0.0:
@@ -520,9 +551,9 @@ class Race:
 		while inputs.size() > 0 and inputs[0].t < t_end:
 			apply_input(inputs.pop_front())
 		if not tree.is_empty():
-			var o := opponent
-			if not o.launched and t() >= tree.green + o.ai.reaction - 1e-9:
-				launch_lane(o)
+			for o in bots:
+				if not o.launched and t() >= tree.green + o.ai.reaction - 1e-9:
+					launch_lane(o)
 			if not player.launched and not player.dns and t() > tree.green + 15.0:
 				player.dns = true; player.held = false
 		for l in lanes:
@@ -534,13 +565,19 @@ class Race:
 					at = l.shift_point()
 				if at > 0.0 and l.rpm >= at and (not l.spinning() or l.ground_rpm_next() > 0.55 * l.spec.limit):
 					l.shift()
-		prev = [player.snapshot(), opponent.snapshot()]
+		prev = snapshots()
 		for l in lanes:
 			l.step(DT)
 		tick += 1
-		if phase == "racing" and (player.finished or player.dns) and (opponent.finished or opponent.dns):
+		if phase == "racing" and all_done():
 			phase = "done"
 			events.append({"t": t(), "type": "done"})
+
+	func all_done() -> bool:
+		for l in lanes:
+			if not (l.finished or l.dns):
+				return false
+		return true
 
 	## Advance until simulated time reaches sim_t. Returns interpolation alpha for drawing.
 	func advance_to(sim_t: float, max_ticks: int = 600) -> float:
@@ -554,34 +591,44 @@ class Race:
 		while phase != "done" and t() < end:
 			step()
 
+	## Finishing order: clean runs by crossing time, then fouls. winner is a lane index (-1 if all fouled);
+	## margin is the winner's lead over second place in seconds (-1 when it cannot be measured).
 	func results() -> Dictionary:
 		var out := []
-		for i in 2:
+		for i in lanes.size():
 			var l: Lane = lanes[i]
 			var et: float = l.splits.get("m1000", -1.0)
 			out.append({"lane": i, "car": l.spec.car, "red": l.red, "dns": l.dns, "reaction": l.reaction,
 				"splits": l.splits.duplicate(), "finishSpeed": l.finish_speed, "et": et,
 				"crossing": l.reaction + et if et >= 0.0 else INF})
-		var a: Dictionary = out[0]
-		var b: Dictionary = out[1]
+		var order := range(out.size())
+		order.sort_custom(func(a, b):
+			var la: Dictionary = out[a]
+			var lb: Dictionary = out[b]
+			var fa: bool = la.red or la.dns
+			var fb: bool = lb.red or lb.dns
+			if fa != fb:
+				return fb
+			if la.crossing != lb.crossing:
+				return la.crossing < lb.crossing
+			return a < b)
+		var first: Dictionary = out[order[0]]
 		var outcome := "win"
 		var winner := -1
-		var fa: bool = a.red or a.dns
-		var fb: bool = b.red or b.dns
-		if fa and fb:
-			outcome = "double-foul"
-		elif fa:
-			outcome = "foul"; winner = 1
-		elif fb:
-			outcome = "foul"; winner = 0
-		elif absf(a.crossing - b.crossing) < 0.0005:
-			outcome = "tie"
-		else:
-			winner = 0 if a.crossing < b.crossing else 1
 		var margin := -1.0
-		if a.crossing != INF and b.crossing != INF:
-			margin = absf(a.crossing - b.crossing)
-		return {"outcome": outcome, "winner": winner, "lanes": out, "margin": margin}
+		if first.red or first.dns:
+			outcome = "all-foul"
+		else:
+			winner = order[0]
+			if order.size() > 1:
+				var second: Dictionary = out[order[1]]
+				if not (second.red or second.dns) and second.crossing != INF:
+					margin = second.crossing - first.crossing
+					if margin < 0.0005:
+						outcome = "tie"
+		for rank in order.size():
+			out[order[rank]]["place"] = rank + 1
+		return {"outcome": outcome, "winner": winner, "lanes": out, "margin": margin, "order": order}
 
 
 ## Theoretical run for the garage: launch at the build's target with zero reaction and ideal shifts.

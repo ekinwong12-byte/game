@@ -15,14 +15,14 @@ var _fade := 1.0
 var _fade_to := 1.0
 
 
-func setup(car: Dictionary, lvl: float, is_far: bool) -> void:
-	motor = Motor.new(RATE, car.engineProfile, car.voice)
+func setup(car: Dictionary, lvl: float, is_far: bool, rate: float = RATE) -> void:
+	motor = Motor.new(rate, car.engineProfile, car.voice)
 	level = lvl
 	far = is_far
-	_lp_k = 1.0 - exp(-TAU * 2600.0 / RATE) if far else 1.0
+	_lp_k = 1.0 - exp(-TAU * 2600.0 / rate) if far else 1.0
 	bus = _engine_bus()
 	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = RATE
+	gen.mix_rate = rate
 	gen.buffer_length = 0.12
 	stream = gen
 	play()

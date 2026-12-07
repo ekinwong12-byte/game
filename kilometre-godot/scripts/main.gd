@@ -5,7 +5,8 @@ var race_view: RaceView
 var garage_view: GarageView
 var settings_panel: PanelContainer
 var p_opt: OptionButton
-var o_opt: OptionButton
+var fade_rect: ColorRect
+var _fading := false
 var d_opt: OptionButton
 var auto_chk: CheckBox
 var mute_chk: CheckBox
@@ -24,22 +25,51 @@ func _ready() -> void:
 	race_view.open_settings.connect(_open_settings)
 	garage_view.go_race.connect(show_race)
 	_build_settings()
+	# full-screen fade between the garage and the race, above everything
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(UI.BG, 0.0)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(fade_rect)
 	race_view.new_race()
+	fade_rect.color.a = 1.0
+	create_tween().tween_property(fade_rect, "color:a", 0.0, 0.6)
+
+
+## Fade out, swap screens, fade in.
+func _transition(work: Callable) -> void:
+	if _fading:
+		return
+	_fading = true
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tw := create_tween()
+	tw.tween_property(fade_rect, "color:a", 1.0, 0.22).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(work)
+	tw.tween_interval(0.05)
+	tw.tween_property(fade_rect, "color:a", 0.0, 0.35).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(func():
+		fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_fading = false)
 
 
 func show_garage() -> void:
 	if race_view.screen == "live" and not race_view.paused:
 		race_view.toggle_pause()
-	race_view._stop_voices()
-	race_view.visible = false
-	garage_view.visible = true
-	garage_view.open()
+	_transition(func():
+		race_view._stop_voices()
+		race_view.visible = false
+		garage_view.visible = true
+		garage_view.open())
 
 
 func show_race() -> void:
-	garage_view.visible = false
-	race_view.visible = true
-	race_view.new_race()
+	_transition(func():
+		garage_view.visible = false
+		race_view.visible = true
+		race_view.new_race())
 
 
 func _build_settings() -> void:
@@ -53,12 +83,12 @@ func _build_settings() -> void:
 	settings_panel.add_child(v)
 	v.add_child(UI.label("RACE SETTINGS", 24, UI.AMBER))
 	p_opt = _car_opt(v, "Your car")
-	o_opt = _car_opt(v, "Opponent")
+	v.add_child(UI.label("Three CPU cars are picked at random for every race. Stages set their class and skill.", 13, UI.MUTED))
 	d_opt = OptionButton.new()
 	for k in ["easy", "medium", "hard"]:
 		d_opt.add_item(KMSim.DIFFICULTY[k].name)
-	_row(v, "Opponent skill", d_opt)
-	auto_chk = CheckBox.new(); auto_chk.text = "Auto-shift"; v.add_child(auto_chk)
+	_row(v, "Free-race CPU skill", d_opt)
+	auto_chk = CheckBox.new(); auto_chk.text = "Auto-shift up (you still launch and hold the gas)"; v.add_child(auto_chk)
 	mute_chk = CheckBox.new(); mute_chk.text = "Mute engine sound"; v.add_child(mute_chk)
 	vol = HSlider.new(); vol.min_value = 0; vol.max_value = 100; vol.step = 1; vol.custom_minimum_size = Vector2(260, 24)
 	_row(v, "Volume", vol)
@@ -97,7 +127,6 @@ func _row(parent: Control, label: String, c: Control) -> void:
 func _open_settings() -> void:
 	var ids := KM.cars.map(func(c): return c.id)
 	p_opt.selected = ids.find(KM.settings.player)
-	o_opt.selected = ids.find(KM.settings.opponent)
 	d_opt.selected = ["easy", "medium", "hard"].find(KM.settings.difficulty)
 	auto_chk.button_pressed = KM.settings.autoShift
 	mute_chk.button_pressed = KM.settings.muted
@@ -110,7 +139,6 @@ func _open_settings() -> void:
 
 func _apply_settings() -> void:
 	KM.settings.player = KM.cars[maxi(0, p_opt.selected)].id
-	KM.settings.opponent = KM.cars[maxi(0, o_opt.selected)].id
 	KM.settings.difficulty = ["easy", "medium", "hard"][maxi(0, d_opt.selected)]
 	KM.settings.autoShift = auto_chk.button_pressed
 	KM.settings.muted = mute_chk.button_pressed
