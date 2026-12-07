@@ -169,6 +169,7 @@ def segment(rgb):
 
 def paint_layer(rgb, lab, m, wheels):
     h, w = m.shape
+    tinted = False
     ys, xs = np.where(m)
     top = ys.min()
     (rx, ry, rr), (fx, fy, fr) = wheels
@@ -187,12 +188,21 @@ def paint_layer(rgb, lab, m, wheels):
     tol_ab = 10 + chroma * 0.35
     dab = np.hypot(A - Am, B - Bm)
     cand = m.astype(bool) & not_wheel & (dab < tol_ab)
-    if chroma > 18:   # coloured paint: hue does the work, allow deep shadows and highlights
+    coloured = chroma > 18 or (chroma > 7 and Lm < 90) or (chroma > 5 and Lm < 60)   # dark purples / greens / maroons are coloured too
+    if coloured:      # coloured paint: hue does the work, allow deep shadows and highlights
         hue_m = np.arctan2(Bm - 128, Am - 128); hue = np.arctan2(B - 128, A - 128)
         dh = np.abs(np.angle(np.exp(1j * (hue - hue_m))))
         pc = np.hypot(A - 128, B - 128)
         sheen = m.astype(bool) & not_wheel & (L > Lm) & (dh < 0.6) & (pc > 5)   # desaturated reflections on the panel
         cand = (cand | sheen) & (L > Lm * 0.35) & (L < 252)
+        # any pixel that still carries the factory hue is paint, however dark (arch lips, sills, shadowed
+        # panels): left out, it shows as a red/pink fringe once the car is repainted a light colour.
+        # Lamps are excluded by being far more saturated than the paint.
+        in_tyre = np.zeros((h, w), bool)
+        for cx, cy, r in wheels:
+            in_tyre |= (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.97) ** 2
+        tinted = m.astype(bool) & ~in_tyre & (dh < 0.5) & (pc > max(6.0, chroma * 0.22)) & (pc < chroma * 1.7 + 8) & (L < 252)
+        cand |= tinted
     else:             # white / silver / grey / black: luminance window, kept below the glass line for dark cars
         cand &= (L > Lm - 55) & (L < Lm + 70)
         if Lm < 70:
@@ -212,10 +222,12 @@ def paint_layer(rgb, lab, m, wheels):
     for k in range(1, n):
         if stats[k, cv2.CC_STAT_AREA] < limit and stats[k, cv2.CC_STAT_LEFT] > 0 and stats[k, cv2.CC_STAT_TOP] > 0:
             pm[lbl == k] = 1
-    pm = pm.astype(bool) & m.astype(bool) & not_wheel
+    pm = pm.astype(bool) & m.astype(bool) & (not_wheel | (tinted if coloured else False))
     # shade = Lab lightness offset from the median panel (128 = median); recolouring maps it around the new paint
     shade = np.clip(128 + (L - Lm), 0, 255)
-    alpha = cv2.GaussianBlur(pm.astype(np.float32), (0, 0), 0.7) * 255
+    # soften only outwards: inside the mask stays fully painted, so the body outline (whose own alpha already
+    # anti-aliases) never mixes new paint with the old colour
+    alpha = np.maximum(cv2.GaussianBlur(pm.astype(np.float32), (0, 0), 0.7), pm.astype(np.float32)) * 255
     rgb_med = cv2.cvtColor(np.uint8([[[Lm, Am, Bm]]]), cv2.COLOR_LAB2RGB)[0, 0]
     global lab_med; lab_med = (Lm, Am, Bm)
     belt_y = int(top + (wheel_cy - top) * 0.47)
