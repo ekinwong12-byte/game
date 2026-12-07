@@ -28,7 +28,9 @@ var _use_touch := true
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Must set offsets too: we're already in the tree, and plain set_anchors_preset() would keep
+	# our old (zero) size, putting every button off-screen.
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_use_touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 
@@ -164,8 +166,11 @@ func _draw() -> void:
 	# Joystick: a soft ring where your thumb lands, or a faint hint where it usually sits.
 	var active := _stick_id != -99
 	var c := _stick_origin if active else _stick_home()
-	draw_circle(c, STICK_R + 6, Color(1, 1, 1, 0.22 if active else 0.12))
-	draw_arc(c, STICK_R + 6, 0, TAU, 48, Color(1, 1, 1, 0.55 if active else 0.3), 3.0, true)
+	draw_circle(c + Vector2(0, 4), STICK_R + 6, Color(0.35, 0.2, 0.15, 0.12))
+	draw_circle(c, STICK_R + 6, Color(CREAM, 0.45 if active else 0.35))
+	draw_arc(c, STICK_R + 6, 0, TAU, 48, Color(CORAL, 0.8 if active else 0.55), 4.0, true)
+	if not active:
+		_text(c + Vector2(0, STICK_R + 34), "Move", 16, Color.WHITE)
 	var knob := c + _stick_vec * STICK_R
 	draw_circle(knob + Vector2(0, 4), 32, Color(0.3, 0.2, 0.15, 0.18))
 	draw_circle(knob, 32, Color(CREAM, 0.95 if active else 0.6))
@@ -185,6 +190,7 @@ func _draw() -> void:
 		match nm:
 			"action":
 				_paw(p, r * 0.55, Color.WHITE)
+				_text(p + Vector2(0, r + 20), "Action", 16, Color.WHITE)
 			"bag":
 				_bag_icon(p, r * 0.5)
 				_text(p + Vector2(0, r + 16), "Bag", 15, Color.WHITE)
