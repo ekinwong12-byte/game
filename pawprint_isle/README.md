@@ -1,0 +1,74 @@
+# Pawprint Isle
+
+A cozy island life game made with **Godot 4.7** (Compatibility renderer). You move to a small
+island of animal neighbours, catch bugs, go fishing, shake fruit from trees, collect shells,
+plant flowers and trees, decorate the island and make friends.
+
+This is a separate Godot project from Bistro Tycoon. Open `pawprint_isle/project.godot` in
+Godot 4.7.x and press Play.
+
+## What's in the first playable version
+
+- **Make your own islander**: on the first start you pick a name, hair style and colour, skin,
+  eye colour, shirt, pants and a hat (with a live, turning 3D preview; drag to spin it).
+  The **Wardrobe** beside your house lets you change your look any time.
+- **A round island** with a sandy beach, a pond, dirt paths, a plaza with a fountain, a notice
+  board and the **Acorn Market**, run by Hazel the hedgehog.
+- **Real-time clock**: the sky goes from dawn to sunset to starry night with your computer's
+  clock. Some bugs and fish only come out at certain hours. (F2 skips ahead one hour for testing.)
+- **Fruit trees**: shake them for apples, oranges, pears and coconuts on the beach palms. The fruit
+  grows back after 4 hours. Plant any fruit and it grows into a new tree in 3 hours.
+- **Bugs** (11 kinds): butterflies, ladybugs, bees, dragonflies, fireflies at night, cicadas
+  and beetles on tree trunks, hermit crabs on the beach. Walk up slowly: running scares them off!
+- **Fishing** (11 kinds in the sea and the pond): cast near a fish shadow, wait through the
+  nibbles, and reel in on the real bite.
+- **Beach finds and rocks**: shells wash up every day, wild flowers regrow, and rocks give
+  pebbles, clay and the odd amethyst once a day.
+- **5 neighbours** (Mochi the cat, Biscuit the dog, Pip the bunny, Bramble the bear, Lily the
+  frog), each with a personality, a catchphrase and a favourite kind of gift. Chat and give gifts
+  to raise friendship; they give you furniture as you become friends.
+- **Acorn Market**: sell anything you find, buy seeds, a peach sapling and furniture.
+- **Decorate**: place furniture and lamps anywhere outdoors (lamps glow at night), and pick
+  them up again.
+- **Journal**: every bug, fish and find you've collected.
+- Autosaves every 30 seconds and when you quit (`user://pawprint_save.json`).
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Move | WASD / arrows | Left stick / D-pad |
+| Run | Shift | B |
+| Interact / talk / catch / cast | E, Space or Enter | A |
+| Pockets (bag) | I or Tab | Y |
+| Journal | J | X |
+| Help | H or F1 | Back |
+| Close / menu | Esc or Q | Start |
+| Zoom | Mouse wheel, + / - | Shoulders |
+
+## How it's made
+
+Almost everything is built in code, so there are hardly any asset files:
+
+| File | What it does |
+| --- | --- |
+| `scripts/data.gd` | All content: items, bugs, fish, villagers, shop stock, dialogue |
+| `scripts/game.gd` | Autoload `Game`: pockets, acorns, journal, friendships, your look, clock, save, input map |
+| `scripts/main.gd` | Builds the island and town, spawns bugs and fish, planting and placing |
+| `scripts/island.gd` | Terrain mesh, beach, pond, paths, water shader, ground queries |
+| `scripts/models.gd` | Procedural chibi animals, the player, trees, flowers, houses, the market |
+| `scripts/player.gd` | Movement, interaction and fishing |
+| `scripts/villager.gd` | Neighbour AI, chat, gifts, friendship rewards (also Hazel the shopkeeper) |
+| `scripts/bug.gd`, `fish_shadow.gd` | Critters |
+| `scripts/fruit_tree.gd`, `rock.gd`, `pickup.gd`, `prop.gd` | Things you interact with |
+| `scripts/hud.gd`, `item_icon.gd` | All UI, including the character creator / wardrobe |
+| `scripts/sky_clock.gd` | Real-time day and night lighting |
+
+The furniture and outdoor decor are **KayKit** models by Kay Lousberg (CC0), copied from the
+Furniture Bits and City Builder Bits packs into `assets/kaykit/`. More packs (KayKit, Kenney,
+Quaternius, Tiny Treats) are on the Godot Asset Store at https://store.godotengine.org.
+
+## Ideas for next steps
+
+House interior to decorate, a museum, seasons and weather, more neighbours moving in,
+touch controls for mobile, music and sound effects.
