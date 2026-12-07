@@ -109,7 +109,7 @@ const ITEMS := {
 	"chair": {"name": "Wooden Chair", "kind": "decor", "price": 180, "buy": 700, "color": Color(0.7, 0.5, 0.3),
 		"model": "res://assets/kaykit/furniture/chair_A_wood.gltf", "size": 0.9, "quip": "Simple and sturdy."},
 	"rug": {"name": "Oval Rug", "kind": "decor", "price": 220, "buy": 900, "color": Color(0.9, 0.55, 0.5),
-		"model": "res://assets/kaykit/furniture/rug_oval_A.gltf", "size": 2.0, "quip": "Picnic time!"},
+		"model": "res://assets/kaykit/furniture/rug_oval_A.gltf", "size": 2.0, "flat": true, "quip": "Picnic time!"},
 	"floor_lamp": {"name": "Floor Lamp", "kind": "decor", "price": 280, "buy": 1100, "color": Color(1.0, 0.9, 0.6),
 		"model": "res://assets/kaykit/furniture/lamp_standing.gltf", "size": 1.7, "light": true, "quip": "Cozy glow."},
 	"cactus": {"name": "Potted Cactus", "kind": "decor", "price": 150, "buy": 600, "color": Color(0.4, 0.7, 0.4),
@@ -118,11 +118,64 @@ const ITEMS := {
 		"model": "res://assets/kaykit/furniture/pictureframe_standing_A.gltf", "size": 0.6, "quip": "Say cheese!"},
 	"bookshelf": {"name": "Little Bookshelf", "kind": "decor", "price": 320, "buy": 1300, "color": Color(0.65, 0.45, 0.3),
 		"model": "res://assets/kaykit/furniture/shelf_B_small_decorated.gltf", "size": 1.0, "quip": "Full of stories."},
+	"bed": {"name": "Cozy Bed", "kind": "decor", "price": 500, "buy": 2000, "color": Color(0.55, 0.7, 0.95),
+		"model": "res://assets/kaykit/furniture/bed_single_A.gltf", "size": 2.0, "quip": "Sweet dreams!"},
+	"big_bed": {"name": "Double Bed", "kind": "decor", "price": 900, "buy": 3600, "color": Color(0.95, 0.6, 0.65),
+		"model": "res://assets/kaykit/furniture/bed_double_B.gltf", "size": 2.1, "quip": "Room to sprawl."},
+	"dresser": {"name": "Dresser", "kind": "decor", "price": 400, "buy": 1600, "color": Color(0.7, 0.5, 0.35),
+		"model": "res://assets/kaykit/furniture/cabinet_medium_decorated.gltf", "size": 1.2, "quip": "Socks go in the top drawer."},
+	"nightstand": {"name": "Nightstand", "kind": "decor", "price": 200, "buy": 800, "color": Color(0.72, 0.52, 0.36),
+		"model": "res://assets/kaykit/furniture/cabinet_small_decorated.gltf", "size": 0.7, "quip": "For bedtime stories."},
+	"table_lamp": {"name": "Table Lamp", "kind": "decor", "price": 150, "buy": 600, "color": Color(1.0, 0.88, 0.55),
+		"model": "res://assets/kaykit/furniture/lamp_table.gltf", "size": 0.6, "light": true, "quip": "A warm little glow."},
+	"tall_shelf": {"name": "Tall Shelf", "kind": "decor", "price": 350, "buy": 1400, "color": Color(0.65, 0.45, 0.3),
+		"model": "res://assets/kaykit/furniture/shelf_A_big.gltf", "size": 1.8, "quip": "Room for all your treasures."},
+	"dining_table": {"name": "Dining Table", "kind": "decor", "price": 400, "buy": 1500, "color": Color(0.75, 0.55, 0.35),
+		"model": "res://assets/kaykit/furniture/table_medium.gltf", "size": 1.6, "quip": "Dinner for four!"},
+	"stool": {"name": "Wooden Stool", "kind": "decor", "price": 100, "buy": 400, "color": Color(0.72, 0.52, 0.34),
+		"model": "res://assets/kaykit/furniture/chair_stool_wood.gltf", "size": 0.6, "quip": "Short but sweet."},
+	"cushion": {"name": "Floor Cushion", "kind": "decor", "price": 80, "buy": 350, "color": Color(1.0, 0.7, 0.75),
+		"model": "res://assets/kaykit/furniture/pillow_A.gltf", "size": 0.7, "flat": true, "quip": "Plop!"},
+	"stripe_rug": {"name": "Striped Rug", "kind": "decor", "price": 250, "buy": 1000, "color": Color(0.55, 0.7, 0.9),
+		"model": "res://assets/kaykit/furniture/rug_rectangle_stripes_A.gltf", "size": 2.6, "flat": true, "quip": "Stripes make it snappy."},
+	"books": {"name": "Stack of Books", "kind": "decor", "price": 80, "buy": 300, "color": Color(0.85, 0.4, 0.4),
+		"model": "res://assets/kaykit/furniture/book_set.gltf", "size": 0.5, "quip": "Your reading list."},
+	"big_frame": {"name": "Big Painting", "kind": "decor", "price": 300, "buy": 1200, "color": Color(0.95, 0.8, 0.5),
+		"model": "res://assets/kaykit/furniture/pictureframe_large_A.gltf", "size": 1.2, "quip": "A real masterpiece."},
 }
 
 ## The market's stock, in display order.
-const SHOP_STOCK := ["seeds_tulip", "seeds_cosmos", "seeds_bluebell", "peach_sapling", "hedge", "crate", "table",
-	"chair", "photo_stand", "cactus", "rug", "floor_lamp", "bench", "bookshelf", "armchair", "streetlight", "couch", "hydrant"]
+const SHOP_STOCK := ["seeds_tulip", "seeds_cosmos", "seeds_bluebell", "peach_sapling", "cushion", "books", "stool",
+	"hedge", "crate", "table", "table_lamp", "chair", "photo_stand", "cactus", "nightstand", "rug", "stripe_rug",
+	"floor_lamp", "big_frame", "bench", "bookshelf", "tall_shelf", "dining_table", "armchair", "dresser", "bed",
+	"streetlight", "couch", "big_bed", "hydrant"]
+
+## House interior: wallpaper and flooring you can switch with the Paint Kit.
+## stripe / plank / checker add a pattern on top of the base colour.
+const WALLPAPERS := [
+	{"name": "Cream", "base": Color(1.0, 0.95, 0.85), "stripe": Color(1.0, 0.9, 0.78)},
+	{"name": "Mint Stripes", "base": Color(0.78, 0.95, 0.86), "stripe": Color(0.68, 0.9, 0.8)},
+	{"name": "Strawberry Milk", "base": Color(1.0, 0.84, 0.88), "stripe": Color(1.0, 0.92, 0.94)},
+	{"name": "Sky Blue", "base": Color(0.75, 0.88, 1.0), "stripe": Color(0.82, 0.92, 1.0)},
+	{"name": "Lavender", "base": Color(0.86, 0.8, 1.0), "stripe": Color(0.8, 0.74, 0.96)},
+	{"name": "Butter", "base": Color(1.0, 0.94, 0.66), "stripe": Color(1.0, 0.98, 0.8)},
+	{"name": "Log Cabin", "base": Color(0.72, 0.5, 0.33), "stripe": Color(0.64, 0.43, 0.28)},
+]
+const FLOORINGS := [
+	{"name": "Honey Wood", "base": Color(0.86, 0.66, 0.44), "pattern": "plank"},
+	{"name": "Dark Wood", "base": Color(0.55, 0.38, 0.27), "pattern": "plank"},
+	{"name": "Mint Tiles", "base": Color(0.75, 0.93, 0.85), "pattern": "checker"},
+	{"name": "Cherry Tiles", "base": Color(1.0, 0.8, 0.82), "pattern": "checker"},
+	{"name": "Cloud Carpet", "base": Color(0.92, 0.92, 0.97), "pattern": "plain"},
+	{"name": "Meadow", "base": Color(0.55, 0.8, 0.45), "pattern": "plain"},
+]
+## Furniture already in your house the first time you walk in (offsets from the room centre).
+const STARTER_HOME := [
+	{"id": "bed", "x": -3.3, "z": -2.6, "r": 0.0},
+	{"id": "nightstand", "x": -1.8, "z": -3.3, "r": 0.0},
+	{"id": "rug", "x": 0.6, "z": 0.4, "r": 0.0},
+	{"id": "crate", "x": 3.8, "z": -3.2, "r": 0.0},
+]
 
 const NATIVE_FRUIT := ["apple", "orange", "pear"]
 const WILD_FLOWERS := ["tulip", "cosmos", "daisy", "bluebell"]

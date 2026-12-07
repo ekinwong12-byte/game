@@ -8,6 +8,9 @@ const BEACH := 6.5            # width of the sand band inside the shoreline
 const WATER_Y := -0.3
 const SIZE := 120.0
 const CELLS := 140
+## Your house's inside lives far out past the sea, where the camera can't see the island.
+const INTERIOR := Vector3(0, 0, 300)
+const INTERIOR_HALF := Vector2(5.0, 4.0)     # half width (x) and half depth (z) of the room
 
 var noise := FastNoiseLite.new()
 var detail := FastNoiseLite.new()
@@ -54,7 +57,14 @@ func inland(x: float, z: float) -> float:
 	return shore_radius(x, z) - Vector2(x, z).length()
 
 
+## True inside the house room (with a little margin from the walls).
+func in_interior(x: float, z: float, margin := 0.0) -> bool:
+	return absf(x - INTERIOR.x) < INTERIOR_HALF.x - margin and absf(z - INTERIOR.z) < INTERIOR_HALF.y - margin
+
+
 func height_at(x: float, z: float) -> float:
+	if in_interior(x, z):
+		return INTERIOR.y
 	var e := inland(x, z)
 	var h := 0.0
 	if e < BEACH:
@@ -75,6 +85,8 @@ func is_water(x: float, z: float) -> bool:
 
 
 func is_walkable(x: float, z: float) -> bool:
+	if absf(z - INTERIOR.z) < 30.0:
+		return in_interior(x, z, 0.35)
 	return height_at(x, z) > WATER_Y - 0.06
 
 

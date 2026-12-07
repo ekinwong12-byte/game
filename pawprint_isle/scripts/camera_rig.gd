@@ -24,6 +24,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			zoom = clampf(zoom + 0.08, 0.55, 1.5)
 
 
+## Jump straight to the target (after walking through a door).
+func snap() -> void:
+	if target != null:
+		_focus = target.global_position + Vector3(0, 0.6, 0)
+		global_position = _focus + OFFSET * zoom
+		look_at(_focus, Vector3.UP)
+
+
 func _process(delta: float) -> void:
 	if Input.is_action_pressed("zoom_in"):
 		zoom = clampf(zoom - delta, 0.55, 1.5)

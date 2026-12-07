@@ -12,6 +12,7 @@ const Prop := preload("res://scripts/prop.gd")
 const Player := preload("res://scripts/player.gd")
 const CameraRig := preload("res://scripts/camera_rig.gd")
 const Hud := preload("res://scripts/hud.gd")
+const HomeInterior := preload("res://scripts/home_interior.gd")
 
 const MAX_BUGS := 9
 const MAX_SEA_FISH := 8
@@ -22,6 +23,7 @@ var island: Island
 var player      # player.gd
 var camera      # camera_rig.gd
 var hud         # hud.gd
+var home        # home_interior.gd
 var rng := RandomNumberGenerator.new()
 var _blocked_spots: Array = []      # [Vector2 centre, radius] where nothing wild should grow
 var _spawn_timer := 0.0
@@ -41,6 +43,9 @@ func _ready() -> void:
 	island.build()
 
 	_build_town()
+	home = HomeInterior.new()
+	home.name = "HomeInterior"
+	add_child(home)
 	_build_nature()
 	_restore_player_changes()
 	_spawn_daily()
@@ -88,7 +93,7 @@ func _facing_plaza(home: Vector2) -> float:
 	return atan2(d.x, d.y)
 
 
-func _build_house(home: Vector2, wall: Color, roof: Color, label: String, door_text: String) -> void:
+func _build_house(home: Vector2, wall: Color, roof: Color, label: String, door_text: String, door_kind := "door") -> void:
 	var body := StaticBody3D.new()
 	add_child(body)
 	body.global_position = Vector3(home.x, island.height_at(home.x, home.y), home.y)
@@ -101,7 +106,7 @@ func _build_house(home: Vector2, wall: Color, roof: Color, label: String, door_t
 	cs.position.y = 1.2
 	body.add_child(cs)
 	var door := Prop.new()
-	door.kind = "door"
+	door.kind = door_kind
 	door.label = door_text
 	door.radius = 0.0
 	door.reach = 1.6
@@ -112,8 +117,7 @@ func _build_house(home: Vector2, wall: Color, roof: Color, label: String, door_t
 
 func _build_town() -> void:
 	# Your house, with the wardrobe beside it.
-	_build_house(Data.PLAYER_HOME, Color(1.0, 0.96, 0.88), Color(0.95, 0.55, 0.45), "Home",
-		"Your cozy little house. (Moving in... the interior is coming soon!)")
+	_build_house(Data.PLAYER_HOME, Color(1.0, 0.96, 0.88), Color(0.95, 0.55, 0.45), "Home", "", "home_door")
 	var rot := _facing_plaza(Data.PLAYER_HOME)
 	var side := Vector3(2.6, 0, 0.9).rotated(Vector3.UP, rot)
 	var wardrobe := Prop.new()
@@ -323,7 +327,14 @@ func _spawn_daily() -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _restore_player_changes() -> void:
+	if not Game.home_init:
+		Game.home_init = true
+		for s in Data.STARTER_HOME:
+			Game.home_placed.append({"id": s["id"], "x": Island.INTERIOR.x + float(s["x"]), "z": Island.INTERIOR.z + float(s["z"]),
+				"r": float(s["r"]), "k": "start_%s" % s["id"]})
 	for e in Game.placed:
+		_spawn_decor(e)
+	for e in Game.home_placed:
 		_spawn_decor(e)
 	for e in Game.planted:
 		_spawn_planted(e)
@@ -334,6 +345,8 @@ func _spawn_decor(e: Dictionary) -> void:
 	d.kind = "decor"
 	d.item_id = str(e["id"])
 	d.radius = clampf(float(Data.item(d.item_id).get("size", 1.0)) * 0.35, 0.25, 0.9)
+	if Data.item(d.item_id).get("flat", false):
+		d.radius = 0.0    # rugs and cushions: walk right over them
 	d.set_meta("key", str(e.get("k", "")))
 	add_child(d)
 	var x := float(e["x"])
@@ -365,13 +378,56 @@ func spawn_pickup(id: String, to: Vector3, from = null):
 	return p
 
 
-func remove_decor(node: Node) -> void:
+func _decor_entry(node: Node) -> Dictionary:
 	var key := str(node.get_meta("key", ""))
-	for i in range(Game.placed.size()):
-		if str(Game.placed[i].get("k", "")) == key:
-			Game.placed.remove_at(i)
-			break
+	for list in [Game.placed, Game.home_placed]:
+		for e in list:
+			if str(e.get("k", "")) == key:
+				return e
+	return {}
+
+
+func remove_decor(node: Node) -> void:
+	var e := _decor_entry(node)
+	Game.placed.erase(e)
+	Game.home_placed.erase(e)
 	node.queue_free()
+	Game.save_game()
+
+
+## Turns placed furniture a quarter turn.
+func rotate_decor(node: Node3D) -> void:
+	node.rotation.y = wrapf(node.rotation.y + PI / 2.0, -PI, PI)
+	var e := _decor_entry(node)
+	if not e.is_empty():
+		e["r"] = node.rotation.y
+	Game.save_game()
+
+
+# ---------------------------------------------------------------------------------------------
+# Going in and out of your house
+# ---------------------------------------------------------------------------------------------
+
+func is_inside() -> bool:
+	return player != null and island.in_interior(player.global_position.x, player.global_position.z)
+
+
+func enter_home() -> void:
+	hud.fade_through(_teleport.bind(Island.INTERIOR + Vector3(0, 0, 2.6), Vector3(0, 0, -1)))
+
+
+func exit_home() -> void:
+	var dir := (Data.PLAZA - Data.PLAYER_HOME).normalized()
+	var out := Data.PLAYER_HOME + dir * 3.2
+	hud.fade_through(_teleport.bind(Vector3(out.x, island.height_at(out.x, out.y), out.y), Vector3(dir.x, 0, dir.y)))
+
+
+func _teleport(to: Vector3, face: Vector3) -> void:
+	player.global_position = to
+	player.velocity = Vector3.ZERO
+	player.facing = face.normalized()
+	player.model.rotation.y = atan2(face.x, face.z)
+	camera.snap()
 	Game.save_game()
 
 
@@ -402,16 +458,24 @@ func use_from_bag(what: String, id: String) -> void:
 	var key := "%d_%d" % [int(Game.now_unix()), rng.randi() % 100000]
 	match what:
 		"place":
-			if not _spot_is_free(spot, 1.0):
+			var inside := is_inside()
+			var gap := 0.4 if Data.item(id).get("flat", false) else 1.0
+			if not _spot_is_free(spot, gap) or (inside and not island.in_interior(spot.x, spot.z, 0.45)):
 				hud.show_toast("There's no room here. Try an open spot!")
 				return
 			Game.remove_item(id)
 			var snapped_rot := snappedf(atan2(player.facing.x, player.facing.z) + PI, PI / 2.0)
 			var e := {"id": id, "x": spot.x, "z": spot.z, "r": snapped_rot, "k": key}
-			Game.placed.append(e)
+			if inside:
+				Game.home_placed.append(e)
+			else:
+				Game.placed.append(e)
 			_spawn_decor(e)
 			hud.show_toast("Placed the %s!" % it["name"])
 		"plant":
+			if is_inside():
+				hud.show_toast("Plants need sunshine! Let's plant this outside.")
+				return
 			var kind := str(it["kind"])
 			var makes_tree := kind == "fruit" or id == "peach_sapling"
 			if not _spot_is_free(spot, 2.5 if makes_tree else 0.6) or not island.is_grass(spot.x, spot.z):

@@ -169,6 +169,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _blocked():
 		return
 	get_viewport().set_input_as_handled()
+	try_interact()
+
+
+## E / Space / the paw button.
+func try_interact() -> void:
 	if fish_state != "":
 		_reel()
 		return

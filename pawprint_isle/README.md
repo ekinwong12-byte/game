@@ -28,8 +28,15 @@ Godot 4.7.x and press Play.
   frog), each with a personality, a catchphrase and a favourite kind of gift. Chat and give gifts
   to raise friendship; they give you furniture as you become friends.
 - **Acorn Market**: sell anything you find, buy seeds, a peach sapling and furniture.
-- **Decorate**: place furniture and lamps anywhere outdoors (lamps glow at night), and pick
-  them up again.
+- **Your house interior**: walk up to your front door to go inside. Place furniture from your
+  pockets anywhere in the room, turn it or put it away (walk up to it and press E), and use the
+  **Paint Kit** to switch between 7 wallpapers and 6 floors. You start with a bed, a nightstand,
+  a rug and a crate. Step on the doormat to go back outside.
+- **Decorate outside too**: place furniture and lamps anywhere on the island (lamps glow at
+  night).
+- **Phone and tablet controls**: a floating joystick on the left (push it to the edge to run),
+  a big paw button to interact, and round Bag / Journal / Help buttons. They switch on by
+  themselves on touch screens; press F3 on a computer to try them with the mouse.
 - **Journal**: every bug, fish and find you've collected.
 - Autosaves every 30 seconds and when you quit (`user://pawprint_save.json`).
 
@@ -45,6 +52,7 @@ Godot 4.7.x and press Play.
 | Help | H or F1 | Back |
 | Close / menu | Esc or Q | Start |
 | Zoom | Mouse wheel, + / - | Shoulders |
+| Touch controls on/off (testing) | F3 | |
 
 ## How it's made
 
@@ -62,13 +70,16 @@ Almost everything is built in code, so there are hardly any asset files:
 | `scripts/bug.gd`, `fish_shadow.gd` | Critters |
 | `scripts/fruit_tree.gd`, `rock.gd`, `pickup.gd`, `prop.gd` | Things you interact with |
 | `scripts/hud.gd`, `item_icon.gd` | All UI, including the character creator / wardrobe |
+| `scripts/touch_controls.gd` | Joystick and buttons for phones and tablets |
+| `scripts/home_interior.gd` | Your house's room: walls, wallpaper, floors, window, Paint Kit, doormat |
 | `scripts/sky_clock.gd` | Real-time day and night lighting |
 
 The furniture and outdoor decor are **KayKit** models by Kay Lousberg (CC0), copied from the
-Furniture Bits and City Builder Bits packs into `assets/kaykit/`. More packs (KayKit, Kenney,
+Furniture Bits and City Builder Bits packs into `assets/kaykit/`. The UI font is **Nunito**
+(SIL Open Font License, `assets/fonts/OFL.txt`). More packs (KayKit, Kenney,
 Quaternius, Tiny Treats) are on the Godot Asset Store at https://store.godotengine.org.
 
 ## Ideas for next steps
 
-House interior to decorate, a museum, seasons and weather, more neighbours moving in,
+Hanging pictures on walls and putting things on tables, a museum, seasons and weather, more neighbours moving in,
 touch controls for mobile, music and sound effects.

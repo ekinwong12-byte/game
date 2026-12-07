@@ -2,13 +2,17 @@ extends CanvasLayer
 ## All the on-screen UI, built in code: clock, acorns, prompts, toasts, dialogue, catch popups,
 ## the bag, the market, the journal, the character creator / wardrobe and the help card.
 
-const INK := Color(0.4, 0.27, 0.2)
-const CREAM := Color(1.0, 0.97, 0.9)
-const PEACH := Color(1.0, 0.86, 0.62)
+const INK := Color(0.37, 0.25, 0.2)
+const SOFT_INK := Color(0.62, 0.47, 0.38)
+const CREAM := Color(1.0, 0.985, 0.95)
+const PEACH := Color(1.0, 0.8, 0.64)
+const CORAL := Color(1.0, 0.56, 0.5)
+const MINT := Color(0.55, 0.85, 0.7)
 
 var root: Control
 var theme: Theme
 var clock_label: Label
+var sky_icon: ItemIcon
 var date_label: Label
 var coin_label: Label
 var prompt_panel: PanelContainer
@@ -61,6 +65,12 @@ var creator_model: Node3D
 var creator_name_row: Control
 var creator_title: Label
 
+# Mobile
+var touch_mode := false
+var touch: TouchControls
+var hint_label: Label
+var fade_rect: ColorRect
+
 
 func _ready() -> void:
 	layer = 10
@@ -78,6 +88,7 @@ func _ready() -> void:
 	_build_journal()
 	_build_help()
 	_build_creator()
+	_build_touch()
 	Game.coins_changed.connect(_refresh_coins)
 	Game.inventory_changed.connect(_on_inventory_changed)
 	Game.toast.connect(show_toast)
@@ -86,54 +97,88 @@ func _ready() -> void:
 
 func is_blocking() -> bool:
 	return dlg.visible or catch_panel.visible or bag_win.visible or shop_win.visible \
-		or journal_win.visible or help_win.visible or creator_win.visible
+		or journal_win.visible or help_win.visible or creator_win.visible or fade_rect.visible
 
 
 # ---------------------------------------------------------------------------------------------
 # Theme helpers
 # ---------------------------------------------------------------------------------------------
 
-func _box(bg: Color, border: Color, radius := 18, pad := 14, border_w := 3) -> StyleBoxFlat:
+func _box(bg: Color, border: Color, radius := 22, pad := 14, border_w := 0) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
 	sb.set_border_width_all(border_w)
 	sb.set_corner_radius_all(radius)
 	sb.set_content_margin_all(pad)
-	sb.shadow_color = Color(0.3, 0.2, 0.1, 0.18)
-	sb.shadow_size = 4
-	sb.shadow_offset = Vector2(0, 3)
+	sb.content_margin_left = pad + 4
+	sb.content_margin_right = pad + 4
+	sb.shadow_color = Color(0.35, 0.2, 0.12, 0.16)
+	sb.shadow_size = 10
+	sb.shadow_offset = Vector2(0, 4)
+	sb.anti_aliasing = true
 	return sb
 
 
 func _make_theme() -> void:
 	theme = Theme.new()
+	# Nunito (SIL Open Font License): soft and round, easy to read on small screens.
+	var path := "res://assets/fonts/Nunito.ttf"
+	if ResourceLoader.exists(path):
+		var fv := FontVariation.new()
+		fv.base_font = load(path)
+		fv.variation_opentype = {"wght": 760}
+		theme.default_font = fv
 	theme.default_font_size = 19
-	theme.set_stylebox("panel", "PanelContainer", _box(CREAM, Color(0.78, 0.62, 0.45)))
+	theme.set_stylebox("panel", "PanelContainer", _box(CREAM, Color(0, 0, 0, 0), 28, 18))
 	theme.set_color("font_color", "Label", INK)
+	# Pill buttons with a little "pressable" lip underneath.
 	for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var bg := PEACH
 		match st:
 			"hover":
-				bg = Color(1.0, 0.92, 0.72)
+				bg = Color(1.0, 0.86, 0.72)
 			"pressed":
-				bg = Color(0.98, 0.75, 0.5)
+				bg = Color(0.98, 0.7, 0.55)
 			"disabled":
-				bg = Color(0.9, 0.86, 0.8)
-		var sb := _box(bg, Color(0.8, 0.6, 0.42), 14, 8, 2)
+				bg = Color(0.93, 0.9, 0.86)
+		var sb := _box(bg, Color(0, 0, 0, 0), 40, 10)
+		sb.content_margin_left = 20
+		sb.content_margin_right = 20
 		sb.shadow_size = 0
+		sb.border_width_bottom = 0 if st == "pressed" else 4
+		sb.border_color = bg.darkened(0.14)
 		if st == "focus":
 			sb.draw_center = false
+			sb.border_width_bottom = 0
 		theme.set_stylebox(st, "Button", sb)
 	theme.set_color("font_color", "Button", INK)
 	theme.set_color("font_hover_color", "Button", INK)
 	theme.set_color("font_pressed_color", "Button", INK)
 	theme.set_color("font_disabled_color", "Button", Color(0.6, 0.55, 0.5))
-	theme.set_stylebox("normal", "LineEdit", _box(Color.WHITE, Color(0.8, 0.6, 0.42), 12, 8, 2))
-	theme.set_stylebox("focus", "LineEdit", _box(Color.WHITE, Color(0.95, 0.55, 0.45), 12, 8, 2))
+	var le := _box(Color(1.0, 0.95, 0.9), Color(0, 0, 0, 0), 20, 10)
+	le.shadow_size = 0
+	theme.set_stylebox("normal", "LineEdit", le)
+	var lef := _box(Color.WHITE, CORAL, 20, 10, 3)
+	lef.shadow_size = 0
+	theme.set_stylebox("focus", "LineEdit", lef)
 	theme.set_color("font_color", "LineEdit", INK)
 	theme.set_color("font_color", "TooltipLabel", INK)
-	theme.set_stylebox("panel", "TooltipPanel", _box(CREAM, Color(0.78, 0.62, 0.45), 10, 8, 2))
+	theme.set_stylebox("panel", "TooltipPanel", _box(CREAM, Color(0, 0, 0, 0), 14, 8))
+	var grab := StyleBoxFlat.new()
+	grab.bg_color = Color(1.0, 0.75, 0.6)
+	grab.set_corner_radius_all(6)
+	grab.content_margin_left = 6
+	grab.content_margin_right = 6
+	theme.set_stylebox("grabber", "VScrollBar", grab)
+	theme.set_stylebox("grabber_highlight", "VScrollBar", grab)
+	theme.set_stylebox("grabber_pressed", "VScrollBar", grab)
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color(0.95, 0.9, 0.85)
+	track.set_corner_radius_all(6)
+	track.content_margin_left = 6
+	track.content_margin_right = 6
+	theme.set_stylebox("scroll", "VScrollBar", track)
 
 
 func _label(text: String, size := 19, col := INK) -> Label:
@@ -164,7 +209,7 @@ func _window(title: String, min_size: Vector2) -> Array:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	var t := _label(title, 28)
+	var t := _label(title, 30, CORAL.darkened(0.15))
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	return [p, v, t]
@@ -182,23 +227,32 @@ func _center(p: Control) -> void:
 
 func _build_status() -> void:
 	var clock := PanelContainer.new()
-	clock.position = Vector2(16, 14)
+	clock.add_theme_stylebox_override("panel", _box(Color(CREAM, 0.94), Color(0, 0, 0, 0), 30, 10))
+	clock.position = Vector2(18, 16)
 	root.add_child(clock)
+	var crow := HBoxContainer.new()
+	crow.add_theme_constant_override("separation", 10)
+	clock.add_child(crow)
+	sky_icon = ItemIcon.new()
+	sky_icon.item_id = "sun"
+	sky_icon.custom_minimum_size = Vector2(42, 42)
+	crow.add_child(sky_icon)
 	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", -4)
-	clock.add_child(cv)
-	clock_label = _label("12:00", 30)
-	date_label = _label("Monday", 16, Color(0.6, 0.45, 0.35))
+	cv.add_theme_constant_override("separation", -6)
+	crow.add_child(cv)
+	clock_label = _label("12:00", 28)
+	date_label = _label("Monday", 15, SOFT_INK)
 	cv.add_child(clock_label)
 	cv.add_child(date_label)
 
 	var coins := PanelContainer.new()
+	coins.add_theme_stylebox_override("panel", _box(Color(CREAM, 0.94), Color(0, 0, 0, 0), 30, 10))
 	coins.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	coins.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	coins.offset_left = -220
 	coins.offset_right = -16
-	coins.offset_top = 14
-	coins.offset_bottom = 14
+	coins.offset_top = 16
+	coins.offset_bottom = 16
 	root.add_child(coins)
 	var ch := HBoxContainer.new()
 	coins.add_child(ch)
@@ -211,7 +265,8 @@ func _build_status() -> void:
 	coin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ch.add_child(coin_label)
 
-	var hint := _label("[I] Bag   [J] Journal   [H] Help", 16, Color(1, 1, 1, 0.92))
+	var hint := _label("I  Bag     J  Journal     H  Help", 16, Color(1, 1, 1, 0.92))
+	hint_label = hint
 	hint.add_theme_color_override("font_outline_color", Color(0.3, 0.2, 0.15, 0.8))
 	hint.add_theme_constant_override("outline_size", 6)
 	hint.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -222,7 +277,9 @@ func _build_status() -> void:
 	root.add_child(hint)
 
 	prompt_panel = PanelContainer.new()
-	prompt_panel.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.94), Color(0.95, 0.6, 0.5), 24, 12, 3))
+	prompt_panel.add_theme_stylebox_override("panel", _box(Color(CREAM, 0.96), CORAL, 30, 12, 3))
+	prompt_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	prompt_panel.gui_input.connect(_on_prompt_click)
 	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	prompt_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	prompt_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -243,9 +300,28 @@ func _build_status() -> void:
 	root.add_child(toast_box)
 
 
+func _on_prompt_click(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		_do_action()
+
+
+## The paw button / tapping the prompt: interact in the world.
+func _do_action() -> void:
+	if dlg.visible:
+		_advance_dialogue()
+	elif not is_blocking() and Game.player != null:
+		Game.player.try_interact()
+
+
 func _process(_delta: float) -> void:
 	var d: Dictionary = Game.local_dict()
 	var h := int(d["hour"])
+	sky_icon.item_id = "sun" if h >= 6 and h < 19 else "moon"
+	var show_touch := touch_mode and not is_blocking()
+	if touch.visible and not show_touch:
+		touch.release_all()
+	touch.visible = show_touch
+	hint_label.visible = not touch_mode
 	var ampm := "AM" if h < 12 else "PM"
 	var h12 := h % 12
 	if h12 == 0:
@@ -259,7 +335,8 @@ func _process(_delta: float) -> void:
 		text = Game.player.prompt_text()
 	prompt_panel.visible = text != ""
 	if text != "":
-		prompt_label.text = ("[E]  " if not text.begins_with("!!") and not text.begins_with("Wait") else "") + text
+		var key := "" if touch_mode else "E   "
+		prompt_label.text = (key if not text.begins_with("!!") and not text.begins_with("Wait") else "") + text
 	if dlg.visible:
 		_tick_dialogue()
 
@@ -282,7 +359,9 @@ func _fmt(n: int) -> String:
 
 func show_toast(text: String) -> void:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", _box(Color(1, 1, 1, 0.95), Color(0.6, 0.8, 0.55), 20, 10, 3))
+	var tsb := _box(Color(CREAM, 0.97), MINT, 30, 10, 0)
+	tsb.border_width_left = 8
+	p.add_theme_stylebox_override("panel", tsb)
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := _label(text, 19)
 	p.add_child(l)
@@ -303,7 +382,7 @@ func show_toast(text: String) -> void:
 
 func _build_dialogue() -> void:
 	dlg = PanelContainer.new()
-	dlg.add_theme_stylebox_override("panel", _box(CREAM, Color(0.85, 0.65, 0.45), 28, 22, 4))
+	dlg.add_theme_stylebox_override("panel", _box(CREAM, Color(0, 0, 0, 0), 36, 22))
 	dlg.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	dlg.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dlg.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -342,7 +421,9 @@ func show_dialogue(speaker: String, color: Color, lines: Array, options: Array, 
 	dlg_sel = 0
 	dlg_name_panel.visible = speaker != ""
 	dlg_name.text = speaker
-	dlg_name_panel.add_theme_stylebox_override("panel", _box(color.darkened(0.15), color.darkened(0.35), 14, 8, 2))
+	var tag := _box(color.darkened(0.12), Color(0, 0, 0, 0), 30, 6)
+	tag.shadow_size = 0
+	dlg_name_panel.add_theme_stylebox_override("panel", tag)
 	dlg.visible = true
 	_dlg_opened_at = Time.get_ticks_msec()
 	_next_line()
@@ -368,7 +449,7 @@ func _show_options_if_last() -> void:
 		return
 	for i in range(dlg_opts.size()):
 		var b := _button(str(dlg_opts[i]), _choose.bind(i), 20)
-		b.custom_minimum_size = Vector2(220, 0)
+		b.custom_minimum_size = Vector2(240, 54 if touch_mode else 0)
 		dlg_options.add_child(b)
 	_highlight_option()
 
@@ -414,7 +495,7 @@ func _choose(i: int) -> void:
 
 func _build_catch() -> void:
 	catch_panel = PanelContainer.new()
-	catch_panel.add_theme_stylebox_override("panel", _box(CREAM, Color(1.0, 0.75, 0.4), 30, 24, 5))
+	catch_panel.add_theme_stylebox_override("panel", _box(CREAM, Color(1.0, 0.8, 0.45), 40, 26, 4))
 	catch_panel.custom_minimum_size = Vector2(460, 0)
 	catch_panel.visible = false
 	root.add_child(catch_panel)
@@ -432,7 +513,7 @@ func _build_catch() -> void:
 	catch_quip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	catch_quip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(catch_quip)
-	var hint := _label("[E] OK", 16, Color(0.7, 0.55, 0.45))
+	var hint := _label("Tap or press E", 15, SOFT_INK)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(hint)
 	catch_panel.gui_input.connect(_on_catch_click)
@@ -518,8 +599,13 @@ func _refresh_bag() -> void:
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(84, 84)
+		var cell := _box(Color(1.0, 0.93, 0.85), Color(0, 0, 0, 0), 22, 6)
+		cell.shadow_size = 0
 		if i == bag_sel:
-			b.add_theme_stylebox_override("normal", _box(Color(1.0, 0.8, 0.6), Color(0.95, 0.5, 0.4), 14, 6, 3))
+			cell = _box(Color(1.0, 0.85, 0.75), CORAL, 22, 6, 4)
+			cell.shadow_size = 0
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			b.add_theme_stylebox_override(st, cell)
 		bag_grid.add_child(b)
 		if i < Game.bag.size():
 			var s: Dictionary = Game.bag[i]
@@ -725,7 +811,9 @@ func open_journal() -> void:
 		journal_box.add_child(g)
 		for id in ids:
 			var cell := PanelContainer.new()
-			cell.add_theme_stylebox_override("panel", _box(Color(1, 0.93, 0.8), Color(0.85, 0.72, 0.55), 12, 4, 2))
+			var jc := _box(Color(1.0, 0.93, 0.85), Color(0, 0, 0, 0), 18, 4)
+			jc.shadow_size = 0
+			cell.add_theme_stylebox_override("panel", jc)
 			var ic := ItemIcon.new()
 			ic.item_id = id
 			ic.custom_minimum_size = Vector2(60, 60)
@@ -754,14 +842,17 @@ func _build_help() -> void:
 	var w := _window("How to Play", Vector2(560, 0))
 	help_win = w[0]
 	var v: VBoxContainer = w[1]
-	var t := _label("""Move: WASD / arrow keys / left stick
+	var t := _label("""On a phone: drag on the left to walk (push far to run),
+tap the big paw to interact, and use the round buttons.
+
+Move: WASD / arrow keys / left stick
 Run: hold Shift  (running scares bugs!)
 Interact: E or Space - shake trees, talk, pick things up
 Fishing: face the water and press E, wait for the real bite, then E!
 Bugs: walk up slowly and press E to swing your net
 Pockets: I or Tab - plant fruit, place furniture, drop things
 Journal: J - every bug, fish and find you've collected
-Zoom: mouse wheel or + / -
+Zoom: mouse wheel or + / -     F3: touch controls on/off
 
 The island runs on your real clock: some bugs and fish only
 come out at night! Fruit grows back after a few hours.
@@ -962,6 +1053,12 @@ func _creator_done() -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch and not touch_mode:
+		set_touch_mode(true)
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F3:
+		set_touch_mode(not touch_mode)
+		get_viewport().set_input_as_handled()
+		return
 	if creator_win.visible:
 		if creator_model != null and event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			creator_model.rotation.y += event.relative.x * 0.01
@@ -1022,3 +1119,44 @@ func _input(event: InputEvent) -> void:
 		Game.time_offset += 1.0
 		show_toast("Time skip: +1 hour (debug)")
 		get_viewport().set_input_as_handled()
+
+
+# ---------------------------------------------------------------------------------------------
+# Mobile touch controls and the door fade
+# ---------------------------------------------------------------------------------------------
+
+func _build_touch() -> void:
+	touch = TouchControls.new()
+	root.add_child(touch)
+	root.move_child(touch, 0)
+	touch.action.connect(_do_action)
+	touch.open_bag.connect(func(): open_bag("bag"))
+	touch.open_journal.connect(open_journal)
+	touch.open_help.connect(open_help)
+	set_touch_mode(DisplayServer.is_touchscreen_available())
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0.12, 0.08, 0.07, 0.0)
+	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_STOP
+	fade_rect.visible = false
+	root.add_child(fade_rect)
+
+
+func set_touch_mode(on: bool) -> void:
+	touch_mode = on
+	if touch != null:
+		touch.release_all()
+		touch.queue_redraw()
+
+
+## Fades to dark, runs cb (e.g. move you through a door), then fades back in.
+func fade_through(cb: Callable) -> void:
+	if fade_rect.visible:
+		return
+	fade_rect.visible = true
+	var tw := fade_rect.create_tween()
+	tw.tween_property(fade_rect, "color:a", 1.0, 0.25)
+	tw.tween_callback(cb)
+	tw.tween_interval(0.12)
+	tw.tween_property(fade_rect, "color:a", 0.0, 0.3)
+	tw.tween_callback(func(): fade_rect.visible = false)

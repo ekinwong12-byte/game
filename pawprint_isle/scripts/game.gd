@@ -21,7 +21,10 @@ var journal := {}                   # id -> times found
 var friendship := {}                # villager id -> points
 var rewards_given := {}             # "villager:threshold" -> true
 var trees := {}                     # tree key -> unix time when fruit is back
-var placed: Array = []              # [{id, x, z, r}] decor on the island
+var placed: Array = []              # [{id, x, z, r, k}] decor on the island
+var home_placed: Array = []         # [{id, x, z, r, k}] furniture inside your house
+var home_style := {"wall": 0, "floor": 0}
+var home_init := false              # starter furniture placed?
 var planted: Array = []             # [{kind, x, z, t, key}] flowers and trees you planted
 var daily := {}                     # things done today: rocks tapped, gifts given, shells taken...
 var day_key := ""
@@ -227,6 +230,7 @@ func save_game() -> void:
 		"friendship": friendship, "rewards_given": rewards_given, "trees": trees, "placed": placed,
 		"planted": planted, "daily": daily, "day_key": day_key, "time_offset": time_offset,
 		"intro_done": intro_done, "look": look,
+		"home_placed": home_placed, "home_style": home_style, "home_init": home_init,
 	}
 	if player != null and is_instance_valid(player):
 		var p: Vector3 = player.global_position
@@ -265,6 +269,11 @@ func load_game() -> void:
 	day_key = str(d.get("day_key", ""))
 	time_offset = float(d.get("time_offset", 0.0))
 	intro_done = bool(d.get("intro_done", false))
+	home_placed = d.get("home_placed", [])
+	home_init = bool(d.get("home_init", false))
+	var hs = d.get("home_style", null)
+	if typeof(hs) == TYPE_DICTIONARY:
+		home_style = {"wall": int(hs.get("wall", 0)), "floor": int(hs.get("floor", 0))}
 	var lk = d.get("look", null)
 	if typeof(lk) == TYPE_DICTIONARY:
 		for k in lk.keys():
