@@ -30,7 +30,7 @@ var _use_touch := true
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_use_touch = DisplayServer.is_touchscreen_available()
+	_use_touch = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
 
 
 func _buttons() -> Dictionary:

@@ -54,7 +54,7 @@ func _ready() -> void:
 	player.name = "Player"
 	add_child(player)
 	Game.player = player
-	var start := Data.PLAYER_HOME + (Data.PLAZA - Data.PLAYER_HOME).normalized() * 3.5
+	var start := Data.PLAYER_HOME + Vector2(0, 3.5)
 	if Game.saved_player_pos is Vector2 and island.is_walkable(Game.saved_player_pos.x, Game.saved_player_pos.y):
 		start = Game.saved_player_pos
 	player.global_position = Vector3(start.x, island.height_at(start.x, start.y), start.y)
@@ -88,9 +88,9 @@ func _process(delta: float) -> void:
 # Town
 # ---------------------------------------------------------------------------------------------
 
-func _facing_plaza(home: Vector2) -> float:
-	var d := Data.PLAZA - home
-	return atan2(d.x, d.y)
+## Every front door faces the camera (+Z), like a storybook street.
+func _facing_plaza(_home: Vector2) -> float:
+	return 0.0
 
 
 func _build_house(home: Vector2, wall: Color, roof: Color, label: String, door_text: String, door_kind := "door") -> void:
@@ -135,7 +135,7 @@ func _build_town() -> void:
 			"%s's house. Knock knock... Nobody's home. They must be out exploring!" % v["name"])
 		var vil := Villager.new()
 		vil.data = v
-		var p := home + (Data.PLAZA - home).normalized() * 3.5
+		var p := home + Vector2(0, 3.5)
 		vil.position = Vector3(p.x, 0, p.y)
 		add_child(vil)
 
@@ -417,7 +417,7 @@ func enter_home() -> void:
 
 
 func exit_home() -> void:
-	var dir := (Data.PLAZA - Data.PLAYER_HOME).normalized()
+	var dir := Vector2(0, 1)
 	var out := Data.PLAYER_HOME + dir * 3.2
 	hud.fade_through(_teleport.bind(Vector3(out.x, island.height_at(out.x, out.y), out.y), Vector3(dir.x, 0, dir.y)))
 

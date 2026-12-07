@@ -96,6 +96,8 @@ func _ready() -> void:
 
 
 func is_blocking() -> bool:
+	if fade_rect == null:
+		return false
 	return dlg.visible or catch_panel.visible or bag_win.visible or shop_win.visible \
 		or journal_win.visible or help_win.visible or creator_win.visible or fade_rect.visible
 
@@ -127,7 +129,8 @@ func _make_theme() -> void:
 	if ResourceLoader.exists(path):
 		var fv := FontVariation.new()
 		fv.base_font = load(path)
-		fv.variation_opentype = {"wght": 760}
+		var tag := TextServerManager.get_primary_interface().name_to_tag("wght")
+		fv.variation_opentype = {tag: 760}
 		theme.default_font = fv
 	theme.default_font_size = 19
 	theme.set_stylebox("panel", "PanelContainer", _box(CREAM, Color(0, 0, 0, 0), 28, 18))
@@ -1133,7 +1136,7 @@ func _build_touch() -> void:
 	touch.open_bag.connect(func(): open_bag("bag"))
 	touch.open_journal.connect(open_journal)
 	touch.open_help.connect(open_help)
-	set_touch_mode(DisplayServer.is_touchscreen_available())
+	set_touch_mode(DisplayServer.is_touchscreen_available() or OS.has_feature("mobile"))
 	fade_rect = ColorRect.new()
 	fade_rect.color = Color(0.12, 0.08, 0.07, 0.0)
 	fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)

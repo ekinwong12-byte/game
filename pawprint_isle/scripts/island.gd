@@ -37,8 +37,13 @@ func _build_paths() -> void:
 	for v in Data.VILLAGERS:
 		stops.append(v["home"])
 	for p in stops:
-		var door: Vector2 = p + (Data.PLAZA - p).normalized() * 2.4
-		paths.append([Data.PLAZA, door])
+		# Doors face south; the path curves round the side of the house to reach them.
+		var home: Vector2 = p
+		var door := home + Vector2(0, 2.6)
+		var side := -1.0 if home.x > 0.0 else 1.0
+		var corner := Vector2(home.x + side * 3.2, door.y)
+		paths.append([Data.PLAZA, corner])
+		paths.append([corner, door])
 	paths.append([Data.PLAZA, Data.POND + (Data.PLAZA - Data.POND).normalized() * 6.5])
 	paths.append([Data.PLAZA, Vector2(0, 34)])
 

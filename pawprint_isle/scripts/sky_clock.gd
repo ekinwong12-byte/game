@@ -7,11 +7,11 @@ extends Node3D
 const KEYS := [
 	[0.0, Color(0.06, 0.08, 0.2), Color(0.5, 0.6, 1.0), 0.25, Color(0.3, 0.35, 0.6)],
 	[4.5, Color(0.08, 0.1, 0.24), Color(0.5, 0.6, 1.0), 0.25, Color(0.32, 0.36, 0.6)],
-	[6.0, Color(0.98, 0.7, 0.6), Color(1.0, 0.75, 0.6), 0.7, Color(0.7, 0.6, 0.65)],
-	[8.0, Color(0.55, 0.8, 0.98), Color(1.0, 0.96, 0.88), 1.15, Color(0.75, 0.78, 0.85)],
-	[16.0, Color(0.55, 0.8, 0.98), Color(1.0, 0.95, 0.85), 1.15, Color(0.75, 0.78, 0.85)],
-	[18.0, Color(1.0, 0.65, 0.45), Color(1.0, 0.65, 0.4), 0.85, Color(0.75, 0.6, 0.6)],
-	[19.5, Color(0.35, 0.25, 0.45), Color(0.8, 0.55, 0.7), 0.45, Color(0.45, 0.4, 0.62)],
+	[6.0, Color(0.98, 0.7, 0.6), Color(1.0, 0.75, 0.6), 0.5, Color(0.7, 0.6, 0.65)],
+	[8.0, Color(0.55, 0.8, 0.98), Color(1.0, 0.96, 0.88), 0.72, Color(0.75, 0.78, 0.85)],
+	[16.0, Color(0.55, 0.8, 0.98), Color(1.0, 0.95, 0.85), 0.72, Color(0.75, 0.78, 0.85)],
+	[18.0, Color(1.0, 0.65, 0.45), Color(1.0, 0.65, 0.4), 0.6, Color(0.75, 0.6, 0.6)],
+	[19.5, Color(0.35, 0.25, 0.45), Color(0.8, 0.55, 0.7), 0.35, Color(0.45, 0.4, 0.62)],
 	[21.0, Color(0.06, 0.08, 0.2), Color(0.5, 0.6, 1.0), 0.25, Color(0.3, 0.35, 0.6)],
 	[24.0, Color(0.06, 0.08, 0.2), Color(0.5, 0.6, 1.0), 0.25, Color(0.3, 0.35, 0.6)],
 ]
@@ -25,11 +25,8 @@ var _night := 0.0
 func _ready() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_energy = 0.55
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.fog_enabled = true
-	env.fog_density = 0.004
-	env.fog_sky_affect = 0.0
+	env.ambient_light_energy = 0.42
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	world_env.environment = env
 	add_child(world_env)
 	sun.shadow_enabled = true
@@ -61,7 +58,6 @@ func _apply(h: float) -> void:
 	var energy := lerpf(float(a[3]), float(b[3]), t)
 	var amb: Color = (a[4] as Color).lerp(b[4], t)
 	env.background_color = sky
-	env.fog_light_color = sky.lerp(Color.WHITE, 0.2)
 	env.ambient_light_color = amb
 	sun.light_color = sun_col
 	sun.light_energy = energy
@@ -73,6 +69,6 @@ func _apply(h: float) -> void:
 		elev = deg_to_rad(55.0)
 		azim = deg_to_rad(20.0)
 	sun.rotation = Vector3(-elev, azim, 0)
-	_night = 1.0 - smoothstep(0.25, 0.9, energy)
+	_night = 1.0 - smoothstep(0.25, 0.6, energy)
 	if Game.island != null:
 		Game.island.set_night(_night)
