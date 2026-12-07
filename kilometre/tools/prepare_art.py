@@ -203,7 +203,20 @@ def paint_layer(rgb, lab, m, wheels):
             in_tyre |= (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.97) ** 2
         tinted = m.astype(bool) & ~in_tyre & (dh < 0.5) & (pc > max(6.0, chroma * 0.22)) & (pc < chroma * 1.7 + 8) & (L < 252)
         cand |= tinted
-    else:             # white / silver / grey / black: luminance window, kept below the glass line for dark cars
+    elif Lm >= 55:    # white / silver / grey: any near-neutral body pixel in a wide brightness range.
+        # Reflections make silver panels much lighter or darker than the door band and tint them slightly,
+        # so a tight window left fenders, bumpers and upper panels unpainted. Above the window line the
+        # floor is stricter so the (darker) glass stays glass; black trim stays below the floor.
+        pc = np.hypot(A - 128, B - 128)
+        belt = int(top + (wheel_cy - top) * 0.47)
+        floor_l = np.where(yy < belt, Lm - (25 if Lm >= 90 else 12), Lm - (60 if Lm >= 90 else 35))
+        in_tyre = np.zeros((h, w), bool)
+        for cx, cy, r in wheels:
+            in_tyre |= (xx - cx) ** 2 + (yy - cy) ** 2 <= (r * 0.99) ** 2
+        # arch lips sit just outside the tyre: allow them (the tyre itself is dark and below the floor)
+        cand = m.astype(bool) & ~in_tyre & (pc < 14 + chroma) & (L > floor_l) & (L < 253)
+        tinted = cand & ~not_wheel
+    else:             # black / dark grey: luminance window, kept below the glass line
         cand &= (L > Lm - 55) & (L < Lm + 70)
         if Lm < 70:
             belt = int(top + (wheel_cy - top) * 0.47)
@@ -222,7 +235,7 @@ def paint_layer(rgb, lab, m, wheels):
     for k in range(1, n):
         if stats[k, cv2.CC_STAT_AREA] < limit and stats[k, cv2.CC_STAT_LEFT] > 0 and stats[k, cv2.CC_STAT_TOP] > 0:
             pm[lbl == k] = 1
-    pm = pm.astype(bool) & m.astype(bool) & (not_wheel | (tinted if coloured else False))
+    pm = pm.astype(bool) & m.astype(bool) & (not_wheel | tinted)
     # shade = Lab lightness offset from the median panel (128 = median); recolouring maps it around the new paint
     shade = np.clip(128 + (L - Lm), 0, 255)
     # soften only outwards: inside the mask stays fully painted, so the body outline (whose own alpha already

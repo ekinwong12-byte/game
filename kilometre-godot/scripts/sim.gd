@@ -286,6 +286,7 @@ class Lane:
 	var shifts := 0
 	var limiter_ticks := 0
 	var spin_ticks := 0
+	var coast_t := 0.0          # after the finish: time until the next automatic downshift
 
 	func _init(s: Dictionary, opts: Dictionary = {}) -> void:
 		spec = s
@@ -361,7 +362,16 @@ class Lane:
 		var aw := 0.0
 		if finished:
 			acc = -minf(7.0 + fres / m, v0 / dt); aw = acc; slipping = false
-			rpm = maxf(IDLE, rpm - 2500.0 * dt)
+			# past the line the driver brakes and the gearbox drops a gear each time the revs fall
+			# below 2,400, down to 1st, with a throttle blip on every downshift; below walking pace it idles
+			var road_rpm := (v0 / R) * gr / RPM2W
+			coast_t -= dt
+			if gear > 1 and road_rpm < 2400.0 and coast_t <= 0.0 and v0 > 3.0:
+				gear -= 1; shifts += 1; coast_t = 0.45
+				gr = s.gears[gear - 1] * s.fd
+				road_rpm = (v0 / R) * gr / RPM2W
+			var want := maxf(IDLE, road_rpm) if v0 > 3.0 else IDLE
+			rpm += (want - rpm) * minf(1.0, dt * 9.0)
 		elif shift_t > 0.0:
 			acc = -fres / m; aw = acc; slipping = false; vw = v0
 			var target := maxf(BOG_FLOOR, (v0 / R) * gr / RPM2W)
